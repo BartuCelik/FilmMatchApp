@@ -11,14 +11,39 @@ service cloud.firestore {
         return request.auth.uid in resource.data.participants;
       }
 
-      // Joining = adding yourself to a room that is still waiting for a partner.
-      function isJoining() {
-        return resource.data.sessionStatus == 'waiting_for_partner'
-          && request.resource.data.participants == resource.data.participants.concat([request.auth.uid]);
+      function isHost() {
+        return request.auth.uid == resource.data.hostId;
       }
 
-      // shortcut: any signed-in user can read rooms because joining queries by code; move the code lookup to a function if room data becomes sensitive.
-      allow read: if signedIn();
+      function isWaiting() {
+        return resource.data.sessionStatus == 'waiting_for_partner';
+      }
+
+      // Joining = adding yourself to a room that is still waiting for a partner.
+      function isJoining() {
+        return isWaiting()
+          && request.resource.data.participants == resource.data.participants.concat([request.auth.uid])
+          && request.resource.data.sessionStatus == 'active';
+      }
+
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      // Fields any participant may write: their own answers, avatar, mode, disband.
+      function participantKeys() {
+        return ['selectedMode', 'curationResponses', 'avatars', 'isDisbanded', 'sessionStatus'];
+      }
+
+      // AI pool state: written only by the host.
+      function hostKeys() {
+        return ['aiStatus', 'aiAttempts', 'aiMoviePoolGeneratedAt', 'moviePool'];
+      }
+
+      // Only waiting rooms can be found by others (needed for joining by code).
+      // Active rooms are readable only by their participants.
+      allow get: if signedIn() && (isParticipant() || isWaiting());
+      allow list: if signedIn() && isWaiting();
 
       allow create: if signedIn()
         && request.resource.data.hostId == request.auth.uid
@@ -26,8 +51,12 @@ service cloud.firestore {
         && request.resource.data.aiStatus == 'idle';
 
       allow update: if signedIn()
-        && (isParticipant() || isJoining())
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['hostId', 'code']);
+        && !changed().hasAny(['hostId', 'code', 'createdAt'])
+        && (
+          isJoining()
+          || (isParticipant() && changed().hasOnly(participantKeys()))
+          || (isHost() && changed().hasOnly(participantKeys().concat(hostKeys())))
+        );
 
       match /votes/{userId} {
         function inRoom() {
