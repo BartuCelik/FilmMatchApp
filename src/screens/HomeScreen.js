@@ -17,6 +17,7 @@ import { SurfaceCard } from '../components/common/SurfaceCard';
 import { WedgeBackground } from '../components/common/WedgeBackground';
 import { Ionicons } from '@expo/vector-icons';
 import { PreferencesHeaderControls } from '../components/common/PreferencesHeaderControls';
+import { LegalFooter } from '../components/common/LegalFooter';
 import { FilmMatchLogo } from '../components/branding/FilmMatchLogo';
 import { AVATAR_CHOICES } from '../constants/avatars';
 import { useI18n } from '../hooks/useI18n';
@@ -187,6 +188,8 @@ export default function HomeScreen({ navigation }) {
                 {error}
               </AppText>
             ) : null}
+
+            <LegalFooter />
           </ScrollView>
 
           <StatusBar style="light" />

@@ -38,6 +38,7 @@ export const STRINGS = {
     mode_tv_title: 'Diziler',
     mode_tv_subtitle: 'Popüler ve en iyi diziler',
     curation_quota_reached: 'Bugünlük öneri hakkı doldu. Filmler ya da Diziler modunu deneyebilirsiniz.',
+    legal_privacy_policy: "Gizlilik politikası",
   },
   en: {
     home_title: 'FILM MATCH',
@@ -78,6 +79,7 @@ export const STRINGS = {
     mode_tv_title: 'Series',
     mode_tv_subtitle: 'Popular and top rated series',
     curation_quota_reached: "Today's suggestions are used up. Try Movies or Series.",
+    legal_privacy_policy: "Privacy policy",
   },
   de: {
     home_title: 'FILM MATCH',
@@ -118,6 +120,7 @@ export const STRINGS = {
     mode_tv_title: 'Serien',
     mode_tv_subtitle: 'Beliebte und bestbewertete Serien',
     curation_quota_reached: 'Die Vorschläge für heute sind aufgebraucht. Probiert Filme oder Serien.',
+    legal_privacy_policy: "Datenschutzerklärung",
   },
   es: {
     home_title: 'FILM MATCH',
@@ -158,6 +161,7 @@ export const STRINGS = {
     mode_tv_title: 'Series',
     mode_tv_subtitle: 'Series populares y mejor valoradas',
     curation_quota_reached: 'Las sugerencias de hoy se han agotado. Probad Películas o Series.',
+    legal_privacy_policy: "Política de privacidad",
   },
   fr: {
     home_title: 'FILM MATCH',
@@ -198,6 +202,7 @@ export const STRINGS = {
     mode_tv_title: 'Séries',
     mode_tv_subtitle: 'Séries populaires et les mieux notées',
     curation_quota_reached: 'Les suggestions du jour sont épuisées. Essayez Films ou Séries.',
+    legal_privacy_policy: "Politique de confidentialité",
   },
   it: {
     home_title: 'FILM MATCH',
@@ -238,6 +243,7 @@ export const STRINGS = {
     mode_tv_title: 'Serie',
     mode_tv_subtitle: 'Serie popolari e più apprezzate',
     curation_quota_reached: 'I suggerimenti di oggi sono esauriti. Provate Film o Serie.',
+    legal_privacy_policy: "Informativa sulla privacy",
   },
   ru: {
     home_title: 'FILM MATCH',
@@ -278,5 +284,6 @@ export const STRINGS = {
     mode_tv_title: 'Сериалы',
     mode_tv_subtitle: 'Популярные и лучшие сериалы',
     curation_quota_reached: 'Подборки на сегодня закончились. Попробуйте Фильмы или Сериалы.',
+    legal_privacy_policy: "Политика конфиденциальности",
   },
 };
