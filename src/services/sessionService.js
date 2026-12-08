@@ -115,7 +115,7 @@ const claimAiGeneration = async (ref, userId) =>
  * Cloudflare Worker'dan havuzu alıp oturuma yazar.
  * Normalde host çağırır; host ekrandan çıkıp oda takılırsa partner de üstlenebilir (#14).
  */
-export const generateAiPool = async (sessionId, userId) => {
+export const generateAiPool = async (sessionId, userId, locale) => {
   const ref = doc(db, "sessions", sessionId);
   const session = await claimAiGeneration(ref, userId);
   if (!session) return;
@@ -132,7 +132,7 @@ export const generateAiPool = async (sessionId, userId) => {
       method: "POST",
       signal: ctrl.signal,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userA: session.curationResponses[a], userB: session.curationResponses[b] }),
+      body: JSON.stringify({ userA: session.curationResponses[a], userB: session.curationResponses[b], locale }),
     });
     status = res.status;
     if (status === 429) quota = (await res.json().catch(() => null))?.error === "quota";

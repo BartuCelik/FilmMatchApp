@@ -5,7 +5,20 @@ const MIN_POOL_SIZE = 4;
 const SOURCES = ['userA', 'userB', 'common'];
 const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
 
-export const CURATOR_SYSTEM = `You are the film curator of FilmMatch, an app where two people swipe on films to find one they will watch together tonight.
+/** App locale → TMDB language code and the language the model writes reasons in. */
+export const LANGUAGES = {
+  tr: { tmdb: 'tr-TR', name: 'Turkish' },
+  en: { tmdb: 'en-US', name: 'English' },
+  de: { tmdb: 'de-DE', name: 'German' },
+  es: { tmdb: 'es-ES', name: 'Spanish' },
+  fr: { tmdb: 'fr-FR', name: 'French' },
+  it: { tmdb: 'it-IT', name: 'Italian' },
+  ru: { tmdb: 'ru-RU', name: 'Russian' },
+};
+export const DEFAULT_LOCALE = 'tr';
+export const resolveLocale = (locale) => (Object.hasOwn(LANGUAGES, locale) ? locale : DEFAULT_LOCALE);
+
+export const curatorSystem = (locale = DEFAULT_LOCALE) => `You are the film curator of FilmMatch, an app where two people swipe on films to find one they will watch together tonight.
 
 You receive two viewers' signals: a mood preset, free text about what they want, an energy level from 0 (very calm) to 100 (very energetic), and red lines (themes they do not want, e.g. horror, violence, old films, long films).
 
@@ -16,7 +29,7 @@ Pick exactly ${POOL_SIZE} real feature films that exist on TMDB:
 
 Red lines from either viewer are hard constraints: never pick a film that violates one. Match the energy level. Prefer variety in genre and era unless the signals say otherwise, and avoid obvious repeats of the same franchise.
 
-For each film give its original title, release year, the source, and a one-sentence reason in Turkish addressed to both viewers.
+For each film give its original title, release year, the source, and a one-sentence reason in ${LANGUAGES[resolveLocale(locale)].name} addressed to both viewers.
 
 Respond with JSON only, no prose or markdown, matching this shape: {"movies":[{"originalTitle":string,"year":integer,"source":"userA"|"userB"|"common","reason":string}]}.`;
 

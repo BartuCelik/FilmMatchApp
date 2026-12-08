@@ -48,7 +48,7 @@ function allParticipantsHaveResponses(participants, responses) {
 }
 
 export default function AiCurationQuestionsScreen({ navigation, route }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const merged = useMergedRouteParams(route);
   const { username = '', sessionId } = merged;
   const userId = auth.currentUser?.uid ?? null;
@@ -172,10 +172,10 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
   const startGeneration = useCallback(() => {
     if (!sessionId || !userId) return;
     aiStartedRef.current = true;
-    generateAiPool(sessionId, userId).catch(() => {
+    generateAiPool(sessionId, userId, locale).catch(() => {
       aiStartedRef.current = false;
     });
-  }, [sessionId, userId]);
+  }, [sessionId, userId, locale]);
 
   // Host ilk üretimi başlatır; host ekrandan çıkıp geri dönerse takılmış üretimi kendiliğinden yeniden başlatır (#14).
   useEffect(() => {
