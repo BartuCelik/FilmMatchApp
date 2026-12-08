@@ -10,11 +10,42 @@ import {
   query,
   where,
   getDocs,
+  Timestamp,
 } from "firebase/firestore";
+
+/** Oda ömrü: bu süreden sonra koduyla katılınamaz ve Firestore TTL ile silinir (#25). */
+export const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_CODE_ATTEMPTS = 5;
+
+const randomCode = () => Math.floor(100000 + Math.random() * 900000).toString();
+
+const isExpired = (data, now = Date.now()) => {
+  const ms = typeof data?.expiresAt?.toMillis === "function" ? data.expiresAt.toMillis() : null;
+  return ms != null && ms <= now;
+};
+
+const findWaitingSessions = async (code) => {
+  const q = query(
+    collection(db, "sessions"),
+    where("code", "==", code),
+    where("sessionStatus", "==", "waiting_for_partner"),
+  );
+  const snap = await getDocs(q);
+  return snap.docs.filter((d) => !isExpired(d.data()));
+};
+
+/** Şu an bekleyen başka bir odada kullanılmayan bir kod üret. */
+const generateUniqueCode = async () => {
+  for (let i = 0; i < MAX_CODE_ATTEMPTS; i += 1) {
+    const code = randomCode();
+    if ((await findWaitingSessions(code)).length === 0) return code;
+  }
+  throw new Error("Oda kodu üretilemedi, tekrar deneyin.");
+};
 
 // 1. Yeni bir 6 haneli oda oluştur
 export const createMatchSession = async (hostId, avatarId) => {
-  const sessionCode = Math.floor(100000 + Math.random() * 900000).toString();
+  const sessionCode = await generateUniqueCode();
 
   const sessionData = {
     code: sessionCode,
@@ -23,6 +54,7 @@ export const createMatchSession = async (hostId, avatarId) => {
     sessionStatus: "waiting_for_partner",
     aiStatus: "idle",
     createdAt: serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(Date.now() + SESSION_TTL_MS),
     swipes: {}, // { userId: { movieId: 'like' | 'dislike' } }
     matches: [],
     avatars: { [hostId]: avatarId },
@@ -34,15 +66,10 @@ export const createMatchSession = async (hostId, avatarId) => {
 
 // 2. Kodu girerek odaya katıl
 export const joinMatchSession = async (userId, inputCode, avatarId) => {
-  const q = query(
-    collection(db, "sessions"),
-    where("code", "==", inputCode),
-    where("sessionStatus", "==", "waiting_for_partner"),
-  );
-  const querySnapshot = await getDocs(q);
+  // Süresi dolmuş odalar TTL silene kadar görünebilir; onları atla.
+  const [sessionDoc] = await findWaitingSessions(inputCode);
 
-  if (!querySnapshot.empty) {
-    const sessionDoc = querySnapshot.docs[0];
+  if (sessionDoc) {
     await updateDoc(doc(db, "sessions", sessionDoc.id), {
       participants: arrayUnion(userId),
       sessionStatus: "active", // İkinci kişi geldiğinde süreç başlar
