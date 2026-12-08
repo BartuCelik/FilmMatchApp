@@ -22,8 +22,10 @@ import { auth } from '../services/firebaseConfig';
 import { isSessionDisbanded, requestDisbandNavigation } from '../hooks/useSessionDisbandSync';
 import { setSessionParams, useMergedRouteParams } from '../services/navigationService';
 import {
+  aiGenerationStaleAt,
   generateAiPool,
-  retryAiCuration,
+  isAiGenerationStale,
+  setSessionSelectedMode,
   subscribeToSession,
   updateCurationResponses,
 } from '../services/sessionService';
@@ -63,6 +65,9 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
   const [wizardDone, setWizardDone] = useState(false);
   const aiReadyNavigatedRef = useRef(false);
   const aiStartedRef = useRef(false);
+  const modeSwitchNavigatedRef = useRef(false);
+  const [staleTick, setStaleTick] = useState(0);
+  const [switchingMode, setSwitchingMode] = useState(false);
   const scrollViewRef = useRef(null);
   const moodInputRef = useRef(null);
   const redLinesInputRef = useRef(null);
@@ -107,6 +112,14 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
       setSessionSnap(data);
       if (isSessionDisbanded(data)) {
         requestDisbandNavigation(navigation, disbandRef);
+        return;
+      }
+      // Bize Seç olmadıysa (kota/hata) iki taraf birlikte Filmler/Diziler moduna geçer (#20).
+      const mode = data?.selectedMode;
+      if ((mode === 'movie' || mode === 'tv') && !modeSwitchNavigatedRef.current) {
+        modeSwitchNavigatedRef.current = true;
+        setSessionParams({ mode, category: mode === 'tv' ? 'mixed' : 'popular' });
+        navigation.replace('Match');
       }
     });
   }, [sessionId, navigation]);
@@ -144,17 +157,49 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
   const bothAnsweredForPool = allParticipantsHaveResponses(participants, curationResponses);
   const poolEmpty = !sessionSnap?.moviePool?.length;
   const isHost = !!userId && userId === participants?.[0];
+  // staleTick yeniden hesaplatmak için: üretim takılma süresini geçince ekran kendini günceller.
+  const generationStale = isAiGenerationStale(sessionSnap) && staleTick >= 0;
+
   useEffect(() => {
-    if (aiStatus !== 'idle') {
-      aiStartedRef.current = false; // re-arm so "Tekrar dene" (back to idle) triggers another run
+    if (aiStatus !== 'generating') return undefined;
+    const staleAt = aiGenerationStaleAt(sessionSnap);
+    if (staleAt == null) return undefined;
+    const wait = Math.max(0, staleAt - Date.now()) + 500;
+    const timer = setTimeout(() => setStaleTick((n) => n + 1), wait);
+    return () => clearTimeout(timer);
+  }, [aiStatus, sessionSnap]);
+
+  const startGeneration = useCallback(() => {
+    if (!sessionId || !userId) return;
+    aiStartedRef.current = true;
+    generateAiPool(sessionId, userId).catch(() => {
+      aiStartedRef.current = false;
+    });
+  }, [sessionId, userId]);
+
+  // Host ilk üretimi başlatır; host ekrandan çıkıp geri dönerse takılmış üretimi kendiliğinden yeniden başlatır (#14).
+  useEffect(() => {
+    const canStart = aiStatus === 'idle' || generationStale;
+    if (!canStart) {
+      aiStartedRef.current = false;
       return;
     }
     if (aiStartedRef.current) return;
     if (!bothAnsweredForPool || sessionSnap?.selectedMode !== 'ai' || !poolEmpty || !isHost) return;
-    aiStartedRef.current = true;
-    // shortcut: the host device drives generation, so if the host leaves mid-run the room stalls in 'generating'; add a server-side trigger if that matters.
-    generateAiPool(sessionId, sessionSnap).catch(() => {});
-  }, [aiStatus, bothAnsweredForPool, poolEmpty, isHost, sessionId, sessionSnap]);
+    startGeneration();
+  }, [aiStatus, generationStale, bothAnsweredForPool, poolEmpty, isHost, sessionSnap?.selectedMode, startGeneration]);
+
+  const switchToMode = async (mode) => {
+    if (!sessionId || switchingMode) return;
+    setSwitchingMode(true);
+    setSubmitError('');
+    try {
+      await setSessionSelectedMode(sessionId, mode);
+    } catch (e) {
+      setSubmitError(e?.message || t('curation_save_failed'));
+      setSwitchingMode(false);
+    }
+  };
 
   const progress = (currentStep + 1) / STEPS;
 
@@ -205,18 +250,23 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
   const canGoNextFromStep0 = moodPreset != null || moodText.trim().length > 0;
   const canFinishStep2 = redLineSet.size > 0 || redLinesText.trim().length > 0;
 
+  // Ekrandan çıkıp geri dönen kullanıcı cevabını zaten göndermişse soruları tekrar görmesin (#14).
+  const answered = wizardDone || Boolean(userId && curationResponses?.[userId]);
+
   const primaryDisabled =
     submitting ||
-    wizardDone ||
+    answered ||
     (currentStep === 0 && !canGoNextFromStep0) ||
     (currentStep === 2 && !canFinishStep2);
 
   const bothAnswered = allParticipantsHaveResponses(participants, curationResponses);
-  const partnerWaiting = wizardDone && !bothAnswered;
-  // error: retry allowed; failed: retries used up; limit: daily AI cap reached (Worker 429).
-  const poolStopped = ['error', 'failed', 'limit'].includes(aiStatus);
-  const poolGenerating = wizardDone && bothAnswered && !poolStopped;
-  const poolFailed = wizardDone && bothAnswered && poolStopped;
+  const partnerWaiting = answered && !bothAnswered;
+  // error: retry allowed; failed: retries used up; limit: daily AI cap reached (Worker 429);
+  // generationStale: the generating device left mid-run, anyone can take over (#14).
+  const poolStopped = ['error', 'failed', 'limit'].includes(aiStatus) || generationStale;
+  const canRetry = aiStatus === 'error' || generationStale;
+  const poolGenerating = answered && bothAnswered && !poolStopped;
+  const poolFailed = answered && bothAnswered && poolStopped;
 
   const scrollPaddingBottom = insets.bottom + 120;
   const progressWidthPercent = progress * 100;
@@ -372,7 +422,7 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
               <View style={styles.banner}>
                 <ActivityIndicator color={Colors.gold} />
                 <AppText variant="bodyStrong" style={styles.bannerText}>
-                  Size özel film havuzu hazırlanıyor...
+                  {t('curation_generating')}
                 </AppText>
               </View>
             ) : null}
@@ -382,17 +432,35 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
                 <AppText variant="error" style={styles.error}>
                   {aiStatus === 'limit'
                     ? t('curation_quota_reached')
-                    : aiStatus === 'failed'
-                      ? 'Öneriler hazırlanamadı. Film ya da Dizi modunu deneyebilirsiniz.'
-                      : 'Öneriler hazırlanamadı.'}
+                    : generationStale
+                      ? t('curation_stalled')
+                      : aiStatus === 'failed'
+                        ? t('curation_failed_final')
+                        : t('curation_failed')}
                 </AppText>
-                {aiStatus === 'error' ? (
+                {canRetry ? (
                   <AppButton
-                    title="Tekrar dene"
-                    onPress={() => retryAiCuration(sessionId).catch((e) => setSubmitError(e?.message || 'Kayıt başarısız.'))}
+                    title={t('curation_retry')}
+                    onPress={startGeneration}
                     style={styles.primaryBtn}
                   />
                 ) : null}
+                <View style={styles.modeSwitchRow}>
+                  <AppButton
+                    title={t('mode_movie_title')}
+                    variant="secondary"
+                    onPress={() => switchToMode('movie')}
+                    disabled={switchingMode}
+                    style={styles.modeSwitchBtn}
+                  />
+                  <AppButton
+                    title={t('mode_tv_title')}
+                    variant="secondary"
+                    onPress={() => switchToMode('tv')}
+                    disabled={switchingMode}
+                    style={styles.modeSwitchBtn}
+                  />
+                </View>
               </>
             ) : null}
 
@@ -570,5 +638,13 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     marginTop: 22,
+  },
+  modeSwitchRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 12,
+  },
+  modeSwitchBtn: {
+    flex: 1,
   },
 });
