@@ -221,11 +221,13 @@ export default function SwipeScreen({ navigation, route }) {
         {
           votes: { [String(movie.id)]: direction === 'right' ? 'like' : 'dislike' },
           updatedAt: serverTimestamp(),
+          // Same expiry as the session so the TTL policy removes votes too (#25).
+          ...(sessionData?.expiresAt ? { expiresAt: sessionData.expiresAt } : {}),
         },
         { merge: true },
       ).catch(() => showStatusToast(t('swipe_vote_failed')));
     },
-    [currentIndex, movies, pan, sessionId, showStatusToast, t, userId],
+    [currentIndex, movies, pan, sessionData?.expiresAt, sessionId, showStatusToast, t, userId],
   );
 
   const springBack = useCallback(() => {
