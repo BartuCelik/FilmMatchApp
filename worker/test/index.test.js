@@ -91,3 +91,32 @@ test('502 when fewer than 4 films resolve', async () => {
 test('405 on GET', async () => {
   assert.equal((await worker.fetch(new Request('https://x/curate'), env())).status, 405);
 });
+
+test('locale picks the TMDB language and the reason language', async () => {
+  const languages = [];
+  globalThis.fetch = async (url) => {
+    const u = new URL(url);
+    languages.push(u.searchParams.get('language'));
+    const q = u.searchParams.get('query');
+    return Response.json({ results: [{ id: Number(q.split(' ')[1]) + 1, title: q, poster_path: '/p.jpg' }] });
+  };
+  let system = '';
+  const ai = { run: async (_m, { messages }) => { system = messages[0].content; return { response: JSON.stringify(picks(8)) }; } };
+  const res = await worker.fetch(post({ ...valid, locale: 'de' }), env({ AI: ai }));
+  assert.equal(res.status, 200);
+  assert.ok(languages.length > 0 && languages.every((l) => l === 'de-DE'));
+  assert.match(system, /reason in German/);
+});
+
+test('missing or unknown locale falls back to Turkish', async () => {
+  const languages = [];
+  globalThis.fetch = async (url) => {
+    const u = new URL(url);
+    languages.push(u.searchParams.get('language'));
+    const q = u.searchParams.get('query');
+    return Response.json({ results: [{ id: Number(q.split(' ')[1]) + 1, title: q, poster_path: '/p.jpg' }] });
+  };
+  const res = await worker.fetch(post({ ...valid, locale: 'xx' }), env());
+  assert.equal(res.status, 200);
+  assert.ok(languages.every((l) => l === 'tr-TR'));
+});

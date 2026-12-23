@@ -36,22 +36,22 @@ const CARD_MAX_HEIGHT = 560;
 const GHOST_ROOM = 24; // top padding of stackWrap so the farthest ghost's peek fits
 
 /** Movie / TV modes swipe TMDB lists; both devices fetch the same endpoint, votes match by id. */
-async function loadTmdbItems(mode) {
+async function loadTmdbItems(mode, locale) {
   if (mode === 'tv') {
     const [popular, topRated] = await Promise.all([
-      fetchContent('tv', 'popular'),
-      fetchContent('tv', 'top_rated'),
+      fetchContent('tv', 'popular', locale),
+      fetchContent('tv', 'top_rated', locale),
     ]);
     return [...new Map([...popular, ...topRated].map((item) => [item.id, item])).values()];
   }
-  return fetchContent('movie', 'popular');
+  return fetchContent('movie', 'popular', locale);
 }
 
 export default function SwipeScreen({ navigation, route }) {
   const merged = getScreenRouteParams(route);
   const sessionId = merged.sessionId;
   const userId = auth.currentUser?.uid ?? null;
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   useSessionDisbandSync(navigation, sessionId);
 
@@ -128,13 +128,13 @@ export default function SwipeScreen({ navigation, route }) {
     if (isAiMode) return undefined;
     let cancelled = false;
     setTmdbItems(null);
-    loadTmdbItems(selectedMode).then((items) => {
+    loadTmdbItems(selectedMode, locale).then((items) => {
       if (!cancelled) setTmdbItems(items);
     });
     return () => {
       cancelled = true;
     };
-  }, [isAiMode, selectedMode]);
+  }, [isAiMode, selectedMode, locale]);
 
   useEffect(() => {
     let cancelled = false;
@@ -145,7 +145,7 @@ export default function SwipeScreen({ navigation, route }) {
     (async () => {
       for (const movie of missing) {
         if (!movie.tmdbId) continue;
-        const details = await fetchContentDetails(movie.type || 'movie', movie.tmdbId);
+        const details = await fetchContentDetails(movie.type || 'movie', movie.tmdbId, locale);
         if (cancelled) return;
         setProvidersByMovieId((prev) => ({
           ...prev,
@@ -157,7 +157,7 @@ export default function SwipeScreen({ navigation, route }) {
     return () => {
       cancelled = true;
     };
-  }, [currentMovie, nextMovie, providersByMovieId]);
+  }, [currentMovie, nextMovie, providersByMovieId, locale]);
 
   useEffect(() => {
     if (!sessionId) return undefined;
