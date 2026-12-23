@@ -203,13 +203,13 @@ test('missing or unknown locale falls back to Turkish', async () => {
   assert.ok(languages.every((l) => l === 'tr-TR'));
 });
 
-test('a single failure of the model is retried', async () => {
+test('a single unusable answer of the model is retried', async () => {
   okTmdb();
   let calls = 0;
   const AI = {
     run: async () => {
       calls += 1;
-      if (calls === 1) throw new Error('boom');
+      if (calls === 1) return { response: '{"movies":[]}' };
       return { response: JSON.stringify(picks(8)) };
     },
   };

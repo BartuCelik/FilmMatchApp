@@ -59,6 +59,8 @@ export const joinCodeStyles = StyleSheet.create({
   codeInput: {
     ...StyleSheet.absoluteFill,
     color: 'transparent',
+    // Keeps the invisible digits out of the way, so a tap cannot put the cursor between them.
+    fontSize: 1,
   },
   confirmBtn: {
     marginTop: 20,

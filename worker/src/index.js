@@ -45,7 +45,7 @@ async function askForPicks(env, input) {
     const { response } = await env.AI.run(MODEL, input);
     const text = typeof response === 'string' ? response : JSON.stringify(response);
     const picks = parsePicks(text);
-    if (picks.length === 0) console.warn('model returned no usable picks:', text.slice(0, 300));
+    if (picks.length === 0) throw new Error(`No usable picks: ${text.slice(0, 150)}`);
     return picks;
   };
   const startedAt = Date.now();

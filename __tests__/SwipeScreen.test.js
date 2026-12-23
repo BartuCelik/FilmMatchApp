@@ -316,11 +316,20 @@ it('shows a placeholder for a film without a poster, on the card and in the resu
   expect(screen.getByRole('image', { name: 'Heat' })).toBeTruthy();
 });
 
+it('keeps one votes subscription when the room changes, so old matches do not return', async () => {
+  const subscribe = jest.spyOn(voteService, 'subscribeToVotes');
+  await openRoom();
+  await act(async () => fakeFirestore.setOffline(true));
+  await act(async () => fakeFirestore.setOffline(false));
+
+  expect(subscribe).toHaveBeenCalledTimes(1);
+});
+
 it('says that the connection is lost until it is back', async () => {
   await openRoom();
   await act(async () => fakeFirestore.setOffline(true));
   expect(screen.queryByText(t.swipe_offline)).toBeNull();
-  await act(async () => jest.advanceTimersByTime(4000));
+  await act(async () => jest.advanceTimersByTime(8000));
   expect(screen.getByText(t.swipe_offline)).toBeTruthy();
 
   await act(async () => fakeFirestore.setOffline(false));

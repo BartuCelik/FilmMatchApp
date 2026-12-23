@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { subscribeToVotes } from '../../services/voteService';
 
 /** Saving a vote takes a moment, so only a longer wait counts as a lost connection. */
-const OFFLINE_AFTER_MS = 4000;
+const OFFLINE_AFTER_MS = 8000;
 
 /** Follows both people's votes: the films both liked, and the newest match to celebrate. */
 export function useMatches({ sessionId, userId, partnerId, movies }) {
@@ -19,27 +19,31 @@ export function useMatches({ sessionId, userId, partnerId, movies }) {
     [movies],
   );
 
+  // Room updates replace `movies`. Subscribing again would drop votes from Firestore's cache while
+  // offline, and announce an old match once more on reconnecting.
+  const handleVotes = useEffectEvent((votesByUser, isSynced) => {
+    setSynced(isSynced);
+    const ownVotes = votesByUser[userId] ?? {};
+    const partnerVotes = votesByUser[partnerId] ?? {};
+    const ids = Object.keys(ownVotes).filter(
+      (id) => ownVotes[id] === 'like' && partnerVotes[id] === 'like',
+    );
+    const newIds = ids.filter((id) => !previousMatchIdsRef.current.includes(id));
+    previousMatchIdsRef.current = ids;
+    setMatchIds(ids);
+    setPartnerVoteCount(Object.keys(partnerVotes).length);
+
+    const newest = movieById.get(newIds.at(-1));
+    if (newest) {
+      setNewMatch(newest);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    }
+  });
+
   useEffect(() => {
     if (!sessionId || !userId || !partnerId) return undefined;
-    return subscribeToVotes(sessionId, (votesByUser, isSynced) => {
-      setSynced(isSynced);
-      const ownVotes = votesByUser[userId] ?? {};
-      const partnerVotes = votesByUser[partnerId] ?? {};
-      const ids = Object.keys(ownVotes).filter(
-        (id) => ownVotes[id] === 'like' && partnerVotes[id] === 'like',
-      );
-      const newIds = ids.filter((id) => !previousMatchIdsRef.current.includes(id));
-      previousMatchIdsRef.current = ids;
-      setMatchIds(ids);
-      setPartnerVoteCount(Object.keys(partnerVotes).length);
-
-      const newest = movieById.get(newIds.at(-1));
-      if (newest) {
-        setNewMatch(newest);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      }
-    });
-  }, [movieById, sessionId, userId, partnerId]);
+    return subscribeToVotes(sessionId, (votes, isSynced) => handleVotes(votes, isSynced));
+  }, [sessionId, userId, partnerId]);
 
   useEffect(() => {
     if (synced) return undefined;
