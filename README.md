@@ -18,7 +18,7 @@ A mobile app that ends the "what should we watch?" argument. Two people join the
 | Realtime    | Firebase Firestore (`onSnapshot` listeners), Firebase Auth (anonymous) |
 | AI curation | Cloudflare Worker + Workers AI (`worker/`, free tier) |
 | Movie data  | TMDB API                                          |
-| UI          | "Kadife Perde" dark theme (burgundy, velvet red, gold; DM Serif Display headings), haptic feedback, 7 languages (TR, EN, DE, ES, FR, IT, RU) |
+| UI          | "Kadife Perde" dark theme (burgundy, velvet red, gold; DM Serif Display headings), haptic feedback, 6 languages (TR, EN, DE, ES, FR, IT) |
 
 No AI key ever ships in the app. One of the two phones sends both people's answers to the Worker, which picks the films and verifies them on TMDB. The design decisions behind this are in [docs/architecture.md](docs/architecture.md).
 
@@ -69,7 +69,7 @@ npx expo start
 | `npm run test:worker` | Curation worker |
 | `npm run test:rules` | Firestore rules (needs Java 21+ and `npm install` in `firestore-tests/`) |
 | `npm run lint`, `npm run format:check` | Code style |
-| `npm run check:theme` | No colours outside `Colors.js`, mode labels in all 7 languages |
+| `npm run check:theme` | No colours outside `Colors.js`, mode labels in all 6 languages |
 
 GitHub Actions runs all of them on every pull request.
 

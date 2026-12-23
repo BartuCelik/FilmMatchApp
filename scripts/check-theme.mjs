@@ -33,7 +33,7 @@ for (const k of [
   'mode_tv_subtitle',
 ]) {
   const n = strings.split(k).length - 1;
-  if (n !== 7) hits.push(`src/i18n/strings.js: ${k} occurs ${n} times (expected 7)`);
+  if (n !== 6) hits.push(`src/i18n/strings.js: ${k} occurs ${n} times (expected 6)`);
 }
 
 if (hits.length) {
