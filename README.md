@@ -65,7 +65,7 @@ Theme check: `npm run check:theme` (no hex colours or indigo outside `Colors.js`
 
 ## Status
 
-Personal side project, in progress. Working notes (in Turkish) live in [docs/STATUS.md](docs/STATUS.md).
+Personal side project, in progress. Open work is tracked in [GitHub issues](https://github.com/BartuCelik/FilmMatchApp/issues).
 
 - [x] Anonymous sessions and joining by 6-digit code
 - [x] Three-question curation flow
