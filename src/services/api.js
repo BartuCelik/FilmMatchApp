@@ -6,6 +6,9 @@ const IMAGE_BASE_URL = process.env.EXPO_PUBLIC_TMDB_IMAGE_BASE_URL || 'https://i
 const ALT_IMAGE_BASE_URL = process.env.EXPO_PUBLIC_TMDB_ALT_IMAGE_BASE_URL || 'https://www.themoviedb.org/t/p/w500';
 const FALLBACK_IMAGE = process.env.EXPO_PUBLIC_TMDB_FALLBACK_IMAGE || 'https://picsum.photos/400/600';
 const SUPPORTED_TYPES = ['movie', 'tv'];
+const TMDB_LANGUAGES = { tr: 'tr-TR', en: 'en-US', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', it: 'it-IT', ru: 'ru-RU' };
+/** App locale (tr, en, ...) → TMDB language code; unknown locales fall back to Turkish. */
+export const toTmdbLanguage = (locale) => TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr;
 const SUPPORTED_CATEGORIES = ['popular', 'top_rated'];
 const PROVIDER_LOGO_BASE_URL = process.env.EXPO_PUBLIC_TMDB_PROVIDER_LOGO_BASE_URL || 'https://image.tmdb.org/t/p/w92';
 const PROFILE_IMAGE_BASE_URL = process.env.EXPO_PUBLIC_TMDB_PROFILE_IMAGE_BASE_URL || 'https://image.tmdb.org/t/p/w185';
@@ -30,7 +33,7 @@ const normalizeContentItem = (item, type) => {
 const isValidType = (type) => SUPPORTED_TYPES.includes(type);
 const isValidCategory = (category) => SUPPORTED_CATEGORIES.includes(category);
 
-export const fetchContent = async (type, category = 'popular') => {
+export const fetchContent = async (type, category = 'popular', locale = 'tr') => {
   // Validate function input early to avoid silent API issues.
   if (!isValidType(type)) {
     throw new Error("type must be either 'movie' or 'tv'");
@@ -47,7 +50,7 @@ export const fetchContent = async (type, category = 'popular') => {
     const response = await axios.get(`${BASE_URL}/${type}/${category}`, {
       params: {
         api_key: API_KEY,
-        language: 'tr-TR',
+        language: toTmdbLanguage(locale),
         page: 1,
       },
       timeout: 10000,
@@ -74,7 +77,7 @@ const mapProviderLogos = (providerGroups = []) =>
       logo: `${PROVIDER_LOGO_BASE_URL}${provider.logo_path}`,
     }));
 
-export const fetchContentDetails = async (type, tmdbId) => {
+export const fetchContentDetails = async (type, tmdbId, locale = 'tr') => {
   if (!isValidType(type)) {
     throw new Error("type must be either 'movie' or 'tv'");
   }
@@ -86,7 +89,7 @@ export const fetchContentDetails = async (type, tmdbId) => {
     const response = await axios.get(`${BASE_URL}/${type}/${tmdbId}`, {
       params: {
         api_key: API_KEY,
-        language: 'tr-TR',
+        language: toTmdbLanguage(locale),
         append_to_response: 'credits,watch/providers',
       },
       timeout: 10000,
