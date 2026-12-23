@@ -37,6 +37,12 @@ class ArrayUnion {
   }
 }
 
+class ArrayRemove {
+  constructor(values) {
+    this.values = values;
+  }
+}
+
 const isPlainObject = (value) =>
   value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
 
@@ -52,6 +58,9 @@ const resolve = (value, previous) => {
   if (value instanceof ArrayUnion) {
     const base = Array.isArray(previous) ? previous : [];
     return [...base, ...value.values.filter((entry) => !base.includes(entry))];
+  }
+  if (value instanceof ArrayRemove) {
+    return (previous ?? []).filter((entry) => !value.values.includes(entry));
   }
   if (Array.isArray(value)) return value.map((entry) => resolve(entry));
   if (!isPlainObject(value)) return value;
@@ -154,6 +163,7 @@ export const query = (source, ...filters) => ({
 
 export const serverTimestamp = () => SERVER_TIMESTAMP;
 export const arrayUnion = (...values) => new ArrayUnion(values);
+export const arrayRemove = (...values) => new ArrayRemove(values);
 
 export const getDoc = async (ref) => {
   throwIfFailing('getDoc');

@@ -40,11 +40,13 @@ service cloud.firestore {
       function isPlaying() {
         return isParticipant()
           && changed().hasOnly([
-            'selectedMode', 'curationResponses', 'avatars', 'isDisbanded', 'sessionStatus',
+            'selectedMode', 'platforms', 'curationResponses', 'avatars', 'isDisbanded', 'sessionStatus',
             'aiStatus', 'aiAttempts', 'aiStartedAt', 'aiGeneratorId', 'aiMoviePoolGeneratedAt', 'moviePool'
           ])
           && onlyOwnEntry('avatars')
           && onlyOwnEntry('curationResponses')
+          && (!changed().hasAny(['platforms'])
+            || (request.resource.data.platforms is list && request.resource.data.platforms.size() <= 20))
           // A participant can end the session but never reopen it.
           && (!changed().hasAny(['sessionStatus']) || request.resource.data.sessionStatus == 'completed')
           && (!changed().hasAny(['isDisbanded']) || request.resource.data.isDisbanded == true)

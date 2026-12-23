@@ -82,6 +82,40 @@ describe('fetchDeck', () => {
     expect(otherRoom).not.toBe(first);
   });
 
+  it('filters by any of the chosen platforms', async () => {
+    respondWith({ '/discover/movie': { results: [] } });
+    const { fetchDeck } = loadService();
+    await fetchDeck('movie', 'en', 'room', [8, 337]);
+    await fetchDeck('movie', 'en', 'room');
+    const [chosen, none] = axios.get.mock.calls.map(([, { params }]) => params);
+
+    expect(chosen.with_watch_providers).toBe('8|337');
+    expect(none).not.toHaveProperty('with_watch_providers');
+  });
+
+  it('stays within the pages a small platform has', async () => {
+    axios.get.mockImplementation(async (_url, { params }) => ({
+      data: {
+        total_pages: 1,
+        results: params.page === 1 ? [{ id: 1, title: 'Heat', overview: 'LA' }] : [],
+      },
+    }));
+    const { fetchDeck } = loadService();
+    for (const room of ['a', 'b', 'c', 'd', 'e']) {
+      await expect(fetchDeck('movie', 'en', room, [11])).resolves.toHaveLength(1);
+    }
+  });
+
+  it('asks for new films in Turkish cinemas, whatever the platforms', async () => {
+    respondWith({ '/discover/movie': { results: [] } });
+    await loadService().fetchDeck('cinema', 'en', 'room', [8]);
+    const { params } = axios.get.mock.calls[0][1];
+
+    expect(params).toMatchObject({ page: 1, region: 'TR', with_release_type: '2|3' });
+    expect(params['release_date.lte']).toBe(new Date().toISOString().slice(0, 10));
+    expect(params).not.toHaveProperty('with_watch_providers');
+  });
+
   it('uses the English description when there is none in the chosen language', async () => {
     axios.get.mockImplementation(async (_url, { params }) => ({
       data: {

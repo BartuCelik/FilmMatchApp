@@ -4,6 +4,7 @@ import {
   doc,
   onSnapshot,
   updateDoc,
+  arrayRemove,
   arrayUnion,
   serverTimestamp,
   query,
@@ -105,6 +106,12 @@ export const setSessionSelectedMode = (sessionId, selectedMode) => {
     tx.update(ref, { selectedMode });
   });
 };
+
+/** Both people edit one shared choice of platforms (TMDB provider ids). */
+export const setSessionPlatform = (sessionId, platformId, selected) =>
+  updateDoc(doc(db, 'sessions', sessionId), {
+    platforms: selected ? arrayUnion(platformId) : arrayRemove(platformId),
+  });
 
 /** Ends the room for both phones. No screen calls it yet; #36 will. */
 export const disbandSession = async (sessionId) => {

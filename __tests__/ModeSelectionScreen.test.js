@@ -75,6 +75,7 @@ it.each([
   ['ai', t.mode_ai_title, 'AiCurationQuestions'],
   ['movie', t.mode_movie_title, 'Match'],
   ['tv', t.mode_tv_title, 'Match'],
+  ['cinema', t.mode_cinema_title, 'Match'],
 ])('stores the chosen mode %s and moves on', async (mode, title, target) => {
   await openRoom();
   expect(navigation.replace).not.toHaveBeenCalled();
@@ -123,4 +124,28 @@ it('leads back home when the session has ended', async () => {
       payload: expect.objectContaining({ index: 0, routes: [{ name: 'Home' }] }),
     }),
   );
+});
+
+it('shares the chosen platforms between both phones', async () => {
+  await openRoom();
+  const netflix = () => screen.getByRole('checkbox', { name: 'Netflix' });
+
+  await press('Netflix');
+  await act(async () => {
+    fakeFirestore.update('sessions/room', { platforms: [8, 337] });
+  });
+  expect(netflix()).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'Disney+' })).toBeChecked();
+
+  await press('Netflix');
+  expect(netflix()).not.toBeChecked();
+  expect(fakeFirestore.read('sessions/room').platforms).toEqual([337]);
+});
+
+it('says so when the platforms could not be saved', async () => {
+  await openRoom();
+  fakeFirestore.failNext('updateDoc');
+  await press('Netflix');
+
+  expect(screen.getByText(t.mode_platforms_failed)).toBeTruthy();
 });
