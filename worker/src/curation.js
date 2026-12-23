@@ -18,7 +18,6 @@ export const LANGUAGES = {
   es: { tmdb: 'es-ES', name: 'Spanish' },
   fr: { tmdb: 'fr-FR', name: 'French' },
   it: { tmdb: 'it-IT', name: 'Italian' },
-  ru: { tmdb: 'ru-RU', name: 'Russian' },
 };
 export const DEFAULT_LOCALE = 'tr';
 export const resolveLocale = (locale) =>

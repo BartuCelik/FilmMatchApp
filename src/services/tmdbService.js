@@ -14,7 +14,6 @@ const TMDB_LANGUAGES = {
   es: 'es-ES',
   fr: 'fr-FR',
   it: 'it-IT',
-  ru: 'ru-RU',
 };
 
 const request = async (path, params) => {
