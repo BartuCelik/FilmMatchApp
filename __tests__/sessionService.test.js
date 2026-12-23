@@ -97,7 +97,9 @@ describe('joining a room', () => {
 
   it('rejects an expired room that has not been deleted yet', async () => {
     const { sessionId, sessionCode } = await createMatchSession('host', 'popcorn');
-    fakeFirestore.update(`sessions/${sessionId}`, { expiresAt: Timestamp.fromMillis(Date.now() - 1) });
+    fakeFirestore.update(`sessions/${sessionId}`, {
+      expiresAt: Timestamp.fromMillis(Date.now() - 1),
+    });
 
     await expect(joinMatchSession('partner', sessionCode, 'moon')).rejects.toThrow();
   });

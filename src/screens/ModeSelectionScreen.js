@@ -16,7 +16,11 @@ import { getAvatarEmoji } from '../constants/avatars';
 import { Colors } from '../constants/Colors';
 import { useI18n } from '../hooks/useI18n';
 import { isSessionDisbanded, requestDisbandNavigation } from '../hooks/useSessionDisbandSync';
-import { getSessionParams, setSessionParams, useMergedRouteParams } from '../services/navigationService';
+import {
+  getSessionParams,
+  setSessionParams,
+  useMergedRouteParams,
+} from '../services/navigationService';
 import { setSessionSelectedMode, subscribeToSession } from '../services/sessionService';
 
 const MODE_OPTIONS = [
@@ -170,7 +174,11 @@ export default function ModeSelectionScreen({ navigation, route }) {
             </AppText>
           ) : null}
 
-          {syncError ? <AppText variant="error" style={styles.errorText}>{syncError}</AppText> : null}
+          {syncError ? (
+            <AppText variant="error" style={styles.errorText}>
+              {syncError}
+            </AppText>
+          ) : null}
 
           <View style={styles.options}>
             {MODE_OPTIONS.map((modeOption) => (
@@ -182,8 +190,13 @@ export default function ModeSelectionScreen({ navigation, route }) {
                 style={!modeButtonsEnabled && styles.modeCardDisabled}
               >
                 <SurfaceCard selected={selectedKey === modeOption.key} style={styles.modeCard}>
-                  <IconSquare variant={selectedKey === modeOption.key ? 'accent' : 'surface'} size={48}>
-                    <AppText variant="body" style={styles.modeIcon}>{modeOption.icon}</AppText>
+                  <IconSquare
+                    variant={selectedKey === modeOption.key ? 'accent' : 'surface'}
+                    size={48}
+                  >
+                    <AppText variant="body" style={styles.modeIcon}>
+                      {modeOption.icon}
+                    </AppText>
                   </IconSquare>
                   <View style={styles.modeText}>
                     <AppText variant="section" style={styles.modeTitle}>

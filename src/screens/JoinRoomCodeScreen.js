@@ -1,12 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import {
-  Keyboard,
-  Pressable,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Keyboard, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { signInAnonymously } from 'firebase/auth';
@@ -107,7 +100,9 @@ export default function JoinRoomCodeScreen({ navigation, route }) {
           <PreferencesHeaderControls />
         </View>
 
-        <AppText variant="screenTitle" style={styles.title}>{t('join_title')}</AppText>
+        <AppText variant="screenTitle" style={styles.title}>
+          {t('join_title')}
+        </AppText>
         <Text style={styles.subtitle}>{t('join_subtitle')}</Text>
 
         <Pressable style={styles.slotsRow} onPress={() => inputRef.current?.focus()}>

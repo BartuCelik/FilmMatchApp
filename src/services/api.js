@@ -2,16 +2,29 @@ import axios from 'axios';
 
 const API_KEY = process.env.EXPO_PUBLIC_TMDB_API_KEY;
 const BASE_URL = process.env.EXPO_PUBLIC_TMDB_API_URL || 'https://api.themoviedb.org/3';
-const IMAGE_BASE_URL = process.env.EXPO_PUBLIC_TMDB_IMAGE_BASE_URL || 'https://image.tmdb.org/t/p/w500';
-const ALT_IMAGE_BASE_URL = process.env.EXPO_PUBLIC_TMDB_ALT_IMAGE_BASE_URL || 'https://www.themoviedb.org/t/p/w500';
-const FALLBACK_IMAGE = process.env.EXPO_PUBLIC_TMDB_FALLBACK_IMAGE || 'https://picsum.photos/400/600';
+const IMAGE_BASE_URL =
+  process.env.EXPO_PUBLIC_TMDB_IMAGE_BASE_URL || 'https://image.tmdb.org/t/p/w500';
+const ALT_IMAGE_BASE_URL =
+  process.env.EXPO_PUBLIC_TMDB_ALT_IMAGE_BASE_URL || 'https://www.themoviedb.org/t/p/w500';
+const FALLBACK_IMAGE =
+  process.env.EXPO_PUBLIC_TMDB_FALLBACK_IMAGE || 'https://picsum.photos/400/600';
 const SUPPORTED_TYPES = ['movie', 'tv'];
-const TMDB_LANGUAGES = { tr: 'tr-TR', en: 'en-US', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', it: 'it-IT', ru: 'ru-RU' };
+const TMDB_LANGUAGES = {
+  tr: 'tr-TR',
+  en: 'en-US',
+  de: 'de-DE',
+  es: 'es-ES',
+  fr: 'fr-FR',
+  it: 'it-IT',
+  ru: 'ru-RU',
+};
 /** App locale (tr, en, ...) → TMDB language code; unknown locales fall back to Turkish. */
 export const toTmdbLanguage = (locale) => TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr;
 const SUPPORTED_CATEGORIES = ['popular', 'top_rated'];
-const PROVIDER_LOGO_BASE_URL = process.env.EXPO_PUBLIC_TMDB_PROVIDER_LOGO_BASE_URL || 'https://image.tmdb.org/t/p/w92';
-const PROFILE_IMAGE_BASE_URL = process.env.EXPO_PUBLIC_TMDB_PROFILE_IMAGE_BASE_URL || 'https://image.tmdb.org/t/p/w185';
+const PROVIDER_LOGO_BASE_URL =
+  process.env.EXPO_PUBLIC_TMDB_PROVIDER_LOGO_BASE_URL || 'https://image.tmdb.org/t/p/w92';
+const PROFILE_IMAGE_BASE_URL =
+  process.env.EXPO_PUBLIC_TMDB_PROFILE_IMAGE_BASE_URL || 'https://image.tmdb.org/t/p/w185';
 
 // Convert movie and TV objects into one shared app model.
 const normalizeContentItem = (item, type) => {
@@ -105,14 +118,18 @@ export const fetchContentDetails = async (type, tmdbId, locale = 'tr') => {
       ...(regionProviders?.flatrate || []),
       ...(regionProviders?.rent || []),
       ...(regionProviders?.buy || []),
-    ]).filter((provider, index, self) => self.findIndex((item) => item.id === provider.id) === index);
+    ]).filter(
+      (provider, index, self) => self.findIndex((item) => item.id === provider.id) === index,
+    );
 
     return {
       overview: details?.overview || 'No overview available.',
       cast: (details?.credits?.cast || []).slice(0, 8).map((member) => ({
         id: member.id,
         name: member.name,
-        profileImage: member.profile_path ? `${PROFILE_IMAGE_BASE_URL}${member.profile_path}` : null,
+        profileImage: member.profile_path
+          ? `${PROFILE_IMAGE_BASE_URL}${member.profile_path}`
+          : null,
       })),
       providers,
     };

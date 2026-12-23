@@ -16,13 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
-import {
-  collection,
-  doc,
-  onSnapshot,
-  serverTimestamp,
-  setDoc,
-} from 'firebase/firestore';
+import { collection, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db } from '../services/firebaseConfig';
 import { getScreenRouteParams } from '../services/navigationService';
 import { Colors, Fonts } from '../constants/Colors';
@@ -112,7 +106,9 @@ export default function SwipeScreen({ navigation, route }) {
       const ownSource = participants[0] === userId ? 'userA' : 'userB';
       return [movie.source === ownSource ? t('swipe_tag_mine') : t('swipe_tag_partner')];
     }
-    return typeof movie.score === 'number' && movie.score > 0 ? [`★ ${movie.score.toFixed(1)}`] : [];
+    return typeof movie.score === 'number' && movie.score > 0
+      ? [`★ ${movie.score.toFixed(1)}`]
+      : [];
   };
 
   const showStatusToast = useCallback((text) => {
@@ -139,7 +135,9 @@ export default function SwipeScreen({ navigation, route }) {
   useEffect(() => {
     let cancelled = false;
     const toPrefetch = [currentMovie, nextMovie].filter(Boolean);
-    const missing = toPrefetch.filter((movie) => providersByMovieId[String(movie.id)] === undefined);
+    const missing = toPrefetch.filter(
+      (movie) => providersByMovieId[String(movie.id)] === undefined,
+    );
     if (missing.length === 0) return undefined;
 
     (async () => {
@@ -186,7 +184,8 @@ export default function SwipeScreen({ navigation, route }) {
       setPartnerVoteCount(Object.keys(partnerVotes).length);
       const previous = previousMatchIdsRef.current;
       const newMatches = intersection.filter((id) => !previous.includes(id));
-      const newest = newMatches.length > 0 ? movieById.get(newMatches[newMatches.length - 1]) : null;
+      const newest =
+        newMatches.length > 0 ? movieById.get(newMatches[newMatches.length - 1]) : null;
       if (newest) {
         setMatchMovie(newest);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -280,24 +279,52 @@ export default function SwipeScreen({ navigation, route }) {
     ],
   };
   const likeOverlay = {
-    opacity: pan.interpolate({ inputRange: [0, 80, 180], outputRange: [0, 0.2, 0.45], extrapolate: 'clamp' }),
+    opacity: pan.interpolate({
+      inputRange: [0, 80, 180],
+      outputRange: [0, 0.2, 0.45],
+      extrapolate: 'clamp',
+    }),
   };
   const dislikeOverlay = {
-    opacity: pan.interpolate({ inputRange: [-180, -80, 0], outputRange: [0.45, 0.2, 0], extrapolate: 'clamp' }),
+    opacity: pan.interpolate({
+      inputRange: [-180, -80, 0],
+      outputRange: [0.45, 0.2, 0],
+      extrapolate: 'clamp',
+    }),
   };
   // Stamps fade in with the drag and are fully opaque by the swipe threshold.
   const likeStamp = {
-    opacity: pan.interpolate({ inputRange: [16, SWIPE_THRESHOLD], outputRange: [0, 1], extrapolate: 'clamp' }),
+    opacity: pan.interpolate({
+      inputRange: [16, SWIPE_THRESHOLD],
+      outputRange: [0, 1],
+      extrapolate: 'clamp',
+    }),
     transform: [
       { rotate: '-14deg' },
-      { scale: pan.interpolate({ inputRange: [0, SWIPE_THRESHOLD], outputRange: [1.25, 1], extrapolate: 'clamp' }) },
+      {
+        scale: pan.interpolate({
+          inputRange: [0, SWIPE_THRESHOLD],
+          outputRange: [1.25, 1],
+          extrapolate: 'clamp',
+        }),
+      },
     ],
   };
   const nopeStamp = {
-    opacity: pan.interpolate({ inputRange: [-SWIPE_THRESHOLD, -16], outputRange: [1, 0], extrapolate: 'clamp' }),
+    opacity: pan.interpolate({
+      inputRange: [-SWIPE_THRESHOLD, -16],
+      outputRange: [1, 0],
+      extrapolate: 'clamp',
+    }),
     transform: [
       { rotate: '14deg' },
-      { scale: pan.interpolate({ inputRange: [-SWIPE_THRESHOLD, 0], outputRange: [1, 1.25], extrapolate: 'clamp' }) },
+      {
+        scale: pan.interpolate({
+          inputRange: [-SWIPE_THRESHOLD, 0],
+          outputRange: [1, 1.25],
+          extrapolate: 'clamp',
+        }),
+      },
     ],
   };
 
@@ -338,154 +365,202 @@ export default function SwipeScreen({ navigation, route }) {
         >
           {cardHeight > 0 ? (
             <>
-          {/* Ghosts: only when >=3 / >=2 cards remain (current included). */}
-          {thirdMovie ? (
-            <View
-              pointerEvents="none"
-              style={[
-                styles.card,
-                styles.ghost2,
-                { height: cardHeight, transform: [{ translateY: ghostShift(0.88, 24) }, { scale: 0.88 }] },
-              ]}
-            />
-          ) : null}
-          {nextMovie ? (
-            <View
-              pointerEvents="none"
-              style={[
-                styles.card,
-                styles.ghost1,
-                { height: cardHeight, transform: [{ translateY: ghostShift(0.94, 12) }, { scale: 0.94 }] },
-              ]}
-            />
-          ) : null}
+              {/* Ghosts: only when >=3 / >=2 cards remain (current included). */}
+              {thirdMovie ? (
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.card,
+                    styles.ghost2,
+                    {
+                      height: cardHeight,
+                      transform: [{ translateY: ghostShift(0.88, 24) }, { scale: 0.88 }],
+                    },
+                  ]}
+                />
+              ) : null}
+              {nextMovie ? (
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.card,
+                    styles.ghost1,
+                    {
+                      height: cardHeight,
+                      transform: [{ translateY: ghostShift(0.94, 12) }, { scale: 0.94 }],
+                    },
+                  ]}
+                />
+              ) : null}
 
-          {currentMovie ? (
-            <Animated.View style={[styles.card, { height: cardHeight }, topCardStyle]} {...panResponder.panHandlers}>
-              <Image source={{ uri: currentMovie.image || undefined }} style={styles.poster} />
-              <Animated.View pointerEvents="none" style={[styles.swipeOverlay, styles.likeGlow, likeOverlay]} />
-              <Animated.View pointerEvents="none" style={[styles.swipeOverlay, styles.dislikeGlow, dislikeOverlay]} />
-              <Animated.View pointerEvents="none" style={[styles.stamp, styles.stampLike, likeStamp]}>
-                <Text style={[styles.stampText, styles.stampLikeText]}>{t('swipe_stamp_like')}</Text>
-              </Animated.View>
-              <Animated.View pointerEvents="none" style={[styles.stamp, styles.stampNope, nopeStamp]}>
-                <Text style={[styles.stampText, styles.stampNopeText]}>{t('swipe_stamp_nope')}</Text>
-              </Animated.View>
+              {currentMovie ? (
+                <Animated.View
+                  style={[styles.card, { height: cardHeight }, topCardStyle]}
+                  {...panResponder.panHandlers}
+                >
+                  <Image source={{ uri: currentMovie.image || undefined }} style={styles.poster} />
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[styles.swipeOverlay, styles.likeGlow, likeOverlay]}
+                  />
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[styles.swipeOverlay, styles.dislikeGlow, dislikeOverlay]}
+                  />
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[styles.stamp, styles.stampLike, likeStamp]}
+                  >
+                    <Text style={[styles.stampText, styles.stampLikeText]}>
+                      {t('swipe_stamp_like')}
+                    </Text>
+                  </Animated.View>
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[styles.stamp, styles.stampNope, nopeStamp]}
+                  >
+                    <Text style={[styles.stampText, styles.stampNopeText]}>
+                      {t('swipe_stamp_nope')}
+                    </Text>
+                  </Animated.View>
 
-              <LinearGradient
-                colors={['transparent', 'rgba(23,14,16,0.95)']}
-                style={styles.metaWrap}
-              >
-                <Text style={styles.movieTitle} numberOfLines={1}>
-                  {currentMovie.title}
-                </Text>
-                <Text style={styles.movieDesc} numberOfLines={2}>
-                  {currentMovie.reason || currentMovie.overview || t('swipe_no_overview')}
-                </Text>
-                <View style={styles.tagRow}>
-                  {movieTags(currentMovie).map((tag) => (
-                    <View
-                      key={`${currentMovie.id}-${tag}`}
-                      style={[styles.tagPill, tag.startsWith('★') && styles.ratingPill]}
-                    >
-                      <Text style={[styles.tagText, tag.startsWith('★') && styles.ratingText]}>{tag}</Text>
+                  <LinearGradient
+                    colors={['transparent', 'rgba(23,14,16,0.95)']}
+                    style={styles.metaWrap}
+                  >
+                    <Text style={styles.movieTitle} numberOfLines={1}>
+                      {currentMovie.title}
+                    </Text>
+                    <Text style={styles.movieDesc} numberOfLines={2}>
+                      {currentMovie.reason || currentMovie.overview || t('swipe_no_overview')}
+                    </Text>
+                    <View style={styles.tagRow}>
+                      {movieTags(currentMovie).map((tag) => (
+                        <View
+                          key={`${currentMovie.id}-${tag}`}
+                          style={[styles.tagPill, tag.startsWith('★') && styles.ratingPill]}
+                        >
+                          <Text style={[styles.tagText, tag.startsWith('★') && styles.ratingText]}>
+                            {tag}
+                          </Text>
+                        </View>
+                      ))}
                     </View>
-                  ))}
-                </View>
-                <View style={styles.providersRow}>
-                  {currentProviders.slice(0, 2).map((provider) => (
-                    <View key={`${currentMovie.id}-p-${provider.id}`} style={styles.providerLogoBubble}>
-                      <Image
-                        source={{ uri: provider.logo }}
-                        style={styles.providerLogo}
-                        resizeMode="cover"
-                      />
-                    </View>
-                  ))}
-                  {currentProviders.length > 2 ? (
-                    <TouchableOpacity
-                      style={styles.providerPlus}
-                      activeOpacity={0.85}
-                      onPress={() => {
-                        setProvidersModalMovieId(String(currentMovie.id));
-                        setProvidersModalOpen(true);
-                      }}
-                    >
-                      <Text style={styles.providerPlusText}>+{currentProviders.length - 2}</Text>
-                    </TouchableOpacity>
-                  ) : null}
-                </View>
-              </LinearGradient>
-            </Animated.View>
-          ) : movies.length === 0 ? (
-            <View style={[styles.card, styles.doneCard, { height: cardHeight }]}>
-              <Text style={styles.doneTitle}>{t('swipe_empty')}</Text>
-            </View>
-          ) : (
-            <View style={[styles.card, styles.resultsCard, { height: cardHeight }]}>
-              <Text style={styles.resultsTitle}>{t('swipe_results_title')}</Text>
-              <Text style={styles.resultsSub}>
-                {matchedMovies.length > 0
-                  ? `${t('swipe_match_count')}${matchedMovies.length}`
-                  : t('swipe_results_empty')}
-              </Text>
-              {!partnerDone ? <Text style={styles.resultsWaiting}>{t('swipe_partner_still')}</Text> : null}
-              <ScrollView style={styles.resultsList} contentContainerStyle={styles.resultsListContent}>
-                {matchedMovies.map((movie) => (
-                  <View key={`match-${movie.id}`} style={styles.resultRow}>
-                    <Image source={{ uri: movie.image || undefined }} style={styles.resultThumb} />
-                    <View style={styles.resultMeta}>
-                      <Text style={styles.resultName} numberOfLines={2}>
-                        {movie.title}
-                      </Text>
-                      {typeof movie.score === 'number' && movie.score > 0 ? (
-                        <Text style={styles.resultScore}>★ {movie.score.toFixed(1)}</Text>
+                    <View style={styles.providersRow}>
+                      {currentProviders.slice(0, 2).map((provider) => (
+                        <View
+                          key={`${currentMovie.id}-p-${provider.id}`}
+                          style={styles.providerLogoBubble}
+                        >
+                          <Image
+                            source={{ uri: provider.logo }}
+                            style={styles.providerLogo}
+                            resizeMode="cover"
+                          />
+                        </View>
+                      ))}
+                      {currentProviders.length > 2 ? (
+                        <TouchableOpacity
+                          style={styles.providerPlus}
+                          activeOpacity={0.85}
+                          onPress={() => {
+                            setProvidersModalMovieId(String(currentMovie.id));
+                            setProvidersModalOpen(true);
+                          }}
+                        >
+                          <Text style={styles.providerPlusText}>
+                            +{currentProviders.length - 2}
+                          </Text>
+                        </TouchableOpacity>
                       ) : null}
                     </View>
-                    <Ionicons name="heart" size={20} color={Colors.accent} />
-                  </View>
-                ))}
-              </ScrollView>
-            </View>
-          )}
+                  </LinearGradient>
+                </Animated.View>
+              ) : movies.length === 0 ? (
+                <View style={[styles.card, styles.doneCard, { height: cardHeight }]}>
+                  <Text style={styles.doneTitle}>{t('swipe_empty')}</Text>
+                </View>
+              ) : (
+                <View style={[styles.card, styles.resultsCard, { height: cardHeight }]}>
+                  <Text style={styles.resultsTitle}>{t('swipe_results_title')}</Text>
+                  <Text style={styles.resultsSub}>
+                    {matchedMovies.length > 0
+                      ? `${t('swipe_match_count')}${matchedMovies.length}`
+                      : t('swipe_results_empty')}
+                  </Text>
+                  {!partnerDone ? (
+                    <Text style={styles.resultsWaiting}>{t('swipe_partner_still')}</Text>
+                  ) : null}
+                  <ScrollView
+                    style={styles.resultsList}
+                    contentContainerStyle={styles.resultsListContent}
+                  >
+                    {matchedMovies.map((movie) => (
+                      <View key={`match-${movie.id}`} style={styles.resultRow}>
+                        <Image
+                          source={{ uri: movie.image || undefined }}
+                          style={styles.resultThumb}
+                        />
+                        <View style={styles.resultMeta}>
+                          <Text style={styles.resultName} numberOfLines={2}>
+                            {movie.title}
+                          </Text>
+                          {typeof movie.score === 'number' && movie.score > 0 ? (
+                            <Text style={styles.resultScore}>★ {movie.score.toFixed(1)}</Text>
+                          ) : null}
+                        </View>
+                        <Ionicons name="heart" size={20} color={Colors.accent} />
+                      </View>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
             </>
           ) : null}
         </View>
 
         {currentMovie ? (
-        <View style={styles.actionsRow}>
-          <Pressable
-            onPress={() => triggerSwipe('left')}
-            accessibilityRole="button"
-            accessibilityLabel={t('swipe_dislike')}
-            style={({ pressed }) => [styles.actionBtn, styles.actionSide, pressed && styles.actionPressed]}
-          >
-            <Ionicons name="close" size={28} color={Colors.textPrimary} />
-          </Pressable>
-          <Pressable
-            onPress={() => setDetailOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel={t('swipe_details')}
-            style={({ pressed }) => [styles.actionBtn, styles.actionSide, pressed && styles.actionPressed]}
-          >
-            <Ionicons name="eye-outline" size={24} color={Colors.textPrimary} />
-          </Pressable>
-          <Pressable
-            onPress={() => triggerSwipe('right')}
-            accessibilityRole="button"
-            accessibilityLabel={t('swipe_like')}
-            style={({ pressed }) => [styles.actionBtnLike, pressed && styles.actionPressed]}
-          >
-            <LinearGradient
-              colors={[Colors.accent, Colors.accentDeep]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.actionLikeFill}
+          <View style={styles.actionsRow}>
+            <Pressable
+              onPress={() => triggerSwipe('left')}
+              accessibilityRole="button"
+              accessibilityLabel={t('swipe_dislike')}
+              style={({ pressed }) => [
+                styles.actionBtn,
+                styles.actionSide,
+                pressed && styles.actionPressed,
+              ]}
             >
-              <Ionicons name="heart" size={28} color={Colors.onAccent} />
-            </LinearGradient>
-          </Pressable>
-        </View>
+              <Ionicons name="close" size={28} color={Colors.textPrimary} />
+            </Pressable>
+            <Pressable
+              onPress={() => setDetailOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={t('swipe_details')}
+              style={({ pressed }) => [
+                styles.actionBtn,
+                styles.actionSide,
+                pressed && styles.actionPressed,
+              ]}
+            >
+              <Ionicons name="eye-outline" size={24} color={Colors.textPrimary} />
+            </Pressable>
+            <Pressable
+              onPress={() => triggerSwipe('right')}
+              accessibilityRole="button"
+              accessibilityLabel={t('swipe_like')}
+              style={({ pressed }) => [styles.actionBtnLike, pressed && styles.actionPressed]}
+            >
+              <LinearGradient
+                colors={[Colors.accent, Colors.accentDeep]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.actionLikeFill}
+              >
+                <Ionicons name="heart" size={28} color={Colors.onAccent} />
+              </LinearGradient>
+            </Pressable>
+          </View>
         ) : null}
         {statusToastText ? (
           <View style={styles.statusToast}>
@@ -494,7 +569,12 @@ export default function SwipeScreen({ navigation, route }) {
         ) : null}
       </View>
 
-      <Modal visible={Boolean(matchMovie)} transparent animationType="fade" onRequestClose={() => setMatchMovie(null)}>
+      <Modal
+        visible={Boolean(matchMovie)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMatchMovie(null)}
+      >
         <View style={styles.matchBackdrop}>
           <View style={styles.matchCard}>
             <Image source={{ uri: matchMovie?.image || undefined }} style={styles.matchPoster} />
@@ -520,11 +600,18 @@ export default function SwipeScreen({ navigation, route }) {
         </View>
       </Modal>
 
-      <Modal visible={detailOpen} transparent animationType="fade" onRequestClose={() => setDetailOpen(false)}>
+      <Modal
+        visible={detailOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDetailOpen(false)}
+      >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>{currentMovie?.title || ''}</Text>
-            {currentMovie?.reason ? <Text style={styles.modalBody}>{currentMovie.reason}</Text> : null}
+            {currentMovie?.reason ? (
+              <Text style={styles.modalBody}>{currentMovie.reason}</Text>
+            ) : null}
             <Text style={styles.modalBody}>{currentMovie?.overview || t('swipe_no_overview')}</Text>
             <TouchableOpacity onPress={() => setDetailOpen(false)} style={styles.modalCloseBtn}>
               <Text style={styles.modalCloseText}>{t('swipe_close')}</Text>
@@ -563,7 +650,13 @@ export default function SwipeScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
-  bg: { flex: 1, backgroundColor: Colors.background, paddingHorizontal: 18, paddingTop: 4, paddingBottom: 24 },
+  bg: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    paddingHorizontal: 18,
+    paddingTop: 4,
+    paddingBottom: 24,
+  },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   topRow: {
     flexDirection: 'row',

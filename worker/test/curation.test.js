@@ -4,8 +4,21 @@ import { pickSignals, parsePicks, toPoolItem, finalizePool, minVotesFor } from '
 
 test('pickSignals clamps input and fills defaults', () => {
   assert.deepEqual(
-    pickSignals({ vibes: ['Kahkaha', 3, 'Heyecan'], moodText: '  gerilim  ', taste: 'popular', favoriteFilm: ' Heat ', redLines: ['Korku', 3] }),
-    { vibes: ['Kahkaha', 'Heyecan'], moodText: 'gerilim', taste: 'popular', favoriteFilm: 'Heat', redLines: ['Korku'], redLinesText: '' },
+    pickSignals({
+      vibes: ['Kahkaha', 3, 'Heyecan'],
+      moodText: '  gerilim  ',
+      taste: 'popular',
+      favoriteFilm: ' Heat ',
+      redLines: ['Korku', 3],
+    }),
+    {
+      vibes: ['Kahkaha', 'Heyecan'],
+      moodText: 'gerilim',
+      taste: 'popular',
+      favoriteFilm: 'Heat',
+      redLines: ['Korku'],
+      redLinesText: '',
+    },
   );
   assert.equal(pickSignals(null).taste, 'mixed');
   assert.equal(pickSignals({ taste: 'weird' }).taste, 'mixed');
@@ -16,7 +29,10 @@ test('minVotesFor uses each viewer threshold and the looser one for common picks
   assert.equal(minVotesFor('userA', signals), 1500);
   assert.equal(minVotesFor('userB', signals), 50);
   assert.equal(minVotesFor('common', signals), 50);
-  assert.equal(minVotesFor('common', { userA: { taste: 'popular' }, userB: { taste: 'popular' } }), 1500);
+  assert.equal(
+    minVotesFor('common', { userA: { taste: 'popular' }, userB: { taste: 'popular' } }),
+    1500,
+  );
 });
 
 test('parsePicks drops invalid and duplicate entries', () => {
@@ -30,12 +46,15 @@ test('parsePicks drops invalid and duplicate entries', () => {
       ],
     }),
   );
-  assert.deepEqual(picks, [{ originalTitle: 'Inception', year: 2010, source: 'common', reason: 'r' }]);
+  assert.deepEqual(picks, [
+    { originalTitle: 'Inception', year: 2010, source: 'common', reason: 'r' },
+  ]);
   assert.throws(() => parsePicks('{"nope":1}'));
 });
 
 test('parsePicks extracts JSON from fenced text', () => {
-  const text = 'Here you go:\n```json\n{"movies":[{"originalTitle":"Heat","year":1995,"source":"common","reason":"x"}]}\n```';
+  const text =
+    'Here you go:\n```json\n{"movies":[{"originalTitle":"Heat","year":1995,"source":"common","reason":"x"}]}\n```';
   assert.equal(parsePicks(text)[0].originalTitle, 'Heat');
 });
 
@@ -62,7 +81,8 @@ test('finalizePool dedupes, caps at 8 and rejects tiny pools', () => {
 });
 
 test('finalizePool keeps the 2/2/4 source balance when there are extras', () => {
-  const mk = (source, n, start) => Array.from({ length: n }, (_, i) => ({ tmdbId: start + i, source }));
+  const mk = (source, n, start) =>
+    Array.from({ length: n }, (_, i) => ({ tmdbId: start + i, source }));
   const pool = finalizePool([...mk('userA', 3, 0), ...mk('userB', 3, 10), ...mk('common', 6, 20)]);
   const count = (s) => pool.filter((p) => p.source === s).length;
   assert.deepEqual([count('userA'), count('userB'), count('common')], [2, 2, 4]);

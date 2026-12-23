@@ -21,9 +21,12 @@ export const LANGUAGES = {
   ru: { tmdb: 'ru-RU', name: 'Russian' },
 };
 export const DEFAULT_LOCALE = 'tr';
-export const resolveLocale = (locale) => (Object.hasOwn(LANGUAGES, locale) ? locale : DEFAULT_LOCALE);
+export const resolveLocale = (locale) =>
+  Object.hasOwn(LANGUAGES, locale) ? locale : DEFAULT_LOCALE;
 
-export const curatorSystem = (locale = DEFAULT_LOCALE) => `You are the film curator of FilmMatch, an app where two people swipe on films to find one they will watch together tonight.
+export const curatorSystem = (
+  locale = DEFAULT_LOCALE,
+) => `You are the film curator of FilmMatch, an app where two people swipe on films to find one they will watch together tonight.
 
 You receive two viewers' signals:
 - vibes: what would feel good tonight (e.g. laughter, heartwarming, thrill, mind-bending, romance, a good cry, switching off).
@@ -73,7 +76,9 @@ export function pickSignals(raw) {
     moodText: text(r.moodText, 500),
     taste: TASTES.includes(r.taste) ? r.taste : 'mixed',
     favoriteFilm: text(r.favoriteFilm, 120),
-    redLines: Array.isArray(r.redLines) ? r.redLines.filter((x) => typeof x === 'string').slice(0, 10) : [],
+    redLines: Array.isArray(r.redLines)
+      ? r.redLines.filter((x) => typeof x === 'string').slice(0, 10)
+      : [],
     redLinesText: text(r.redLinesText, 500),
   };
 }
@@ -107,7 +112,12 @@ export function parsePicks(text) {
     const key = `${originalTitle.toLowerCase()}|${year}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    picks.push({ originalTitle, year, source: m.source, reason: typeof m.reason === 'string' ? m.reason.trim() : '' });
+    picks.push({
+      originalTitle,
+      year,
+      source: m.source,
+      reason: typeof m.reason === 'string' ? m.reason.trim() : '',
+    });
   }
   return picks;
 }
@@ -135,7 +145,8 @@ export function toPoolItem(pick, tmdbMovie) {
  */
 export function finalizePool(items, fallback = []) {
   const seen = new Set();
-  const fresh = (list) => list.filter((item) => !seen.has(item.tmdbId) && (seen.add(item.tmdbId), true));
+  const fresh = (list) =>
+    list.filter((item) => !seen.has(item.tmdbId) && (seen.add(item.tmdbId), true));
   const unique = fresh(items);
   const pool = [];
   const rest = [];

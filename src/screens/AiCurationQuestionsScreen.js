@@ -42,9 +42,24 @@ const VIBES = [
   { emoji: '🛋️', label: 'Kafa dinlemek' },
 ];
 const TASTES = [
-  { key: 'popular', emoji: '🍿', label: 'Herkesin bildiği popülerler', hint: 'Çok izlenen, sevilen filmler' },
-  { key: 'mixed', emoji: '🎬', label: 'Bilinen ama klişe olmayan', hint: 'Adını duymuş olabileceğin iyi filmler' },
-  { key: 'arthouse', emoji: '🎨', label: 'Sanatsal, festival filmleri', hint: 'Yönetmen sineması, farklı hikâyeler' },
+  {
+    key: 'popular',
+    emoji: '🍿',
+    label: 'Herkesin bildiği popülerler',
+    hint: 'Çok izlenen, sevilen filmler',
+  },
+  {
+    key: 'mixed',
+    emoji: '🎬',
+    label: 'Bilinen ama klişe olmayan',
+    hint: 'Adını duymuş olabileceğin iyi filmler',
+  },
+  {
+    key: 'arthouse',
+    emoji: '🎨',
+    label: 'Sanatsal, festival filmleri',
+    hint: 'Yönetmen sineması, farklı hikâyeler',
+  },
 ];
 
 const RED_LINE_CHIPS = ['Korku', 'Şiddet', 'Eski', 'Uzun'];
@@ -109,10 +124,13 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
 
   const scheduleScrollFieldIntoView = useCallback(() => {
     if (scrollScheduleRef.current) clearTimeout(scrollScheduleRef.current);
-    scrollScheduleRef.current = setTimeout(() => {
-      scrollScheduleRef.current = null;
-      runScrollFieldIntoView();
-    }, Platform.OS === 'ios' ? 90 : 160);
+    scrollScheduleRef.current = setTimeout(
+      () => {
+        scrollScheduleRef.current = null;
+        runScrollFieldIntoView();
+      },
+      Platform.OS === 'ios' ? 90 : 160,
+    );
   }, [runScrollFieldIntoView]);
 
   useEffect(() => {
@@ -197,7 +215,15 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
     if (aiStartedRef.current) return;
     if (!bothAnsweredForPool || sessionSnap?.selectedMode !== 'ai' || !poolEmpty || !isHost) return;
     startGeneration();
-  }, [aiStatus, generationStale, bothAnsweredForPool, poolEmpty, isHost, sessionSnap?.selectedMode, startGeneration]);
+  }, [
+    aiStatus,
+    generationStale,
+    bothAnsweredForPool,
+    poolEmpty,
+    isHost,
+    sessionSnap?.selectedMode,
+    startGeneration,
+  ]);
 
   const switchToMode = async (mode) => {
     if (!sessionId || switchingMode) return;
@@ -392,7 +418,10 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
                           {option.emoji}
                         </AppText>
                         <View style={styles.tasteMeta}>
-                          <AppText variant="bodyStrong" style={[styles.moodLabel, active && styles.moodLabelActive]}>
+                          <AppText
+                            variant="bodyStrong"
+                            style={[styles.moodLabel, active && styles.moodLabelActive]}
+                          >
                             {option.label}
                           </AppText>
                           <AppText variant="caption" style={styles.tasteHint}>
@@ -445,7 +474,10 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
                         onPress={() => toggleRedLine(label)}
                         activeOpacity={0.85}
                       >
-                        <AppText variant="bodyStrong" style={[styles.chipText, on && styles.chipTextOn]}>
+                        <AppText
+                          variant="bodyStrong"
+                          style={[styles.chipText, on && styles.chipTextOn]}
+                        >
                           {label}
                         </AppText>
                       </TouchableOpacity>
@@ -472,7 +504,11 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
               </View>
             ) : null}
 
-            {submitError ? <AppText variant="error" style={styles.error}>{submitError}</AppText> : null}
+            {submitError ? (
+              <AppText variant="error" style={styles.error}>
+                {submitError}
+              </AppText>
+            ) : null}
 
             {partnerWaiting ? (
               <View style={styles.banner}>

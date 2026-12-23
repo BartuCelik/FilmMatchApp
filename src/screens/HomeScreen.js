@@ -107,47 +107,50 @@ export default function HomeScreen({ navigation }) {
             {step === 'profile' ? (
               <View style={styles.profileColumn}>
                 <View style={styles.logoBlock}>
-                  <FilmMatchLogo
-                    tagline={t('home_logo_tagline')}
-                  />
+                  <FilmMatchLogo tagline={t('home_logo_tagline')} />
                 </View>
 
                 <SurfaceCard style={styles.profileCard}>
-                <TextInput
-                  style={styles.input}
-                  placeholder={t('home_name_placeholder')}
-                  placeholderTextColor={Colors.textMuted}
-                  value={username}
-                  onChangeText={setUsername}
-                  editable={!isBusy}
-                />
+                  <TextInput
+                    style={styles.input}
+                    placeholder={t('home_name_placeholder')}
+                    placeholderTextColor={Colors.textMuted}
+                    value={username}
+                    onChangeText={setUsername}
+                    editable={!isBusy}
+                  />
 
-                <AppText variant="caption" style={[styles.avatarSectionLabel, { color: Colors.textSecondary }]}>
-                  {t('home_avatar_label')}
-                </AppText>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.avatarScroll}
-                >
-                  {AVATAR_CHOICES.map((a) => {
-                    const selected = selectedAvatarId === a.id;
-                    return (
-                      <TouchableOpacity
-                        key={a.id}
-                        style={[styles.avatarBubble, selected && styles.avatarBubbleSelected]}
-                        onPress={() => setSelectedAvatarId(a.id)}
-                        activeOpacity={0.85}
-                        disabled={isBusy}
-                      >
-                        <AppText variant="body" style={[styles.avatarEmoji, { color: Colors.textPrimary }]}>
-                          {a.emoji}
-                        </AppText>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-
+                  <AppText
+                    variant="caption"
+                    style={[styles.avatarSectionLabel, { color: Colors.textSecondary }]}
+                  >
+                    {t('home_avatar_label')}
+                  </AppText>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.avatarScroll}
+                  >
+                    {AVATAR_CHOICES.map((a) => {
+                      const selected = selectedAvatarId === a.id;
+                      return (
+                        <TouchableOpacity
+                          key={a.id}
+                          style={[styles.avatarBubble, selected && styles.avatarBubbleSelected]}
+                          onPress={() => setSelectedAvatarId(a.id)}
+                          activeOpacity={0.85}
+                          disabled={isBusy}
+                        >
+                          <AppText
+                            variant="body"
+                            style={[styles.avatarEmoji, { color: Colors.textPrimary }]}
+                          >
+                            {a.emoji}
+                          </AppText>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
                 </SurfaceCard>
 
                 <AppButton

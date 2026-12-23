@@ -1,18 +1,18 @@
 import { db } from './firebaseConfig';
-import { 
-  collection, 
-  addDoc, 
-  doc, 
-  onSnapshot, 
-  updateDoc, 
-  arrayUnion, 
+import {
+  collection,
+  addDoc,
+  doc,
+  onSnapshot,
+  updateDoc,
+  arrayUnion,
   serverTimestamp,
   query,
   where,
   getDocs,
   runTransaction,
   Timestamp,
-} from "firebase/firestore";
+} from 'firebase/firestore';
 
 /** Oda ömrü: bu süreden sonra koduyla katılınamaz ve Firestore TTL ile silinir (#25). */
 export const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -21,15 +21,15 @@ const MAX_CODE_ATTEMPTS = 5;
 const randomCode = () => Math.floor(100000 + Math.random() * 900000).toString();
 
 const isExpired = (data, now = Date.now()) => {
-  const ms = typeof data?.expiresAt?.toMillis === "function" ? data.expiresAt.toMillis() : null;
+  const ms = typeof data?.expiresAt?.toMillis === 'function' ? data.expiresAt.toMillis() : null;
   return ms != null && ms <= now;
 };
 
 const findWaitingSessions = async (code) => {
   const q = query(
-    collection(db, "sessions"),
-    where("code", "==", code),
-    where("sessionStatus", "==", "waiting_for_partner"),
+    collection(db, 'sessions'),
+    where('code', '==', code),
+    where('sessionStatus', '==', 'waiting_for_partner'),
   );
   const snap = await getDocs(q);
   return snap.docs.filter((d) => !isExpired(d.data()));
@@ -41,7 +41,7 @@ const generateUniqueCode = async () => {
     const code = randomCode();
     if ((await findWaitingSessions(code)).length === 0) return code;
   }
-  throw new Error("Oda kodu üretilemedi, tekrar deneyin.");
+  throw new Error('Oda kodu üretilemedi, tekrar deneyin.');
 };
 
 // 1. Yeni bir 6 haneli oda oluştur
@@ -52,8 +52,8 @@ export const createMatchSession = async (hostId, avatarId) => {
     code: sessionCode,
     hostId: hostId,
     participants: [hostId],
-    sessionStatus: "waiting_for_partner",
-    aiStatus: "idle",
+    sessionStatus: 'waiting_for_partner',
+    aiStatus: 'idle',
     createdAt: serverTimestamp(),
     expiresAt: Timestamp.fromMillis(Date.now() + SESSION_TTL_MS),
     swipes: {}, // { userId: { movieId: 'like' | 'dislike' } }
@@ -61,7 +61,7 @@ export const createMatchSession = async (hostId, avatarId) => {
     avatars: { [hostId]: avatarId },
   };
 
-  const docRef = await addDoc(collection(db, "sessions"), sessionData);
+  const docRef = await addDoc(collection(db, 'sessions'), sessionData);
   return { sessionId: docRef.id, sessionCode };
 };
 
@@ -71,30 +71,30 @@ export const joinMatchSession = async (userId, inputCode, avatarId) => {
   const [sessionDoc] = await findWaitingSessions(inputCode);
 
   if (sessionDoc) {
-    await updateDoc(doc(db, "sessions", sessionDoc.id), {
+    await updateDoc(doc(db, 'sessions', sessionDoc.id), {
       participants: arrayUnion(userId),
-      sessionStatus: "active", // İkinci kişi geldiğinde süreç başlar
+      sessionStatus: 'active', // İkinci kişi geldiğinde süreç başlar
       [`avatars.${userId}`]: avatarId,
     });
     return sessionDoc.id;
   }
-  throw new Error("Oda bulunamadı veya dolmuş.");
+  throw new Error('Oda bulunamadı veya dolmuş.');
 };
 
 // 3. Gerçek zamanlı dinleyici (Real-time Match Tracker)
 export const subscribeToSession = (sessionId, callback) => {
-  return onSnapshot(doc(db, "sessions", sessionId), (docSnap) => {
+  return onSnapshot(doc(db, 'sessions', sessionId), (docSnap) => {
     callback(docSnap.exists() ? docSnap.data() : null);
   });
 };
 
 export const setSessionSelectedMode = async (sessionId, selectedMode) => {
-  await updateDoc(doc(db, "sessions", sessionId), { selectedMode });
+  await updateDoc(doc(db, 'sessions', sessionId), { selectedMode });
 };
 
 /** Tek yazıda kullanıcıya özel kürasyon cevapları (wizard son adımı). */
 export const updateCurationResponses = async (sessionId, userId, curationPayload) => {
-  await updateDoc(doc(db, "sessions", sessionId), {
+  await updateDoc(doc(db, 'sessions', sessionId), {
     [`curationResponses.${userId}`]: {
       ...curationPayload,
       submittedAt: serverTimestamp(),
@@ -106,14 +106,14 @@ const MAX_AI_ATTEMPTS = 3;
 /** İstek zaman aşımı 60 sn; bunun üstünde 'generating' kalan oda takılmış sayılır (#14). */
 export const AI_STALE_MS = 90000;
 
-const toMillis = (ts) => (typeof ts?.toMillis === "function" ? ts.toMillis() : null);
+const toMillis = (ts) => (typeof ts?.toMillis === 'function' ? ts.toMillis() : null);
 
 /**
  * 'generating' durumundaki oda, üreten cihaz ekrandan çıktığı için takıldı mı?
  * aiStartedAt yoksa (eski odalar ya da yazım henüz sunucuya ulaşmadı) takılmış sayılmaz.
  */
 export const isAiGenerationStale = (session, now = Date.now()) => {
-  if (session?.aiStatus !== "generating") return false;
+  if (session?.aiStatus !== 'generating') return false;
   const started = toMillis(session.aiStartedAt);
   return started != null && now - started > AI_STALE_MS;
 };
@@ -132,9 +132,13 @@ const claimAiGeneration = async (ref, userId) =>
   runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
     const data = snap.data();
-    if (!data || data.aiStatus === "ready") return null;
-    if (data.aiStatus === "generating" && !isAiGenerationStale(data)) return null;
-    tx.update(ref, { aiStatus: "generating", aiStartedAt: serverTimestamp(), aiGeneratorId: userId });
+    if (!data || data.aiStatus === 'ready') return null;
+    if (data.aiStatus === 'generating' && !isAiGenerationStale(data)) return null;
+    tx.update(ref, {
+      aiStatus: 'generating',
+      aiStartedAt: serverTimestamp(),
+      aiGeneratorId: userId,
+    });
     return data;
   });
 
@@ -143,7 +147,7 @@ const claimAiGeneration = async (ref, userId) =>
  * Normalde host çağırır; host ekrandan çıkıp oda takılırsa partner de üstlenebilir (#14).
  */
 export const generateAiPool = async (sessionId, userId, locale) => {
-  const ref = doc(db, "sessions", sessionId);
+  const ref = doc(db, 'sessions', sessionId);
   const session = await claimAiGeneration(ref, userId);
   if (!session) return;
 
@@ -153,20 +157,28 @@ export const generateAiPool = async (sessionId, userId, locale) => {
   const timer = setTimeout(() => ctrl.abort(), 60000);
   try {
     const url = process.env.EXPO_PUBLIC_CURATION_URL;
-    if (!url) throw new Error("EXPO_PUBLIC_CURATION_URL is not set");
+    if (!url) throw new Error('EXPO_PUBLIC_CURATION_URL is not set');
     const [a, b] = session.participants;
     const res = await fetch(url, {
-      method: "POST",
+      method: 'POST',
       signal: ctrl.signal,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userA: session.curationResponses[a], userB: session.curationResponses[b], locale }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userA: session.curationResponses[a],
+        userB: session.curationResponses[b],
+        locale,
+      }),
     });
     status = res.status;
-    if (status === 429) quota = (await res.json().catch(() => null))?.error === "quota";
+    if (status === 429) quota = (await res.json().catch(() => null))?.error === 'quota';
     if (res.ok) {
       const { moviePool } = await res.json();
       if (Array.isArray(moviePool) && moviePool.length > 0) {
-        await updateDoc(ref, { moviePool, aiStatus: "ready", aiMoviePoolGeneratedAt: serverTimestamp() });
+        await updateDoc(ref, {
+          moviePool,
+          aiStatus: 'ready',
+          aiMoviePoolGeneratedAt: serverTimestamp(),
+        });
         return;
       }
     }
@@ -178,14 +190,14 @@ export const generateAiPool = async (sessionId, userId, locale) => {
   const attempts = (session.aiAttempts ?? 0) + 1;
   await updateDoc(ref, {
     aiAttempts: attempts,
-    aiStatus: quota ? "limit" : attempts >= MAX_AI_ATTEMPTS ? "failed" : "error",
+    aiStatus: quota ? 'limit' : attempts >= MAX_AI_ATTEMPTS ? 'failed' : 'error',
   });
 };
 
 /** Oturumu sonlandır: partnerlere isDisbanded + sessionStatus senkronu. */
 export const disbandSession = async (sessionId) => {
-  await updateDoc(doc(db, "sessions", sessionId), {
+  await updateDoc(doc(db, 'sessions', sessionId), {
     isDisbanded: true,
-    sessionStatus: "completed",
+    sessionStatus: 'completed',
   });
 };

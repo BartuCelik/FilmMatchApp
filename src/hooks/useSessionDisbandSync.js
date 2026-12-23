@@ -17,7 +17,7 @@ function resetToHome(navigation) {
   navigation.dispatch(
     CommonActions.reset({
       index: 0,
-      routes: [{ name: "Home" }],
+      routes: [{ name: 'Home' }],
     }),
   );
 }
@@ -35,7 +35,7 @@ export function requestDisbandNavigation(navigation, dedupeRef) {
     ALERT_BODY,
     [
       {
-        text: "Tamam",
+        text: 'Tamam',
         onPress: () => resetToHome(navigation),
       },
     ],

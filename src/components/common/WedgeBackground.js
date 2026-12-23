@@ -27,7 +27,11 @@ export function WedgeBackground({ shape = 'deck' }) {
           <Stop offset="1" stopColor={Colors.accentDeep} />
         </LinearGradient>
       </Defs>
-      <Polygon points={POINTS[shape] ?? POINTS.deck} fill={`url(#${id})`} opacity={OPACITY[shape] ?? OPACITY.deck} />
+      <Polygon
+        points={POINTS[shape] ?? POINTS.deck}
+        fill={`url(#${id})`}
+        opacity={OPACITY[shape] ?? OPACITY.deck}
+      />
     </Svg>
   );
 }
