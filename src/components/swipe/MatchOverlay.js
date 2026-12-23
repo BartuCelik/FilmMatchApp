@@ -1,44 +1,53 @@
-import React from 'react';
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { BackHandler, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors, Fonts } from '../../constants/Colors';
 import { useI18n } from '../../hooks/useI18n';
 import { Poster } from './Poster';
 
-export function MatchModal({ movie, onClose }) {
+/** A plain view: iOS cannot open a Modal while the details or providers Modal is on screen. */
+export function MatchOverlay({ movie, onClose }) {
   const { t } = useI18n();
+
+  // Android's back button closes the match instead of leaving the room.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [onClose]);
+
   return (
-    <Modal visible={Boolean(movie)} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.card}>
-          {movie ? <Poster movie={movie} style={StyleSheet.absoluteFill} /> : null}
-          <LinearGradient
-            colors={['rgba(23,14,16,0.15)', 'rgba(23,14,16,0.55)', 'rgba(23,14,16,0.97)']}
-            style={styles.shade}
+    <View style={styles.backdrop} accessibilityViewIsModal>
+      <View style={styles.card}>
+        <Poster movie={movie} style={StyleSheet.absoluteFill} />
+        <LinearGradient
+          colors={['rgba(23,14,16,0.15)', 'rgba(23,14,16,0.55)', 'rgba(23,14,16,0.97)']}
+          style={styles.shade}
+        >
+          <Text style={styles.title}>{t('swipe_match_title')}</Text>
+          <Text style={styles.subtitle}>{t('swipe_match_sub')}</Text>
+          <Text style={styles.movieName} numberOfLines={2}>
+            {movie.title}
+          </Text>
+          <TouchableOpacity
+            onPress={onClose}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            style={styles.button}
           >
-            <Text style={styles.title}>{t('swipe_match_title')}</Text>
-            <Text style={styles.subtitle}>{t('swipe_match_sub')}</Text>
-            <Text style={styles.movieName} numberOfLines={2}>
-              {movie?.title || ''}
-            </Text>
-            <TouchableOpacity
-              onPress={onClose}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              style={styles.button}
-            >
-              <Text style={styles.buttonText}>{t('swipe_keep_swiping')}</Text>
-            </TouchableOpacity>
-          </LinearGradient>
-        </View>
+            <Text style={styles.buttonText}>{t('swipe_keep_swiping')}</Text>
+          </TouchableOpacity>
+        </LinearGradient>
       </View>
-    </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   backdrop: {
-    flex: 1,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.8)',
     alignItems: 'center',
     justifyContent: 'center',

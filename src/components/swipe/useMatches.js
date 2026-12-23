@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { subscribeToVotes } from '../../services/voteService';
 
@@ -35,10 +35,12 @@ export function useMatches({ sessionId, userId, partnerId, movies }) {
     });
   }, [movieById, sessionId, userId, partnerId]);
 
+  const dismissNewMatch = useCallback(() => setNewMatch(null), []);
+
   return {
     matchedMovies: matchIds.map((id) => movieById.get(id)).filter(Boolean),
     partnerDone: movies.length > 0 && partnerVoteCount >= movies.length,
     newMatch,
-    dismissNewMatch: () => setNewMatch(null),
+    dismissNewMatch,
   };
 }

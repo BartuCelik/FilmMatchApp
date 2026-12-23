@@ -59,7 +59,6 @@ export default function HomeScreen({ navigation }) {
         username: trimmedName,
         sessionId,
         code: sessionCode,
-        avatarId: selectedAvatarId,
       });
       navigation.navigate('ModeSelection');
     } catch (e) {

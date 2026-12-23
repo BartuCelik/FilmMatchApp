@@ -5,7 +5,7 @@ import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import SwipeScreen from '../src/screens/SwipeScreen';
 import * as voteService from '../src/services/voteService';
 import { fetchDeck } from '../src/services/tmdbService';
-import { clearSessionParams } from '../src/store/sessionStore';
+import { clearSessionParams, setSessionParams } from '../src/store/sessionStore';
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
 import { fakeFirestore } from '../test-utils/fakeFirestore';
@@ -49,10 +49,11 @@ const openRoom = async (room) => {
     moviePool: [heat, alien],
     ...room,
   });
+  setSessionParams({ sessionId: 'room' });
   await render(
     <SafeAreaProvider initialMetrics={metrics}>
       <AppPreferencesProvider>
-        <SwipeScreen navigation={navigation} route={{ params: { sessionId: 'room' } }} />
+        <SwipeScreen navigation={navigation} />
       </AppPreferencesProvider>
     </SafeAreaProvider>,
   );
@@ -148,6 +149,39 @@ it('keeps earlier votes when the next film is voted on', async () => {
   expect(votesOf('me')).toEqual({ heat: 'like', alien: 'dislike' });
 });
 
+it('ignores a second tap that arrives before the next film is shown', async () => {
+  await openRoom();
+  const like = screen.getByRole('button', { name: t.swipe_like });
+  const pass = screen.getByRole('button', { name: t.swipe_dislike });
+
+  await act(async () => {
+    like.props.onClick({ stopPropagation() {} });
+    jest.advanceTimersByTime(300);
+    pass.props.onClick({ stopPropagation() {} });
+    jest.advanceTimersByTime(300);
+  });
+
+  expect(votesOf('me')).toEqual({ heat: 'like' });
+  expect(screen.getByText('Alien')).toBeTruthy();
+});
+
+it('shows a match that arrives while the details are open', async () => {
+  await openRoom();
+  await vote(t.swipe_like);
+  await fireEvent.press(screen.getByRole('button', { name: t.swipe_details }));
+
+  await act(async () => {
+    fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like' } });
+  });
+
+  // iOS cannot open a second Modal over the first, so the match must not be one.
+  let node = screen.getByText(t.swipe_match_title);
+  while (node) {
+    expect(node.type).not.toMatch(/Modal/);
+    node = node.parent;
+  }
+});
+
 it('reports a film both people liked as a match', async () => {
   fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like' } });
   await openRoom();
@@ -177,6 +211,7 @@ it('shows the number of matches at the end of the deck', async () => {
   expect(screen.queryByText(t.swipe_results_title)).toBeNull();
 
   await vote(t.swipe_like);
+  await fireEvent.press(screen.getByRole('button', { name: t.swipe_keep_swiping }));
   await vote(t.swipe_dislike);
 
   expect(screen.getByText(t.swipe_results_title)).toBeTruthy();
@@ -273,7 +308,8 @@ it('shows a placeholder for a film without a poster, on the card and in the resu
   expect(screen.getByRole('image', { name: 'Heat' })).toBeTruthy();
 
   await vote(t.swipe_like);
-  expect(screen.getAllByRole('image', { name: 'Heat' })).toHaveLength(2); // match message + results
+  expect(screen.getByText(t.swipe_match_title)).toBeTruthy();
+  expect(screen.getByRole('image', { name: 'Heat' })).toBeTruthy();
 
   await fireEvent.press(screen.getByRole('button', { name: t.swipe_keep_swiping }));
   expect(screen.getByText(t.swipe_results_title)).toBeTruthy();

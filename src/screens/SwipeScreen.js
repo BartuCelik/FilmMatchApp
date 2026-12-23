@@ -7,7 +7,7 @@ import { IconSquare } from '../components/common/IconSquare';
 import { WedgeBackground } from '../components/common/WedgeBackground';
 import { CardStack } from '../components/swipe/CardStack';
 import { DetailModal, ProvidersModal } from '../components/swipe/InfoModals';
-import { MatchModal } from '../components/swipe/MatchModal';
+import { MatchOverlay } from '../components/swipe/MatchOverlay';
 import { MessageCard } from '../components/swipe/MessageCard';
 import { ResultsCard } from '../components/swipe/ResultsCard';
 import { SwipeActions } from '../components/swipe/SwipeActions';
@@ -23,8 +23,8 @@ import { getCurrentUserId } from '../services/authService';
 import { saveVote } from '../services/voteService';
 import { useSessionParams } from '../store/sessionStore';
 
-export default function SwipeScreen({ navigation, route }) {
-  const { sessionId, mode } = { ...useSessionParams(), ...route?.params };
+export default function SwipeScreen({ navigation }) {
+  const { sessionId, mode } = useSessionParams();
   const userId = getCurrentUserId();
   const { t, locale } = useI18n();
   const { session, loading: loadingSession } = useLiveSession(navigation, sessionId);
@@ -39,7 +39,7 @@ export default function SwipeScreen({ navigation, route }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const currentMovie = movies[currentIndex] ?? null;
 
-  const providers = useWatchProviders(currentMovie, movies[currentIndex + 1], locale);
+  const providers = useWatchProviders(currentMovie, movies[currentIndex + 1]);
   const { matchedMovies, partnerDone, newMatch, dismissNewMatch } = useMatches({
     sessionId,
     userId,
@@ -51,19 +51,19 @@ export default function SwipeScreen({ navigation, route }) {
   const [providersOpen, setProvidersOpen] = useState(false);
   const [toastText, showToast] = useStatusToast();
   const [gesture] = useState(createSwipeGesture);
-  const swipeCountRef = useRef(0);
+  const lastSwipedIndexRef = useRef(null);
 
   const canVote = Boolean(sessionId && userId) && session?.sessionStatus === 'active';
 
   useEffect(() => {
     gesture.setOnSwipe((direction) => {
-      if (!currentMovie) return null;
+      // A second tap can arrive before the next film has been rendered.
+      if (!currentMovie || lastSwipedIndexRef.current === currentIndex) return null;
       if (!canVote) {
         showToast(t('swipe_vote_blocked'));
         return null;
       }
-      swipeCountRef.current += 1;
-      const swipeNumber = swipeCountRef.current;
+      lastSwipedIndexRef.current = currentIndex;
 
       return () => {
         setCurrentIndex(currentIndex + 1);
@@ -75,7 +75,8 @@ export default function SwipeScreen({ navigation, route }) {
           expiresAt: session.expiresAt,
         }).catch(() => {
           showToast(t('swipe_vote_failed'));
-          if (swipeCountRef.current !== swipeNumber) return;
+          if (lastSwipedIndexRef.current !== currentIndex) return;
+          lastSwipedIndexRef.current = null;
           gesture.cancelDrag();
           setCurrentIndex(currentIndex);
         });
@@ -149,7 +150,7 @@ export default function SwipeScreen({ navigation, route }) {
         ) : null}
       </View>
 
-      <MatchModal movie={newMatch} onClose={dismissNewMatch} />
+      {newMatch ? <MatchOverlay movie={newMatch} onClose={dismissNewMatch} /> : null}
       <DetailModal visible={detailOpen} movie={currentMovie} onClose={() => setDetailOpen(false)} />
       <ProvidersModal
         visible={providersOpen}

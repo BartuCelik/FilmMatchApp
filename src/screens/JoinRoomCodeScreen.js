@@ -55,7 +55,6 @@ export default function JoinRoomCodeScreen({ navigation, route }) {
         username,
         sessionId,
         code,
-        avatarId,
       });
       navigation.navigate('ModeSelection');
     } catch (e) {
