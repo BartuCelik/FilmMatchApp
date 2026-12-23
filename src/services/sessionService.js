@@ -10,11 +10,43 @@ import {
   query,
   where,
   getDocs,
+  runTransaction,
+  Timestamp,
 } from "firebase/firestore";
+
+/** Oda ömrü: bu süreden sonra koduyla katılınamaz ve Firestore TTL ile silinir (#25). */
+export const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_CODE_ATTEMPTS = 5;
+
+const randomCode = () => Math.floor(100000 + Math.random() * 900000).toString();
+
+const isExpired = (data, now = Date.now()) => {
+  const ms = typeof data?.expiresAt?.toMillis === "function" ? data.expiresAt.toMillis() : null;
+  return ms != null && ms <= now;
+};
+
+const findWaitingSessions = async (code) => {
+  const q = query(
+    collection(db, "sessions"),
+    where("code", "==", code),
+    where("sessionStatus", "==", "waiting_for_partner"),
+  );
+  const snap = await getDocs(q);
+  return snap.docs.filter((d) => !isExpired(d.data()));
+};
+
+/** Şu an bekleyen başka bir odada kullanılmayan bir kod üret. */
+const generateUniqueCode = async () => {
+  for (let i = 0; i < MAX_CODE_ATTEMPTS; i += 1) {
+    const code = randomCode();
+    if ((await findWaitingSessions(code)).length === 0) return code;
+  }
+  throw new Error("Oda kodu üretilemedi, tekrar deneyin.");
+};
 
 // 1. Yeni bir 6 haneli oda oluştur
 export const createMatchSession = async (hostId, avatarId) => {
-  const sessionCode = Math.floor(100000 + Math.random() * 900000).toString();
+  const sessionCode = await generateUniqueCode();
 
   const sessionData = {
     code: sessionCode,
@@ -23,6 +55,7 @@ export const createMatchSession = async (hostId, avatarId) => {
     sessionStatus: "waiting_for_partner",
     aiStatus: "idle",
     createdAt: serverTimestamp(),
+    expiresAt: Timestamp.fromMillis(Date.now() + SESSION_TTL_MS),
     swipes: {}, // { userId: { movieId: 'like' | 'dislike' } }
     matches: [],
     avatars: { [hostId]: avatarId },
@@ -34,15 +67,10 @@ export const createMatchSession = async (hostId, avatarId) => {
 
 // 2. Kodu girerek odaya katıl
 export const joinMatchSession = async (userId, inputCode, avatarId) => {
-  const q = query(
-    collection(db, "sessions"),
-    where("code", "==", inputCode),
-    where("sessionStatus", "==", "waiting_for_partner"),
-  );
-  const querySnapshot = await getDocs(q);
+  // Süresi dolmuş odalar TTL silene kadar görünebilir; onları atla.
+  const [sessionDoc] = await findWaitingSessions(inputCode);
 
-  if (!querySnapshot.empty) {
-    const sessionDoc = querySnapshot.docs[0];
+  if (sessionDoc) {
     await updateDoc(doc(db, "sessions", sessionDoc.id), {
       participants: arrayUnion(userId),
       sessionStatus: "active", // İkinci kişi geldiğinde süreç başlar
@@ -74,22 +102,56 @@ export const updateCurationResponses = async (sessionId, userId, curationPayload
   });
 };
 
-/** AI havuzu üretimi hata verdiyse host'un yeniden denemesi için durumu sıfırla. */
-export const retryAiCuration = async (sessionId) => {
-  await updateDoc(doc(db, "sessions", sessionId), { aiStatus: "idle" });
+const MAX_AI_ATTEMPTS = 3;
+/** İstek zaman aşımı 60 sn; bunun üstünde 'generating' kalan oda takılmış sayılır (#14). */
+export const AI_STALE_MS = 90000;
+
+const toMillis = (ts) => (typeof ts?.toMillis === "function" ? ts.toMillis() : null);
+
+/**
+ * 'generating' durumundaki oda, üreten cihaz ekrandan çıktığı için takıldı mı?
+ * aiStartedAt yoksa (eski odalar ya da yazım henüz sunucuya ulaşmadı) takılmış sayılmaz.
+ */
+export const isAiGenerationStale = (session, now = Date.now()) => {
+  if (session?.aiStatus !== "generating") return false;
+  const started = toMillis(session.aiStartedAt);
+  return started != null && now - started > AI_STALE_MS;
 };
 
-const MAX_AI_ATTEMPTS = 3;
+/** Takılmış üretimin ne zaman 'takıldı' sayılacağı (ms, epoch). Bilinmiyorsa null. */
+export const aiGenerationStaleAt = (session) => {
+  const started = toMillis(session?.aiStartedAt);
+  return started == null ? null : started + AI_STALE_MS;
+};
 
-/** Host çağırır: Cloudflare Worker'dan havuzu alıp oturuma yazar. */
-export const generateAiPool = async (sessionId, session) => {
+/**
+ * Üretimi bu cihaz adına üstlen. Başka bir cihaz şu an üretiyorsa (taze 'generating') false döner.
+ * İki cihaz aynı anda "Tekrar dene"ye basarsa yalnızca biri kazanır.
+ */
+const claimAiGeneration = async (ref, userId) =>
+  runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const data = snap.data();
+    if (!data || data.aiStatus === "ready") return null;
+    if (data.aiStatus === "generating" && !isAiGenerationStale(data)) return null;
+    tx.update(ref, { aiStatus: "generating", aiStartedAt: serverTimestamp(), aiGeneratorId: userId });
+    return data;
+  });
+
+/**
+ * Cloudflare Worker'dan havuzu alıp oturuma yazar.
+ * Normalde host çağırır; host ekrandan çıkıp oda takılırsa partner de üstlenebilir (#14).
+ */
+export const generateAiPool = async (sessionId, userId, locale) => {
   const ref = doc(db, "sessions", sessionId);
+  const session = await claimAiGeneration(ref, userId);
+  if (!session) return;
+
   let status = 0;
   let quota = false;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 60000);
   try {
-    await updateDoc(ref, { aiStatus: "generating" });
     const url = process.env.EXPO_PUBLIC_CURATION_URL;
     if (!url) throw new Error("EXPO_PUBLIC_CURATION_URL is not set");
     const [a, b] = session.participants;
@@ -97,14 +159,16 @@ export const generateAiPool = async (sessionId, session) => {
       method: "POST",
       signal: ctrl.signal,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userA: session.curationResponses[a], userB: session.curationResponses[b] }),
+      body: JSON.stringify({ userA: session.curationResponses[a], userB: session.curationResponses[b], locale }),
     });
     status = res.status;
     if (status === 429) quota = (await res.json().catch(() => null))?.error === "quota";
     if (res.ok) {
       const { moviePool } = await res.json();
-      await updateDoc(ref, { moviePool, aiStatus: "ready", aiMoviePoolGeneratedAt: serverTimestamp() });
-      return;
+      if (Array.isArray(moviePool) && moviePool.length > 0) {
+        await updateDoc(ref, { moviePool, aiStatus: "ready", aiMoviePoolGeneratedAt: serverTimestamp() });
+        return;
+      }
     }
   } catch (e) {
     // network/config failure: handled like any non-429 failure below

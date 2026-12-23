@@ -10,7 +10,20 @@ const TASTES = ['popular', 'mixed', 'arthouse'];
 const MIN_VOTES = { popular: 1500, mixed: 300, arthouse: 50 };
 const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
 
-export const CURATOR_SYSTEM = `You are the film curator of FilmMatch, an app where two people swipe on films to find one they will watch together tonight.
+/** App locale → TMDB language code and the language the model writes reasons in. */
+export const LANGUAGES = {
+  tr: { tmdb: 'tr-TR', name: 'Turkish' },
+  en: { tmdb: 'en-US', name: 'English' },
+  de: { tmdb: 'de-DE', name: 'German' },
+  es: { tmdb: 'es-ES', name: 'Spanish' },
+  fr: { tmdb: 'fr-FR', name: 'French' },
+  it: { tmdb: 'it-IT', name: 'Italian' },
+  ru: { tmdb: 'ru-RU', name: 'Russian' },
+};
+export const DEFAULT_LOCALE = 'tr';
+export const resolveLocale = (locale) => (Object.hasOwn(LANGUAGES, locale) ? locale : DEFAULT_LOCALE);
+
+export const curatorSystem = (locale = DEFAULT_LOCALE) => `You are the film curator of FilmMatch, an app where two people swipe on films to find one they will watch together tonight.
 
 You receive two viewers' signals:
 - vibes: what would feel good tonight (e.g. laughter, heartwarming, thrill, mind-bending, romance, a good cry, switching off).
@@ -26,7 +39,7 @@ Pick exactly ${CANDIDATES} real feature films that exist on TMDB:
 
 Red lines from either viewer are hard constraints: never pick a film that violates one. Strongly prefer films that many people have actually seen and rated well; only go obscure if a viewer's taste is "arthouse". Unless the signals ask for older films, favour films from roughly the last 30 years. Avoid repeats of the same franchise.
 
-For each film give its original title, release year, the source, and a one-sentence reason in Turkish addressed to both viewers.
+For each film give its original title, release year, the source, and a one-sentence reason in ${LANGUAGES[resolveLocale(locale)].name} addressed to both viewers.
 
 Respond with JSON only, no prose or markdown, matching this shape: {"movies":[{"originalTitle":string,"year":integer,"source":"userA"|"userB"|"common","reason":string}]}.`;
 
