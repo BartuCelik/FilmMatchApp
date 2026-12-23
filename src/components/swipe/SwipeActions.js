@@ -18,7 +18,7 @@ function ActionButton({ label, onPress, style, children }) {
   );
 }
 
-export function SwipeActions({ onSwipe, onShowDetails }) {
+export function SwipeActions({ onSwipe }) {
   const { t } = useI18n();
   return (
     <View style={styles.row}>
@@ -28,9 +28,6 @@ export function SwipeActions({ onSwipe, onShowDetails }) {
         style={styles.sideButton}
       >
         <Ionicons name="close" size={28} color={Colors.textPrimary} />
-      </ActionButton>
-      <ActionButton label={t('swipe_details')} onPress={onShowDetails} style={styles.sideButton}>
-        <Ionicons name="eye-outline" size={24} color={Colors.textPrimary} />
       </ActionButton>
       <ActionButton
         label={t('swipe_like')}

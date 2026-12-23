@@ -5,11 +5,13 @@ const API_KEY = process.env.EXPO_PUBLIC_TMDB_API_KEY;
 const BASE_URL = process.env.EXPO_PUBLIC_TMDB_API_URL || 'https://api.themoviedb.org/3';
 const IMAGE_BASE_URL =
   process.env.EXPO_PUBLIC_TMDB_IMAGE_BASE_URL || 'https://image.tmdb.org/t/p/w500';
-const PROVIDER_LOGO_BASE_URL =
+const SMALL_IMAGE_BASE_URL =
   process.env.EXPO_PUBLIC_TMDB_PROVIDER_LOGO_BASE_URL || 'https://image.tmdb.org/t/p/w92';
 const WATCH_REGION = 'TR';
 const MIN_VOTES = 200;
 const DECK_PAGES = 5;
+const MAX_SEARCH_RESULTS = 4;
+const MAX_CAST = 6;
 const TMDB_LANGUAGES = {
   tr: 'tr-TR',
   en: 'en-US',
@@ -82,6 +84,37 @@ export const fetchDeck = async (mode, locale, sessionId) => {
   }
 };
 
+/** Films for the search field, best match first. Optional help, so a failure is an empty list. */
+export const searchFilms = async (query, locale) => {
+  try {
+    const { results } = await request('/search/movie', {
+      query,
+      language: TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr,
+      include_adult: false,
+    });
+    return results.slice(0, MAX_SEARCH_RESULTS).map((film) => ({
+      id: film.id,
+      title: film.title,
+      originalTitle: film.original_title,
+      year: film.release_date?.slice(0, 4) || null,
+      image: film.poster_path ? `${SMALL_IMAGE_BASE_URL}${film.poster_path}` : null,
+    }));
+  } catch {
+    return [];
+  }
+};
+
+/** Names of the leading actors. Optional information, so a failure is an empty list. */
+export const fetchCast = async (type, tmdbId) => {
+  if (!tmdbId) return [];
+  try {
+    const { cast } = await request(`/${type}/${tmdbId}/credits`);
+    return cast.slice(0, MAX_CAST).map((person) => person.name);
+  } catch {
+    return [];
+  }
+};
+
 /** Where to watch in Turkey, else the US. Optional information, so a failure is an empty list. */
 export const fetchWatchProviders = async (type, tmdbId) => {
   if (!tmdbId) return [];
@@ -93,7 +126,7 @@ export const fetchWatchProviders = async (type, tmdbId) => {
       .map((provider) => ({
         id: provider.provider_id,
         name: provider.provider_name,
-        logo: `${PROVIDER_LOGO_BASE_URL}${provider.logo_path}`,
+        logo: `${SMALL_IMAGE_BASE_URL}${provider.logo_path}`,
       }));
     return [...new Map(providers.map((provider) => [provider.id, provider])).values()];
   } catch {

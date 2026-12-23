@@ -6,7 +6,6 @@ import { Colors, Fonts } from '../constants/Colors';
 import { IconSquare } from '../components/common/IconSquare';
 import { WedgeBackground } from '../components/common/WedgeBackground';
 import { CardStack } from '../components/swipe/CardStack';
-import { DetailModal, ProvidersModal } from '../components/swipe/InfoModals';
 import { MatchOverlay } from '../components/swipe/MatchOverlay';
 import { MessageCard } from '../components/swipe/MessageCard';
 import { ResultsCard } from '../components/swipe/ResultsCard';
@@ -48,8 +47,6 @@ export default function SwipeScreen({ navigation }) {
     movies,
   });
 
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [providersOpen, setProvidersOpen] = useState(false);
   const [toastText, showToast] = useStatusToast();
   const [gesture] = useState(createSwipeGesture);
   const lastSwipedIndexRef = useRef(null);
@@ -110,12 +107,12 @@ export default function SwipeScreen({ navigation }) {
     }
     return (
       <SwipeCard
+        key={currentMovie.id}
         movie={currentMovie}
         style={cardStyle}
         gesture={gesture}
         providers={providers}
         ownSource={participants[0] === userId ? 'userA' : 'userB'}
-        onShowProviders={() => setProvidersOpen(true)}
       />
     );
   };
@@ -147,9 +144,7 @@ export default function SwipeScreen({ navigation }) {
 
         <CardStack remaining={movies.length - currentIndex}>{renderTopCard}</CardStack>
 
-        {currentMovie ? (
-          <SwipeActions onSwipe={gesture.swipe} onShowDetails={() => setDetailOpen(true)} />
-        ) : null}
+        {currentMovie ? <SwipeActions onSwipe={gesture.swipe} /> : null}
         {toastText ? (
           <View style={styles.toast}>
             <Text style={styles.toastText}>{toastText}</Text>
@@ -158,12 +153,6 @@ export default function SwipeScreen({ navigation }) {
       </View>
 
       {newMatch ? <MatchOverlay movie={newMatch} onClose={dismissNewMatch} /> : null}
-      <DetailModal visible={detailOpen} movie={currentMovie} onClose={() => setDetailOpen(false)} />
-      <ProvidersModal
-        visible={providersOpen}
-        providers={providers}
-        onClose={() => setProvidersOpen(false)}
-      />
     </SafeAreaView>
   );
 }

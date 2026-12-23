@@ -20,7 +20,7 @@ FilmMatch, iki kişinin birlikte izleyecekleri filmi seçmesine yardım eden bir
 
 Girdiğiniz ad yalnızca cihazınızda kullanılır, sunucularımıza gönderilmez.
 
-Uygulama film bilgileri ve afişler için TMDB'ye, öneriler için Cloudflare'e bağlanır. Bu hizmetler, her internet isteğinde olduğu gibi, IP adresinizi görebilir. Cloudflare, kötüye kullanımı önlemek için IP adresini kısa süreli istek sınırı kontrolünde kullanır.
+Uygulama film bilgileri ve afişler için TMDB'ye, öneriler için Cloudflare'e bağlanır. Sevdiğiniz film sorusunda yazdığınız metin, film aramak için TMDB'ye gönderilir. Bu hizmetler, her internet isteğinde olduğu gibi, IP adresinizi görebilir. Cloudflare, kötüye kullanımı önlemek için IP adresini kısa süreli istek sınırı kontrolünde kullanır.
 
 ### Saklama süresi
 
@@ -56,7 +56,7 @@ FilmMatch helps two people pick a film to watch together. You don't need an acco
 
 The name you enter is used on your device only and is never sent to our servers.
 
-The app connects to TMDB for film data and posters, and to Cloudflare for suggestions. Like any internet request, these services can see your IP address. Cloudflare uses it briefly for rate limiting to prevent abuse.
+The app connects to TMDB for film data and posters, and to Cloudflare for suggestions. The text you type for your favourite film is sent to TMDB to search for it. Like any internet request, these services can see your IP address. Cloudflare uses it briefly for rate limiting to prevent abuse.
 
 ### Retention
 

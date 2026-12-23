@@ -1,10 +1,13 @@
 import React from 'react';
-import { Animated, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors, Fonts } from '../../constants/Colors';
 import { useI18n } from '../../hooks/useI18n';
+import { CardBack } from './CardBack';
 import { Poster } from './Poster';
 import { SWIPE_THRESHOLD } from './swipeGesture';
+import { useCardFlip } from './useCardFlip';
 
 const follow = (pan, inputRange, outputRange) =>
   pan.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
@@ -63,27 +66,30 @@ function MovieTag({ movie, ownSource }) {
   );
 }
 
-/** The film on top of the deck. `ownSource` says which of userA/userB this user is. */
-export function SwipeCard({ movie, style, gesture, providers, ownSource, onShowProviders }) {
+function CardFront({ movie, providers, ownSource, onPress }) {
   const { t } = useI18n();
-  const { pan, panHandlers } = gesture;
-  const dragStyle = {
-    transform: [
-      { translateX: pan },
-      { rotateZ: follow(pan, [-240, 0, 240], ['-12deg', '0deg', '12deg']) },
-    ],
-  };
-
+  const description = movie.reason || movie.overview || t('swipe_no_overview');
   return (
-    <Animated.View style={[style, dragStyle]} {...panHandlers}>
+    <Pressable
+      style={styles.face}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${movie.title}. ${description}`}
+      accessibilityHint={t('swipe_flip_hint')}
+    >
       <Poster movie={movie} style={styles.poster} />
-      <SwipeFeedback pan={pan} />
+      <Ionicons
+        name="information-circle-outline"
+        size={26}
+        color={Colors.textPrimary}
+        style={styles.flipIcon}
+      />
       <LinearGradient colors={['transparent', 'rgba(23,14,16,0.95)']} style={styles.meta}>
         <Text style={styles.title} numberOfLines={1}>
           {movie.title}
         </Text>
         <Text style={styles.description} numberOfLines={2}>
-          {movie.reason || movie.overview || t('swipe_no_overview')}
+          {description}
         </Text>
         <View style={styles.tagRow}>
           <MovieTag movie={movie} ownSource={ownSource} />
@@ -99,21 +105,47 @@ export function SwipeCard({ movie, style, gesture, providers, ownSource, onShowP
             </View>
           ))}
           {providers.length > 2 ? (
-            <TouchableOpacity
-              style={styles.providerPlus}
-              activeOpacity={0.85}
-              onPress={onShowProviders}
-            >
+            <View style={styles.providerPlus}>
               <Text style={styles.providerPlusText}>+{providers.length - 2}</Text>
-            </TouchableOpacity>
+            </View>
           ) : null}
         </View>
       </LinearGradient>
+    </Pressable>
+  );
+}
+
+/**
+ * The film on top of the deck; a tap turns it over. `ownSource` says which of userA/userB this
+ * user is. Give it a key per film, so the next one starts on its front.
+ */
+export function SwipeCard({ movie, style, gesture, providers, ownSource }) {
+  const { flipped, flip, rotateY } = useCardFlip();
+  const { pan, panHandlers } = gesture;
+  const dragStyle = {
+    transform: [
+      { perspective: 1000 },
+      { translateX: pan },
+      { rotateZ: follow(pan, [-240, 0, 240], ['-12deg', '0deg', '12deg']) },
+      { rotateY },
+    ],
+  };
+
+  return (
+    <Animated.View style={[style, dragStyle]} {...panHandlers}>
+      {flipped ? (
+        <CardBack movie={movie} providers={providers} onPress={flip} />
+      ) : (
+        <CardFront movie={movie} providers={providers} ownSource={ownSource} onPress={flip} />
+      )}
+      <SwipeFeedback pan={pan} />
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  face: { flex: 1 },
+  flipIcon: { position: 'absolute', top: 14, right: 14 },
   poster: { width: '100%', flex: 1 },
   likeGlow: { backgroundColor: 'rgba(34, 197, 94, 0.35)' },
   nopeGlow: { backgroundColor: 'rgba(248, 113, 113, 0.35)' },

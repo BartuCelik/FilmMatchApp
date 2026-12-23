@@ -180,3 +180,45 @@ describe('fetchWatchProviders', () => {
     await expect(fetchWatchProviders('movie', 7)).resolves.toEqual([]);
   });
 });
+
+describe('searchFilms', () => {
+  it('returns the best matches with both titles and the year', async () => {
+    const found = {
+      id: 1,
+      title: 'Yıldızlararası',
+      original_title: 'Interstellar',
+      release_date: '2014-11-05',
+      poster_path: '/i.jpg',
+    };
+    respondWith({ '/search/movie': { results: Array(20).fill(found) } });
+    const films = await loadService().searchFilms('yıldız', 'tr');
+
+    expect(films).toHaveLength(4);
+    expect(films[0]).toEqual({
+      id: 1,
+      title: 'Yıldızlararası',
+      originalTitle: 'Interstellar',
+      year: '2014',
+      image: 'https://image.tmdb.org/t/p/w92/i.jpg',
+    });
+    expect(axios.get.mock.calls[0][1].params).toMatchObject({ query: 'yıldız', language: 'tr-TR' });
+  });
+
+  it('is empty when the search fails', async () => {
+    respondWith({ '/search/movie': new Error('timeout') });
+    await expect(loadService().searchFilms('heat', 'en')).resolves.toEqual([]);
+  });
+});
+
+describe('fetchCast', () => {
+  it('names the leading actors', async () => {
+    const cast = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) => ({ name }));
+    respondWith({ '/tv/7/credits': { cast } });
+    await expect(loadService().fetchCast('tv', 7)).resolves.toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+  });
+
+  it('is empty when the request fails', async () => {
+    respondWith({ '/movie/7/credits': new Error('timeout') });
+    await expect(loadService().fetchCast('movie', 7)).resolves.toEqual([]);
+  });
+});
