@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { Keyboard, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { AppText } from '../common/AppText';
 import { Colors } from '../../constants/Colors';
 import { useI18n } from '../../hooks/useI18n';
@@ -47,7 +47,10 @@ export function FavoriteFilmStep({ answers, onChange, onFieldFocus }) {
           returnKeyType="done"
         />
         {films.length > 0 ? (
-          <View style={styles.results} onLayout={() => onFieldFocus(fieldRef)}>
+          <View
+            style={styles.results}
+            onLayout={() => Keyboard.isVisible() && onFieldFocus(fieldRef)}
+          >
             {films.map((film) => (
               <TouchableOpacity
                 key={film.id}

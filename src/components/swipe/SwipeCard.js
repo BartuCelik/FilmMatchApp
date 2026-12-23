@@ -47,34 +47,24 @@ function SwipeFeedback({ pan }) {
   );
 }
 
-function MovieTag({ movie, ownSource }) {
-  const { t } = useI18n();
-  let label = null;
-  let isRating = false;
-  if (movie.source === 'common') label = t('swipe_tag_common');
-  else if (movie.source === 'userA' || movie.source === 'userB') {
-    label = t(movie.source === ownSource ? 'swipe_tag_mine' : 'swipe_tag_partner');
-  } else if (movie.score > 0) {
-    label = `★ ${movie.score.toFixed(1)}`;
-    isRating = true;
+function tagOf(movie, ownSource, t) {
+  if (movie.source === 'common') return { label: t('swipe_tag_common') };
+  if (movie.source === 'userA' || movie.source === 'userB') {
+    return { label: t(movie.source === ownSource ? 'swipe_tag_mine' : 'swipe_tag_partner') };
   }
-  if (!label) return null;
-  return (
-    <View style={[styles.tagPill, isRating && styles.ratingPill]}>
-      <Text style={[styles.tagText, isRating && styles.ratingText]}>{label}</Text>
-    </View>
-  );
+  return movie.score > 0 ? { label: `★ ${movie.score.toFixed(1)}`, isRating: true } : null;
 }
 
 function CardFront({ movie, providers, ownSource, onPress }) {
   const { t } = useI18n();
   const description = movie.reason || movie.overview || t('swipe_no_overview');
+  const tag = tagOf(movie, ownSource, t);
   return (
     <Pressable
       style={styles.face}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${movie.title}. ${description}`}
+      accessibilityLabel={[movie.title, tag?.label, description].filter(Boolean).join('. ')}
       accessibilityHint={t('swipe_flip_hint')}
     >
       <Poster movie={movie} style={styles.poster} />
@@ -92,7 +82,11 @@ function CardFront({ movie, providers, ownSource, onPress }) {
           {description}
         </Text>
         <View style={styles.tagRow}>
-          <MovieTag movie={movie} ownSource={ownSource} />
+          {tag ? (
+            <View style={[styles.tagPill, tag.isRating && styles.ratingPill]}>
+              <Text style={[styles.tagText, tag.isRating && styles.ratingText]}>{tag.label}</Text>
+            </View>
+          ) : null}
         </View>
         <View style={styles.providersRow}>
           {providers.slice(0, 2).map((provider) => (

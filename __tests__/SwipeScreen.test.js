@@ -98,6 +98,33 @@ const touch = async (title, phase, x, time) => {
   );
 };
 
+/** Would the card take over a finger that moved this far, or leave it to a tap or a scroll? */
+const claimsDrag = (title, dx, dy) => {
+  let card = screen.getByText(title);
+  while (!card.props.onMoveShouldSetResponderCapture) card = card.parent;
+  const event = {
+    nativeEvent: { touches: [{}] },
+    touchHistory: {
+      numberActiveTouches: 1,
+      indexOfSingleActiveTouch: 0,
+      mostRecentTimeStamp: 2,
+      touchBank: [
+        {
+          touchActive: true,
+          currentTimeStamp: 2,
+          currentPageX: dx,
+          currentPageY: dy,
+          previousPageX: 0,
+          previousPageY: 0,
+        },
+      ],
+    },
+  };
+  card.props.onStartShouldSetResponderCapture(event);
+  card.props.onMoveShouldSetResponderCapture(event);
+  return card.props.onMoveShouldSetResponder(event);
+};
+
 /** Taps the card and waits until it has turned over. */
 const flipCard = async () => {
   await fireEvent.press(screen.getByText('Heat'));
@@ -187,6 +214,15 @@ it('turns the card over for the story, cast and platforms, and back again', asyn
 
   await flipCard();
   expect(screen.queryByText(t.swipe_cast)).toBeNull();
+});
+
+it('leaves scrolling and tapping on the back alone, and takes over sideways drags', async () => {
+  await openRoom();
+  await flipCard();
+
+  expect(claimsDrag('Heat', 5, 60)).toBe(false);
+  expect(claimsDrag('Heat', 3, 0)).toBe(false);
+  expect(claimsDrag('Heat', -40, 10)).toBe(true);
 });
 
 it('can be swiped from its back, and the next film starts on its front', async () => {

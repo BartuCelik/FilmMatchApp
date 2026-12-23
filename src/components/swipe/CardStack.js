@@ -38,7 +38,10 @@ export function CardStack({ remaining, children }) {
         <>
           {remaining >= 3 ? ghost(0.88, 24, styles.ghostFar) : null}
           {remaining >= 2 ? ghost(0.94, 12, styles.ghostNear) : null}
-          {children([styles.card, { height }])}
+          {/* Own layer: iOS would otherwise cut the turning card where it passes the ghosts. */}
+          <View style={styles.top} collapsable={false}>
+            {children([styles.card, { height }])}
+          </View>
         </>
       ) : null}
     </View>
@@ -52,6 +55,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  top: { width: '100%', alignItems: 'center' },
   card: {
     width: '100%',
     maxWidth: 360,

@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -142,8 +141,8 @@ export default function AiCurationQuestionsScreen({ navigation }) {
         <WedgeBackground shape="list" />
         <KeyboardAvoidingView
           style={styles.keyboardAvoid}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
+          behavior="padding"
+          keyboardVerticalOffset={insets.top}
         >
           <ScrollView
             ref={scrollViewRef}
