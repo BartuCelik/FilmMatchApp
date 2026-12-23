@@ -33,15 +33,27 @@ describe('fetchContent', () => {
   it('gives films and series the same shape', async () => {
     axios.get
       .mockResolvedValueOnce({
-        data: { results: [{ id: 1, title: 'Heat', vote_average: 8.2, overview: 'LA', poster_path: '/heat.jpg' }] },
+        data: {
+          results: [
+            { id: 1, title: 'Heat', vote_average: 8.2, overview: 'LA', poster_path: '/heat.jpg' },
+          ],
+        },
       })
-      .mockResolvedValueOnce({ data: { results: [{ id: 1, name: 'Dark', vote_average: 8.4, overview: 'Winden' }] } });
+      .mockResolvedValueOnce({
+        data: { results: [{ id: 1, name: 'Dark', vote_average: 8.4, overview: 'Winden' }] },
+      });
     const { fetchContent } = loadApi();
 
     const [film] = await fetchContent('movie', 'popular', 'en');
     const [series] = await fetchContent('tv', 'top_rated', 'en');
 
-    expect(film).toMatchObject({ id: 'movie-1', tmdbId: 1, type: 'movie', title: 'Heat', score: 8.2 });
+    expect(film).toMatchObject({
+      id: 'movie-1',
+      tmdbId: 1,
+      type: 'movie',
+      title: 'Heat',
+      score: 8.2,
+    });
     expect(film.image).toMatch(/\/heat\.jpg$/);
     expect(series).toMatchObject({ id: 'tv-1', tmdbId: 1, type: 'tv', title: 'Dark' });
     expect(series.image).toBeTruthy();
@@ -87,7 +99,13 @@ describe('fetchContentDetails', () => {
     axios.get.mockResolvedValue(
       details({
         'watch/providers': {
-          results: { TR: { flatrate: [provider(1)], rent: [provider(1), provider(2)], buy: [{ provider_id: 3 }] } },
+          results: {
+            TR: {
+              flatrate: [provider(1)],
+              rent: [provider(1), provider(2)],
+              buy: [{ provider_id: 3 }],
+            },
+          },
         },
       }),
     );
