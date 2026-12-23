@@ -43,8 +43,8 @@ const RED_LINE_CHIPS = ['Korku', 'Şiddet', 'Eski', 'Uzun'];
 
 function allParticipantsHaveResponses(participants, responses) {
   if (!Array.isArray(participants) || participants.length < 2) return false;
-  const r = responses || {};
-  return participants.every((uid) => r[uid] != null);
+  // submittedAt stays null until the server has confirmed the write.
+  return participants.every((uid) => responses?.[uid]?.submittedAt != null);
 }
 
 export default function AiCurationQuestionsScreen({ navigation, route }) {
@@ -66,6 +66,7 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
   const aiReadyNavigatedRef = useRef(false);
   const aiStartedRef = useRef(false);
   const modeSwitchNavigatedRef = useRef(false);
+  const [startFailed, setStartFailed] = useState(false);
   const [staleTick, setStaleTick] = useState(0);
   const [switchingMode, setSwitchingMode] = useState(false);
   const scrollViewRef = useRef(null);
@@ -160,6 +161,9 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
   // staleTick yeniden hesaplatmak için: üretim takılma süresini geçince ekran kendini günceller.
   const generationStale = isAiGenerationStale(sessionSnap) && staleTick >= 0;
 
+  // The claim never reached the server (e.g. offline), so the room itself still says 'idle'.
+  const notStarted = startFailed && aiStatus === 'idle';
+
   useEffect(() => {
     if (aiStatus !== 'generating') return undefined;
     const staleAt = aiGenerationStaleAt(sessionSnap);
@@ -172,22 +176,26 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
   const startGeneration = useCallback(() => {
     if (!sessionId || !userId) return;
     aiStartedRef.current = true;
+    setStartFailed(false);
     generateAiPool(sessionId, userId, locale).catch(() => {
       aiStartedRef.current = false;
+      setStartFailed(true);
     });
   }, [sessionId, userId, locale]);
 
-  // Host ilk üretimi başlatır; host ekrandan çıkıp geri dönerse takılmış üretimi kendiliğinden yeniden başlatır (#14).
+  // Either phone starts the first generation, so it does not depend on the host staying (#14).
+  // Only the host restarts a stalled one by itself; the partner gets a retry button.
   useEffect(() => {
     const canStart = aiStatus === 'idle' || generationStale;
     if (!canStart) {
       aiStartedRef.current = false;
       return;
     }
-    if (aiStartedRef.current) return;
-    if (!bothAnsweredForPool || sessionSnap?.selectedMode !== 'ai' || !poolEmpty || !isHost) return;
+    if (aiStartedRef.current || notStarted) return;
+    if (!bothAnsweredForPool || sessionSnap?.selectedMode !== 'ai' || !poolEmpty) return;
+    if (generationStale && !isHost) return;
     startGeneration();
-  }, [aiStatus, generationStale, bothAnsweredForPool, poolEmpty, isHost, sessionSnap?.selectedMode, startGeneration]);
+  }, [aiStatus, generationStale, notStarted, bothAnsweredForPool, poolEmpty, isHost, sessionSnap?.selectedMode, startGeneration]);
 
   const switchToMode = async (mode) => {
     if (!sessionId || switchingMode) return;
@@ -197,6 +205,7 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
       await setSessionSelectedMode(sessionId, mode);
     } catch (e) {
       setSubmitError(e?.message || t('curation_save_failed'));
+    } finally {
       setSwitchingMode(false);
     }
   };
@@ -263,8 +272,8 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
   const partnerWaiting = answered && !bothAnswered;
   // error: retry allowed; failed: retries used up; limit: daily AI cap reached (Worker 429);
   // generationStale: the generating device left mid-run, anyone can take over (#14).
-  const poolStopped = ['error', 'failed', 'limit'].includes(aiStatus) || generationStale;
-  const canRetry = aiStatus === 'error' || generationStale;
+  const poolStopped = ['error', 'failed', 'limit'].includes(aiStatus) || generationStale || notStarted;
+  const canRetry = aiStatus === 'error' || generationStale || notStarted;
   const poolGenerating = answered && bothAnswered && !poolStopped;
   const poolFailed = answered && bothAnswered && poolStopped;
 
@@ -445,22 +454,25 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
                     style={styles.primaryBtn}
                   />
                 ) : null}
-                <View style={styles.modeSwitchRow}>
-                  <AppButton
-                    title={t('mode_movie_title')}
-                    variant="secondary"
-                    onPress={() => switchToMode('movie')}
-                    disabled={switchingMode}
-                    style={styles.modeSwitchBtn}
-                  />
-                  <AppButton
-                    title={t('mode_tv_title')}
-                    variant="secondary"
-                    onPress={() => switchToMode('tv')}
-                    disabled={switchingMode}
-                    style={styles.modeSwitchBtn}
-                  />
-                </View>
+                {/* A room that never started generating cannot leave AI mode, only retry. */}
+                {notStarted ? null : (
+                  <View style={styles.modeSwitchRow}>
+                    <AppButton
+                      title={t('mode_movie_title')}
+                      variant="secondary"
+                      onPress={() => switchToMode('movie')}
+                      disabled={switchingMode}
+                      style={styles.modeSwitchBtn}
+                    />
+                    <AppButton
+                      title={t('mode_tv_title')}
+                      variant="secondary"
+                      onPress={() => switchToMode('tv')}
+                      disabled={switchingMode}
+                      style={styles.modeSwitchBtn}
+                    />
+                  </View>
+                )}
               </>
             ) : null}
 

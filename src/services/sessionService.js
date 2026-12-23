@@ -88,8 +88,19 @@ export const subscribeToSession = (sessionId, callback) => {
   });
 };
 
-export const setSessionSelectedMode = async (sessionId, selectedMode) => {
-  await updateDoc(doc(db, "sessions", sessionId), { selectedMode });
+/**
+ * The first choice wins, so both phones always end up in the same mode.
+ * AI mode can only be left once its generation has stopped (#20).
+ */
+export const setSessionSelectedMode = (sessionId, selectedMode) => {
+  const ref = doc(db, "sessions", sessionId);
+  return runTransaction(db, async (tx) => {
+    const data = (await tx.get(ref)).data();
+    if (!data) throw new Error("Session not found");
+    const canLeaveAi = data.selectedMode === "ai" && isAiGenerationStopped(data);
+    if (data.selectedMode && !canLeaveAi) return;
+    tx.update(ref, { selectedMode });
+  });
 };
 
 /** Tek yazıda kullanıcıya özel kürasyon cevapları (wizard son adımı). */
@@ -118,6 +129,10 @@ export const isAiGenerationStale = (session, now = Date.now()) => {
   return started != null && now - started > AI_STALE_MS;
 };
 
+/** Generation ended without films, or the generating device disappeared. */
+export const isAiGenerationStopped = (session) =>
+  ["error", "failed", "limit"].includes(session?.aiStatus) || isAiGenerationStale(session);
+
 /** Takılmış üretimin ne zaman 'takıldı' sayılacağı (ms, epoch). Bilinmiyorsa null. */
 export const aiGenerationStaleAt = (session) => {
   const started = toMillis(session?.aiStartedAt);
@@ -134,13 +149,23 @@ const claimAiGeneration = async (ref, userId) =>
     const data = snap.data();
     if (!data || data.aiStatus === "ready") return null;
     if (data.aiStatus === "generating" && !isAiGenerationStale(data)) return null;
+    // Without both answers the Worker replies 400 and an attempt is wasted.
+    if (!data.participants.every((uid) => data.curationResponses?.[uid])) return null;
     tx.update(ref, { aiStatus: "generating", aiStartedAt: serverTimestamp(), aiGeneratorId: userId });
     return data;
   });
 
+/** Store the outcome only while this device still owns the generation; a late result is dropped. */
+const finishAiGeneration = (ref, userId, result) =>
+  runTransaction(db, async (tx) => {
+    const data = (await tx.get(ref)).data();
+    if (data?.aiStatus !== "generating" || data.aiGeneratorId !== userId) return;
+    tx.update(ref, result);
+  });
+
 /**
  * Cloudflare Worker'dan havuzu alıp oturuma yazar.
- * Normalde host çağırır; host ekrandan çıkıp oda takılırsa partner de üstlenebilir (#14).
+ * İki cihaz da çağırabilir; claimAiGeneration yalnızca birinin üretmesini sağlar (#14).
  */
 export const generateAiPool = async (sessionId, userId, locale) => {
   const ref = doc(db, "sessions", sessionId);
@@ -151,6 +176,7 @@ export const generateAiPool = async (sessionId, userId, locale) => {
   let quota = false;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 60000);
+  let moviePool = null;
   try {
     const url = process.env.EXPO_PUBLIC_CURATION_URL;
     if (!url) throw new Error("EXPO_PUBLIC_CURATION_URL is not set");
@@ -164,19 +190,23 @@ export const generateAiPool = async (sessionId, userId, locale) => {
     status = res.status;
     if (status === 429) quota = (await res.json().catch(() => null))?.error === "quota";
     if (res.ok) {
-      const { moviePool } = await res.json();
-      if (Array.isArray(moviePool) && moviePool.length > 0) {
-        await updateDoc(ref, { moviePool, aiStatus: "ready", aiMoviePoolGeneratedAt: serverTimestamp() });
-        return;
-      }
+      moviePool = (await res.json()).moviePool;
     }
   } catch (e) {
     // network/config failure: handled like any non-429 failure below
   } finally {
     clearTimeout(timer);
   }
+  if (Array.isArray(moviePool) && moviePool.length > 0) {
+    await finishAiGeneration(ref, userId, {
+      moviePool,
+      aiStatus: "ready",
+      aiMoviePoolGeneratedAt: serverTimestamp(),
+    });
+    return;
+  }
   const attempts = (session.aiAttempts ?? 0) + 1;
-  await updateDoc(ref, {
+  await finishAiGeneration(ref, userId, {
     aiAttempts: attempts,
     aiStatus: quota ? "limit" : attempts >= MAX_AI_ATTEMPTS ? "failed" : "error",
   });
