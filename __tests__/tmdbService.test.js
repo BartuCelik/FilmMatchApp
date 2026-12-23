@@ -93,16 +93,21 @@ describe('fetchDeck', () => {
     expect(none).not.toHaveProperty('with_watch_providers');
   });
 
-  it('stays within the pages a small platform has', async () => {
+  it('stays within the full pages a small platform has', async () => {
     axios.get.mockImplementation(async (_url, { params }) => ({
       data: {
-        total_pages: 1,
-        results: params.page === 1 ? [{ id: 1, title: 'Heat', overview: 'LA' }] : [],
+        total_results: 21,
+        // The second page holds a single film, too few for a room.
+        results: Array.from({ length: params.page === 1 ? 20 : 1 }, (_, id) => ({
+          id,
+          title: 'Heat',
+          overview: 'LA',
+        })),
       },
     }));
     const { fetchDeck } = loadService();
     for (const room of ['a', 'b', 'c', 'd', 'e']) {
-      await expect(fetchDeck('movie', 'en', room, [11])).resolves.toHaveLength(1);
+      await expect(fetchDeck('movie', 'en', room, [11])).resolves.toHaveLength(20);
     }
   });
 

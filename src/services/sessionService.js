@@ -107,11 +107,19 @@ export const setSessionSelectedMode = (sessionId, selectedMode) => {
   });
 };
 
-/** Both people edit one shared choice of platforms (TMDB provider ids). */
-export const setSessionPlatform = (sessionId, platformId, selected) =>
-  updateDoc(doc(db, 'sessions', sessionId), {
-    platforms: selected ? arrayUnion(platformId) : arrayRemove(platformId),
+/**
+ * Both people edit one shared choice of platforms (TMDB provider ids). Once a mode is chosen the
+ * list must not change any more; a transaction also fails offline instead of arriving later.
+ */
+export const setSessionPlatform = (sessionId, platformId, selected) => {
+  const ref = doc(db, 'sessions', sessionId);
+  return runTransaction(db, async (tx) => {
+    const data = (await tx.get(ref)).data();
+    if (!data) throw new Error('Session not found');
+    if (data.selectedMode) return;
+    tx.update(ref, { platforms: selected ? arrayUnion(platformId) : arrayRemove(platformId) });
   });
+};
 
 /** Ends the room for both phones. No screen calls it yet; #36 will. */
 export const disbandSession = async (sessionId) => {

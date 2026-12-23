@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import ModeSelectionScreen from '../src/screens/ModeSelectionScreen';
 import { clearSessionParams, getSessionParams, setSessionParams } from '../src/store/sessionStore';
+import { setSessionPlatform } from '../src/services/sessionService';
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
 import { fakeFirestore } from '../test-utils/fakeFirestore';
@@ -142,9 +143,16 @@ it('shares the chosen platforms between both phones', async () => {
   expect(fakeFirestore.read('sessions/room').platforms).toEqual([337]);
 });
 
+it('ignores a platform that arrives after the mode was chosen, so the list stays the same', async () => {
+  await openRoom({ selectedMode: 'movie', platforms: [8] });
+  await setSessionPlatform('room', 337, true);
+
+  expect(fakeFirestore.read('sessions/room').platforms).toEqual([8]);
+});
+
 it('says so when the platforms could not be saved', async () => {
   await openRoom();
-  fakeFirestore.failNext('updateDoc');
+  fakeFirestore.failNext('runTransaction');
   await press('Netflix');
 
   expect(screen.getByText(t.mode_platforms_failed)).toBeTruthy();

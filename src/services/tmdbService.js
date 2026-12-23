@@ -10,6 +10,7 @@ const SMALL_IMAGE_BASE_URL =
 const WATCH_REGION = 'TR';
 const MIN_VOTES = 200;
 const DECK_PAGES = 5;
+const PAGE_SIZE = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CINEMA_RUN_DAYS = 45;
 const MAX_SEARCH_RESULTS = 4;
@@ -97,9 +98,10 @@ export const fetchDeck = async (mode, locale, sessionId, platforms = []) => {
 
     let page = mode === 'cinema' ? 1 : pageForRoom(sessionId);
     let response = await fetchPage(page);
-    // A small platform can have fewer pages than the room's number.
-    if (response.total_pages > 0 && page > response.total_pages) {
-      page = ((page - 1) % response.total_pages) + 1;
+    // A small platform can have fewer full pages than the room's number.
+    const fullPages = Math.max(1, Math.floor(response.total_results / PAGE_SIZE));
+    if (page > fullPages) {
+      page = ((page - 1) % fullPages) + 1;
       response = await fetchPage(page);
     }
     const items = await fillOverviews(response.results, () => fetchPage(page, TMDB_LANGUAGES.en));

@@ -42,12 +42,10 @@ function stoppedMessageKey(aiStatus, stale) {
   return aiStatus === 'failed' ? 'curation_failed_final' : 'curation_failed';
 }
 
-/** Where the room goes next: films or series once AI mode was left, 'ai' once its pool is ready. */
+/** Where the room goes next: another mode once AI mode was left, 'ai' once its pool is ready. */
 function matchModeOf(session) {
   if (!session || session.sessionStatus === 'completed') return null;
-  if (session.selectedMode === 'movie' || session.selectedMode === 'tv') {
-    return session.selectedMode;
-  }
+  if (session.selectedMode && session.selectedMode !== 'ai') return session.selectedMode;
   return session.aiStatus === 'ready' ? 'ai' : null;
 }
 
