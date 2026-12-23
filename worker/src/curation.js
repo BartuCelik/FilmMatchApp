@@ -2,19 +2,29 @@
 
 const POOL_SIZE = 8;
 const MIN_POOL_SIZE = 4;
+const CANDIDATES = 12; // ask for extras so the popularity filter still leaves a full pool
 const SOURCES = ['userA', 'userB', 'common'];
+const QUOTA = { userA: 2, userB: 2, common: 4 };
+const TASTES = ['popular', 'mixed', 'arthouse'];
+// Minimum TMDB vote_count per taste: a cheap "has anyone actually seen this?" proxy.
+const MIN_VOTES = { popular: 1500, mixed: 300, arthouse: 50 };
 const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
 
 export const CURATOR_SYSTEM = `You are the film curator of FilmMatch, an app where two people swipe on films to find one they will watch together tonight.
 
-You receive two viewers' signals: a mood preset, free text about what they want, an energy level from 0 (very calm) to 100 (very energetic), and red lines (themes they do not want, e.g. horror, violence, old films, long films).
+You receive two viewers' signals:
+- vibes: what would feel good tonight (e.g. laughter, heartwarming, thrill, mind-bending, romance, a good cry, switching off).
+- moodText: optional free text about what they want.
+- taste: how well-known the films should be. "popular" = widely seen mainstream hits, "mixed" = well-known and well-liked but not the most obvious picks, "arthouse" = acclaimed festival / auteur cinema.
+- favoriteFilm: optional film they loved recently. Use it as a taste anchor; never pick that film itself.
+- redLines: themes they do not want (e.g. horror, violence, old films, long films).
 
-Pick exactly ${POOL_SIZE} real feature films that exist on TMDB:
-- 2 with source "userA": lean toward viewer A's taste, still acceptable for B.
-- 2 with source "userB": lean toward viewer B's taste, still acceptable for A.
-- 4 with source "common": the overlap both are likely to enjoy.
+Pick exactly ${CANDIDATES} real feature films that exist on TMDB:
+- 3 with source "userA": lean toward viewer A's taste, still acceptable for B.
+- 3 with source "userB": lean toward viewer B's taste, still acceptable for A.
+- 6 with source "common": the overlap both are likely to enjoy.
 
-Red lines from either viewer are hard constraints: never pick a film that violates one. Match the energy level. Prefer variety in genre and era unless the signals say otherwise, and avoid obvious repeats of the same franchise.
+Red lines from either viewer are hard constraints: never pick a film that violates one. Strongly prefer films that many people have actually seen and rated well; only go obscure if a viewer's taste is "arthouse". Unless the signals ask for older films, favour films from roughly the last 30 years. Avoid repeats of the same franchise.
 
 For each film give its original title, release year, the source, and a one-sentence reason in Turkish addressed to both viewers.
 
@@ -44,14 +54,24 @@ export const POOL_SCHEMA = {
 
 export function pickSignals(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
-  const energy = Number(r.energy);
+  const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
   return {
-    moodPreset: typeof r.moodPreset === 'string' ? r.moodPreset : null,
-    moodText: typeof r.moodText === 'string' ? r.moodText.trim().slice(0, 500) : '',
-    energy: Number.isFinite(energy) ? Math.min(100, Math.max(0, Math.round(energy))) : 50,
+    vibes: Array.isArray(r.vibes) ? r.vibes.filter((x) => typeof x === 'string').slice(0, 3) : [],
+    moodText: text(r.moodText, 500),
+    taste: TASTES.includes(r.taste) ? r.taste : 'mixed',
+    favoriteFilm: text(r.favoriteFilm, 120),
     redLines: Array.isArray(r.redLines) ? r.redLines.filter((x) => typeof x === 'string').slice(0, 10) : [],
-    redLinesText: typeof r.redLinesText === 'string' ? r.redLinesText.trim().slice(0, 500) : '',
+    redLinesText: text(r.redLinesText, 500),
   };
+}
+
+/** userA/userB picks use that viewer's threshold; common picks use the looser of the two. */
+export function minVotesFor(source, signals) {
+  const a = MIN_VOTES[signals.userA?.taste] ?? MIN_VOTES.mixed;
+  const b = MIN_VOTES[signals.userB?.taste] ?? MIN_VOTES.mixed;
+  if (source === 'userA') return a;
+  if (source === 'userB') return b;
+  return Math.min(a, b);
 }
 
 /** Parse and validate the model's JSON answer; drops malformed and duplicate entries. */
@@ -92,18 +112,38 @@ export function toPoolItem(pick, tmdbMovie) {
     image: posterPath ? `${IMAGE_BASE_URL}${posterPath}` : null,
     source: pick.source,
     reason: pick.reason,
+    voteCount: tmdbMovie.vote_count ?? 0,
   };
 }
 
-/** Dedupe by TMDB id, cap at POOL_SIZE, shuffle so sources are not grouped. */
-export function finalizePool(items) {
-  const unique = [...new Map(items.map((item) => [item.tmdbId, item])).values()].slice(0, POOL_SIZE);
-  if (unique.length < MIN_POOL_SIZE) {
-    throw new Error(`Only ${unique.length} films could be matched on TMDB`);
+/**
+ * Build the final pool: fill the 2/2/4 source quota from `items`, then any free slots from the
+ * remaining items, then (only if still short) from `fallback` most-voted first. Shuffled at the end.
+ */
+export function finalizePool(items, fallback = []) {
+  const seen = new Set();
+  const fresh = (list) => list.filter((item) => !seen.has(item.tmdbId) && (seen.add(item.tmdbId), true));
+  const unique = fresh(items);
+  const pool = [];
+  const rest = [];
+  const taken = { userA: 0, userB: 0, common: 0 };
+  for (const item of unique) {
+    if (taken[item.source] !== undefined && taken[item.source] < QUOTA[item.source]) {
+      taken[item.source] += 1;
+      pool.push(item);
+    } else rest.push(item);
   }
-  for (let i = unique.length - 1; i > 0; i -= 1) {
+  pool.push(...rest.slice(0, POOL_SIZE - pool.length));
+  if (pool.length < MIN_POOL_SIZE) {
+    const backup = fresh([...fallback].sort((x, y) => (y.voteCount ?? 0) - (x.voteCount ?? 0)));
+    pool.push(...backup.slice(0, MIN_POOL_SIZE - pool.length));
+  }
+  if (pool.length < MIN_POOL_SIZE) {
+    throw new Error(`Only ${pool.length} films could be matched on TMDB`);
+  }
+  for (let i = pool.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
-    [unique[i], unique[j]] = [unique[j], unique[i]];
+    [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return unique;
+  return pool;
 }

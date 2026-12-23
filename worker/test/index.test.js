@@ -17,7 +17,7 @@ const stubTmdb = (resolve) => {
     return Response.json({ results: movie ? [movie] : [] });
   };
 };
-const okTmdb = () => stubTmdb((q) => ({ id: Number(q.split(' ')[1]) + 1, title: q, poster_path: '/p.jpg' }));
+const okTmdb = () => stubTmdb((q) => ({ id: Number(q.split(' ')[1]) + 1, title: q, poster_path: '/p.jpg', vote_count: 5000 }));
 const env = (over = {}) => ({
   AI: { run: async () => ({ response: JSON.stringify(picks(8)) }) },
   LIMITER: { limit: async () => ({ success: true }) },
@@ -26,7 +26,7 @@ const env = (over = {}) => ({
 });
 const post = (body) =>
   new Request('https://x/curate', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) });
-const valid = { userA: { moodText: 'a' }, userB: { energy: 80 } };
+const valid = { userA: { moodText: 'a' }, userB: { taste: 'arthouse' } };
 
 test('200 returns moviePool of 4..8 items', async () => {
   okTmdb();
@@ -90,4 +90,21 @@ test('502 when fewer than 4 films resolve', async () => {
 
 test('405 on GET', async () => {
   assert.equal((await worker.fetch(new Request('https://x/curate'), env())).status, 405);
+});
+
+test('obscure films are dropped when enough popular ones resolve', async () => {
+  stubTmdb((q) => ({ id: 1 + Number(q.split(' ')[1]), title: q, vote_count: q === 'Film 0' ? 3 : 5000 }));
+  const res = await worker.fetch(post(valid), env());
+  const { moviePool } = await res.json();
+  assert.equal(res.status, 200);
+  assert.ok(!moviePool.some((m) => m.title === 'Film 0'));
+});
+
+test('prompt asks for 12 candidates and carries the taste signal', async () => {
+  okTmdb();
+  let seen;
+  const AI = { run: async (_m, input) => { seen = input; return { response: JSON.stringify(picks(12)) }; } };
+  await worker.fetch(post({ userA: { taste: 'popular' }, userB: {} }), env({ AI }));
+  assert.match(seen.messages[0].content, /exactly 12/);
+  assert.equal(JSON.parse(seen.messages[1].content).userA.taste, 'popular');
 });

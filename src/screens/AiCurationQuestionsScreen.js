@@ -16,7 +16,6 @@ import { AppButton } from '../components/common/AppButton';
 import { AppText } from '../components/common/AppText';
 import { WedgeBackground } from '../components/common/WedgeBackground';
 import { useI18n } from '../hooks/useI18n';
-import { GradientEnergySlider } from '../components/common/GradientEnergySlider';
 import { Colors } from '../constants/Colors';
 import { auth } from '../services/firebaseConfig';
 import { isSessionDisbanded, requestDisbandNavigation } from '../hooks/useSessionDisbandSync';
@@ -28,13 +27,22 @@ import {
   updateCurationResponses,
 } from '../services/sessionService';
 
-const STEPS = 3;
-const MOOD_PRESETS = [
-  { key: 'mutlu', emoji: '😀', label: 'Neşeli' },
-  { key: 'sakin', emoji: '😌', label: 'Sakin' },
-  { key: 'nostaljik', emoji: '🎞️', label: 'Nostaljik' },
-  { key: 'gergin', emoji: '😬', label: 'Gergin' },
-  { key: 'romantik', emoji: '💜', label: 'Romantik' },
+const STEPS = 4;
+const MAX_VIBES = 2;
+// Labels are sent to the curator as-is, so they double as the signal text.
+const VIBES = [
+  { emoji: '😂', label: 'Kahkaha' },
+  { emoji: '🫶', label: 'İçimi ısıtsın' },
+  { emoji: '😱', label: 'Heyecan' },
+  { emoji: '🤯', label: 'Aklımı karıştırsın' },
+  { emoji: '💘', label: 'Romantik' },
+  { emoji: '😢', label: 'Bir güzel ağlayayım' },
+  { emoji: '🛋️', label: 'Kafa dinlemek' },
+];
+const TASTES = [
+  { key: 'popular', emoji: '🍿', label: 'Herkesin bildiği popülerler', hint: 'Çok izlenen, sevilen filmler' },
+  { key: 'mixed', emoji: '🎬', label: 'Bilinen ama klişe olmayan', hint: 'Adını duymuş olabileceğin iyi filmler' },
+  { key: 'arthouse', emoji: '🎨', label: 'Sanatsal, festival filmleri', hint: 'Yönetmen sineması, farklı hikâyeler' },
 ];
 
 const RED_LINE_CHIPS = ['Korku', 'Şiddet', 'Eski', 'Uzun'];
@@ -53,9 +61,10 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
 
   const [sessionSnap, setSessionSnap] = useState(null);
   const [currentStep, setCurrentStep] = useState(0);
-  const [moodPreset, setMoodPreset] = useState(null);
+  const [vibes, setVibes] = useState([]);
   const [moodText, setMoodText] = useState('');
-  const [energy, setEnergy] = useState(50);
+  const [taste, setTaste] = useState(null);
+  const [favoriteFilm, setFavoriteFilm] = useState('');
   const [redLineSet, setRedLineSet] = useState(() => new Set());
   const [redLinesText, setRedLinesText] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -65,6 +74,7 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
   const aiStartedRef = useRef(false);
   const scrollViewRef = useRef(null);
   const moodInputRef = useRef(null);
+  const favoriteInputRef = useRef(null);
   const redLinesInputRef = useRef(null);
   const scrollYRef = useRef(0);
   const keyboardHeightRef = useRef(0);
@@ -116,7 +126,7 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
     const hideEv = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
     const showSub = Keyboard.addListener(showEv, (e) => {
       keyboardHeightRef.current = e.endCoordinates.height;
-      if (currentStep === 0 || currentStep === 2) scheduleScrollFieldIntoView();
+      if (currentStep !== 1) scheduleScrollFieldIntoView();
     });
     const hideSub = Keyboard.addListener(hideEv, () => {
       keyboardHeightRef.current = 0;
@@ -167,10 +177,18 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
     });
   };
 
+  // Tapping a third vibe drops the oldest pick so the limit never blocks the user.
+  const toggleVibe = (label) => {
+    setVibes((prev) =>
+      prev.includes(label) ? prev.filter((v) => v !== label) : [...prev, label].slice(-MAX_VIBES),
+    );
+  };
+
   const buildPayload = () => ({
-    moodPreset,
+    vibes,
     moodText: moodText.trim(),
-    energy: Math.round(energy),
+    taste,
+    favoriteFilm: favoriteFilm.trim(),
     redLines: Array.from(redLineSet),
     redLinesText: redLinesText.trim(),
   });
@@ -202,14 +220,15 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
     }
   };
 
-  const canGoNextFromStep0 = moodPreset != null || moodText.trim().length > 0;
-  const canFinishStep2 = redLineSet.size > 0 || redLinesText.trim().length > 0;
+  const canGoNextFromStep0 = vibes.length > 0 || moodText.trim().length > 0;
+  const canFinishRedLines = redLineSet.size > 0 || redLinesText.trim().length > 0;
 
   const primaryDisabled =
     submitting ||
     wizardDone ||
     (currentStep === 0 && !canGoNextFromStep0) ||
-    (currentStep === 2 && !canFinishStep2);
+    (currentStep === 1 && !taste) ||
+    (currentStep === 3 && !canFinishRedLines);
 
   const bothAnswered = allParticipantsHaveResponses(participants, curationResponses);
   const partnerWaiting = wizardDone && !bothAnswered;
@@ -257,15 +276,18 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
 
             {currentStep === 0 ? (
               <View style={styles.card}>
-                <AppText variant="section">Hangi dunyada kaybolmaya hazirsin?</AppText>
+                <AppText variant="section">Bu akşam sana ne iyi gelir?</AppText>
+                <AppText variant="body" style={styles.cardSubtitle}>
+                  En fazla {MAX_VIBES} tane seçebilirsin
+                </AppText>
                 <View style={styles.moodRow}>
-                  {MOOD_PRESETS.map((m) => {
-                    const active = moodPreset === m.key;
+                  {VIBES.map((m) => {
+                    const active = vibes.includes(m.label);
                     return (
                       <TouchableOpacity
-                        key={m.key}
+                        key={m.label}
                         style={[styles.moodChip, active && styles.moodChipActive]}
-                        onPress={() => setMoodPreset(m.key)}
+                        onPress={() => toggleVibe(m.label)}
                         activeOpacity={0.85}
                       >
                         <AppText variant="body" style={styles.moodEmoji}>
@@ -282,12 +304,12 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
                   })}
                 </View>
                 <AppText variant="caption" style={styles.fieldLabel}>
-                  Bugun ne izlemek istiyorsun?
+                  Aklında bir his ya da konu var mı? (isteğe bağlı)
                 </AppText>
                 <TextInput
                   ref={moodInputRef}
                   style={styles.textArea}
-                  placeholder="Orn: Gerilimli ama cok karanlik olmayan bir bilim kurgu..."
+                  placeholder="Örn: Uzun bir haftaydı, hafif ama boş olmayan bir şey..."
                   placeholderTextColor={Colors.textSubtle}
                   value={moodText}
                   onChangeText={setMoodText}
@@ -303,18 +325,61 @@ export default function AiCurationQuestionsScreen({ navigation, route }) {
 
             {currentStep === 1 ? (
               <View style={styles.card}>
-                <AppText variant="section">Enerji seviyesi</AppText>
-                <AppText variant="numeric" style={styles.energyValue}>
-                  {Math.round(energy)}
-                </AppText>
-                <GradientEnergySlider value={energy} onValueChange={setEnergy} style={styles.sliderWrap} />
-                <AppText variant="caption" style={styles.hint}>
-                  0: çok sakin — 100: çok hareketli
-                </AppText>
+                <AppText variant="section">Ne kadar bilinen filmler olsun?</AppText>
+                <View style={styles.tasteList}>
+                  {TASTES.map((option) => {
+                    const active = taste === option.key;
+                    return (
+                      <TouchableOpacity
+                        key={option.key}
+                        style={[styles.tasteRow, active && styles.moodChipActive]}
+                        onPress={() => setTaste(option.key)}
+                        activeOpacity={0.85}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: active }}
+                      >
+                        <AppText variant="body" style={styles.tasteEmoji}>
+                          {option.emoji}
+                        </AppText>
+                        <View style={styles.tasteMeta}>
+                          <AppText variant="bodyStrong" style={[styles.moodLabel, active && styles.moodLabelActive]}>
+                            {option.label}
+                          </AppText>
+                          <AppText variant="caption" style={styles.tasteHint}>
+                            {option.hint}
+                          </AppText>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </View>
             ) : null}
 
             {currentStep === 2 ? (
+              <View style={styles.card}>
+                <AppText variant="section">Son zamanlarda çok sevdiğin bir film?</AppText>
+                <AppText variant="body" style={styles.cardSubtitle}>
+                  Zevkini anlamamıza yardımcı olur. Aklına gelmiyorsa boş geçebilirsin.
+                </AppText>
+                <TextInput
+                  ref={favoriteInputRef}
+                  style={styles.singleInput}
+                  placeholder="Örn: Hababam Sınıfı, Interstellar..."
+                  placeholderTextColor={Colors.textSubtle}
+                  value={favoriteFilm}
+                  onChangeText={setFavoriteFilm}
+                  onFocus={() => {
+                    activeFieldRef.current = favoriteInputRef;
+                    scheduleScrollFieldIntoView();
+                  }}
+                  maxLength={120}
+                  returnKeyType="done"
+                />
+              </View>
+            ) : null}
+
+            {currentStep === 3 ? (
               <View style={styles.card}>
                 <AppText variant="section">Kırmızı çizgiler</AppText>
                 <AppText variant="body" style={styles.cardSubtitle}>
@@ -511,16 +576,42 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     textAlignVertical: 'top',
   },
-  energyValue: {
-    marginTop: 12,
+  tasteList: {
+    marginTop: 16,
+    gap: 10,
   },
-  sliderWrap: {
-    marginTop: 4,
+  tasteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: Colors.surface2,
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
-  hint: {
-    marginTop: 8,
+  tasteEmoji: {
+    fontSize: 26,
+    color: Colors.textPrimary,
+  },
+  tasteMeta: {
+    flex: 1,
+  },
+  tasteHint: {
+    marginTop: 2,
     color: Colors.textSubtle,
-    textAlign: 'center',
+  },
+  singleInput: {
+    marginTop: 14,
+    backgroundColor: Colors.surface,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: Colors.textPrimary,
+    fontSize: 15,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   chipWrap: {
     flexDirection: 'row',

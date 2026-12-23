@@ -1,4 +1,4 @@
-import { CURATOR_SYSTEM, POOL_SCHEMA, pickSignals, parsePicks, toPoolItem, finalizePool } from './curation.js';
+import { CURATOR_SYSTEM, POOL_SCHEMA, pickSignals, parsePicks, toPoolItem, finalizePool, minVotesFor } from './curation.js';
 
 const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 
@@ -43,7 +43,7 @@ export default {
           { role: 'user', content: JSON.stringify(signals) },
         ],
         response_format: { type: 'json_schema', json_schema: POOL_SCHEMA },
-        max_tokens: 1500,
+        max_tokens: 2000,
       });
       const text = typeof result.response === 'string' ? result.response : JSON.stringify(result.response);
       const picks = parsePicks(text);
@@ -51,12 +51,16 @@ export default {
       const resolved = await Promise.all(
         picks.map((p) => resolveOnTmdb(env, p).catch((e) => { tmdbError ??= String(e?.message ?? e); return null; })),
       );
-      const matched = resolved.filter(Boolean).length;
+      const found = resolved.filter(Boolean);
+      const popular = found.filter((item) => item.voteCount >= minVotesFor(item.source, signals));
+      const obscure = found.filter((item) => !popular.includes(item));
+      if (obscure.length) console.log(`dropped ${obscure.length} low-vote films`);
+      const matched = found.length;
       if (matched < picks.length) {
         console.warn(`tmdb matched ${matched}/${picks.length}`, tmdbError ?? '', picks.map((p) => p.originalTitle).join(' | ').slice(0, 300));
       }
       if (picks.length === 0) console.warn('model returned no usable picks:', text.slice(0, 300));
-      return json({ moviePool: finalizePool(resolved.filter(Boolean)) });
+      return json({ moviePool: finalizePool(popular, obscure).map(({ voteCount, ...item }) => item) });
     } catch (error) {
       const message = String(error?.message ?? error);
       console.error('curate failed:', message.slice(0, 200));
