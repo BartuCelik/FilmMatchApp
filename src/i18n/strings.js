@@ -44,6 +44,7 @@ export const STRINGS = {
     curation_failed_final: "Öneriler hazırlanamadı. Filmler ya da Diziler modunu deneyebilirsiniz.",
     curation_retry: "Tekrar dene",
     curation_save_failed: "Kayıt başarısız.",
+    legal_privacy_policy: "Gizlilik politikası",
   },
   en: {
     home_title: 'FILM MATCH',
@@ -90,6 +91,7 @@ export const STRINGS = {
     curation_failed_final: "Couldn't prepare suggestions. Try Movies or Series.",
     curation_retry: "Try again",
     curation_save_failed: "Couldn't save.",
+    legal_privacy_policy: "Privacy policy",
   },
   de: {
     home_title: 'FILM MATCH',
@@ -136,6 +138,7 @@ export const STRINGS = {
     curation_failed_final: "Vorschläge konnten nicht erstellt werden. Probiert Filme oder Serien.",
     curation_retry: "Erneut versuchen",
     curation_save_failed: "Speichern fehlgeschlagen.",
+    legal_privacy_policy: "Datenschutzerklärung",
   },
   es: {
     home_title: 'FILM MATCH',
@@ -182,6 +185,7 @@ export const STRINGS = {
     curation_failed_final: "No se pudieron preparar las sugerencias. Probad Películas o Series.",
     curation_retry: "Reintentar",
     curation_save_failed: "No se pudo guardar.",
+    legal_privacy_policy: "Política de privacidad",
   },
   fr: {
     home_title: 'FILM MATCH',
@@ -228,6 +232,7 @@ export const STRINGS = {
     curation_failed_final: "Impossible de préparer les suggestions. Essayez Films ou Séries.",
     curation_retry: "Réessayer",
     curation_save_failed: "Échec de l'enregistrement.",
+    legal_privacy_policy: "Politique de confidentialité",
   },
   it: {
     home_title: 'FILM MATCH',
@@ -274,6 +279,7 @@ export const STRINGS = {
     curation_failed_final: "Impossibile preparare i suggerimenti. Provate Film o Serie.",
     curation_retry: "Riprova",
     curation_save_failed: "Salvataggio non riuscito.",
+    legal_privacy_policy: "Informativa sulla privacy",
   },
   ru: {
     home_title: 'FILM MATCH',
@@ -320,5 +326,6 @@ export const STRINGS = {
     curation_failed_final: "Не удалось подготовить подборку. Попробуйте Фильмы или Сериалы.",
     curation_retry: "Повторить",
     curation_save_failed: "Не удалось сохранить.",
+    legal_privacy_policy: "Политика конфиденциальности",
   },
 };
