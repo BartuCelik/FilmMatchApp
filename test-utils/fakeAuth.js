@@ -4,7 +4,6 @@ const auth = { currentUser: null };
 export const getAuth = () => auth;
 export const initializeAuth = () => auth;
 export const getReactNativePersistence = () => ({});
-export const browserLocalPersistence = {};
 
 export const signInAnonymously = async () => {
   auth.currentUser = auth.currentUser ?? { uid: 'me' };

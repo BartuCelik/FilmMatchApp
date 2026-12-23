@@ -1,15 +1,9 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { STRINGS } from '../i18n/strings';
 
 const STORAGE_LOCALE = '@filmmatch/locale';
-const SUPPORTED_LOCALES = ['tr', 'en', 'de', 'es', 'fr', 'it', 'ru'];
+export const SUPPORTED_LOCALES = Object.keys(STRINGS);
 
 const AppPreferencesContext = createContext(null);
 
@@ -46,11 +40,7 @@ export function AppPreferencesProvider({ children }) {
     [locale, setLocale],
   );
 
-  return (
-    <AppPreferencesContext.Provider value={value}>
-      {children}
-    </AppPreferencesContext.Provider>
-  );
+  return <AppPreferencesContext.Provider value={value}>{children}</AppPreferencesContext.Provider>;
 }
 
 export function useAppPreferences() {

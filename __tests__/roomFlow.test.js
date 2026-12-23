@@ -5,7 +5,7 @@ import { AVATAR_CHOICES } from '../src/constants/avatars';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import HomeScreen from '../src/screens/HomeScreen';
 import JoinRoomCodeScreen from '../src/screens/JoinRoomCodeScreen';
-import { clearSessionParams, getSessionParams } from '../src/services/navigationService';
+import { clearSessionParams, getSessionParams } from '../src/store/sessionStore';
 import { createMatchSession } from '../src/services/sessionService';
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
@@ -48,7 +48,7 @@ const joinWith = async (code) => {
       route={{ params: { username: 'Ada', avatarId: avatar.id } }}
     />,
   );
-  await fireEvent.changeText(screen.getByDisplayValue(''), code);
+  await fireEvent.changeText(screen.getByLabelText(t.join_subtitle), code);
   await press(t.join_confirm);
 };
 
@@ -90,8 +90,7 @@ it('shows an error and stays when the code is wrong', async () => {
 
   await joinWith(sessionCode === '111111' ? '222222' : '111111');
 
-  // The service message is not in STRINGS yet; both wordings are accepted.
-  expect(screen.getByText(/bulunamadı|katılınamadı/)).toBeTruthy();
+  expect(screen.getByText(t.join_not_found)).toBeTruthy();
   expect(navigation.navigate).not.toHaveBeenCalled();
   expect(fakeFirestore.read(`sessions/${sessionId}`).participants).toEqual(['host']);
 });

@@ -24,8 +24,6 @@ export const Colors = {
 
   match: '#22C55E',
   matchBright: '#4ADE80',
-  matchMuted: '#16A34A',
-  matchSurface: '#0F2418',
 
   error: '#F87171',
   errorSoft: '#FF6B6B',

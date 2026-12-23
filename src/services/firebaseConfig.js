@@ -1,14 +1,9 @@
-import "react-native-get-random-values";
-import { initializeApp, getApps } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
-import { 
-  initializeAuth, 
-  getReactNativePersistence, 
-  browserLocalPersistence, 
-  getAuth 
-} from "firebase/auth";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Platform } from "react-native";
+import 'react-native-get-random-values';
+import { initializeApp, getApps } from 'firebase/app';
+import { getFirestore } from 'firebase/firestore';
+import { initializeAuth, getReactNativePersistence, getAuth } from 'firebase/auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -19,18 +14,15 @@ const firebaseConfig = {
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
 };
 
-// Singleton pattern ile app başlatma
+// Fast Refresh runs this file again; initializing the same app twice throws.
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 
-// Platforma göre persistence seçimi
 let auth;
-if (Platform.OS === "web") {
-  // Web için standart tarayıcı persistence'ı
-  auth = getAuth(app); 
+if (Platform.OS === 'web') {
+  auth = getAuth(app);
 } else {
-  // Mobil için AsyncStorage tabanlı persistence
   auth = initializeAuth(app, {
-    persistence: getReactNativePersistence(AsyncStorage)
+    persistence: getReactNativePersistence(AsyncStorage),
   });
 }
 

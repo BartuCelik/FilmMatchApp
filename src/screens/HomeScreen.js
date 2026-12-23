@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import {
   KeyboardAvoidingView,
@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { signInAnonymously } from 'firebase/auth';
 import { AppButton } from '../components/common/AppButton';
 import { AppText } from '../components/common/AppText';
 import { IconSquare } from '../components/common/IconSquare';
@@ -21,22 +20,16 @@ import { LegalFooter } from '../components/common/LegalFooter';
 import { FilmMatchLogo } from '../components/branding/FilmMatchLogo';
 import { AVATAR_CHOICES } from '../constants/avatars';
 import { useI18n } from '../hooks/useI18n';
-import { auth } from '../services/firebaseConfig';
-import { setSessionParams } from '../services/navigationService';
+import { ensureAnonymousUser } from '../services/authService';
+import { errorKey } from '../services/errors';
 import { Colors } from '../constants/Colors';
 import { createMatchSession } from '../services/sessionService';
-import { createHomeStyles } from './HomeScreen.styles';
-
-async function ensureAnonymousUser() {
-  if (auth.currentUser) return auth.currentUser;
-  const { user } = await signInAnonymously(auth);
-  return user;
-}
+import { setSessionParams } from '../store/sessionStore';
+import { homeStyles as styles } from './HomeScreen.styles';
 
 export default function HomeScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const { t } = useI18n();
-  const styles = useMemo(() => createHomeStyles(), []);
 
   const [username, setUsername] = useState('');
   const [selectedAvatarId, setSelectedAvatarId] = useState(null);
@@ -66,11 +59,10 @@ export default function HomeScreen({ navigation }) {
         username: trimmedName,
         sessionId,
         code: sessionCode,
-        avatarId: selectedAvatarId,
       });
       navigation.navigate('ModeSelection');
     } catch (e) {
-      setError(e?.message || t('home_create_error'));
+      setError(t(errorKey(e, 'home_create_error')));
     } finally {
       setPendingAction(null);
     }
@@ -90,7 +82,6 @@ export default function HomeScreen({ navigation }) {
       <KeyboardAvoidingView
         style={styles.keyboard}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
       >
         <View style={styles.container}>
           <WedgeBackground shape="list" />
@@ -107,47 +98,50 @@ export default function HomeScreen({ navigation }) {
             {step === 'profile' ? (
               <View style={styles.profileColumn}>
                 <View style={styles.logoBlock}>
-                  <FilmMatchLogo
-                    tagline={t('home_logo_tagline')}
-                  />
+                  <FilmMatchLogo tagline={t('home_logo_tagline')} />
                 </View>
 
                 <SurfaceCard style={styles.profileCard}>
-                <TextInput
-                  style={styles.input}
-                  placeholder={t('home_name_placeholder')}
-                  placeholderTextColor={Colors.textMuted}
-                  value={username}
-                  onChangeText={setUsername}
-                  editable={!isBusy}
-                />
+                  <TextInput
+                    style={styles.input}
+                    placeholder={t('home_name_placeholder')}
+                    placeholderTextColor={Colors.textMuted}
+                    value={username}
+                    onChangeText={setUsername}
+                    editable={!isBusy}
+                  />
 
-                <AppText variant="caption" style={[styles.avatarSectionLabel, { color: Colors.textSecondary }]}>
-                  {t('home_avatar_label')}
-                </AppText>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.avatarScroll}
-                >
-                  {AVATAR_CHOICES.map((a) => {
-                    const selected = selectedAvatarId === a.id;
-                    return (
-                      <TouchableOpacity
-                        key={a.id}
-                        style={[styles.avatarBubble, selected && styles.avatarBubbleSelected]}
-                        onPress={() => setSelectedAvatarId(a.id)}
-                        activeOpacity={0.85}
-                        disabled={isBusy}
-                      >
-                        <AppText variant="body" style={[styles.avatarEmoji, { color: Colors.textPrimary }]}>
-                          {a.emoji}
-                        </AppText>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-
+                  <AppText
+                    variant="caption"
+                    style={[styles.avatarSectionLabel, { color: Colors.textSecondary }]}
+                  >
+                    {t('home_avatar_label')}
+                  </AppText>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.avatarScroll}
+                  >
+                    {AVATAR_CHOICES.map((a) => {
+                      const selected = selectedAvatarId === a.id;
+                      return (
+                        <TouchableOpacity
+                          key={a.id}
+                          style={[styles.avatarBubble, selected && styles.avatarBubbleSelected]}
+                          onPress={() => setSelectedAvatarId(a.id)}
+                          activeOpacity={0.85}
+                          disabled={isBusy}
+                        >
+                          <AppText
+                            variant="body"
+                            style={[styles.avatarEmoji, { color: Colors.textPrimary }]}
+                          >
+                            {a.emoji}
+                          </AppText>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
                 </SurfaceCard>
 
                 <AppButton

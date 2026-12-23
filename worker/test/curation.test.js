@@ -1,13 +1,47 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pickSignals, parsePicks, toPoolItem, finalizePool } from '../src/curation.js';
+import { pickSignals, parsePicks, toPoolItem, finalizePool, minVotesFor } from '../src/curation.js';
 
 test('pickSignals clamps input and fills defaults', () => {
   assert.deepEqual(
-    pickSignals({ energy: 250, moodText: '  gerilim  ', redLines: ['Korku', 3] }),
-    { moodPreset: null, moodText: 'gerilim', energy: 100, redLines: ['Korku'], redLinesText: '' },
+    pickSignals({
+      vibes: ['Kahkaha', 3, 'Heyecan'],
+      moodText: '  gerilim  ',
+      taste: 'popular',
+      favoriteFilm: ' Heat ',
+      redLines: ['Korku', 3],
+    }),
+    {
+      vibes: ['Kahkaha', 'Heyecan'],
+      moodText: 'gerilim',
+      taste: 'popular',
+      favoriteFilm: 'Heat',
+      redLines: ['Korku'],
+      redLinesText: '',
+    },
   );
-  assert.equal(pickSignals(null).energy, 50);
+  assert.equal(pickSignals(null).taste, 'mixed');
+  assert.equal(pickSignals({ taste: 'weird' }).taste, 'mixed');
+});
+
+test('pickSignals caps the length of each vibe and red line', () => {
+  const { vibes, redLines } = pickSignals({
+    vibes: ['v'.repeat(5000)],
+    redLines: ['r'.repeat(5000)],
+  });
+  assert.equal(vibes[0].length, 60);
+  assert.equal(redLines[0].length, 60);
+});
+
+test('minVotesFor uses each viewer threshold and the looser one for common picks', () => {
+  const signals = { userA: { taste: 'popular' }, userB: { taste: 'arthouse' } };
+  assert.equal(minVotesFor('userA', signals), 1500);
+  assert.equal(minVotesFor('userB', signals), 50);
+  assert.equal(minVotesFor('common', signals), 50);
+  assert.equal(
+    minVotesFor('common', { userA: { taste: 'popular' }, userB: { taste: 'popular' } }),
+    1500,
+  );
 });
 
 test('parsePicks drops invalid and duplicate entries', () => {
@@ -21,12 +55,15 @@ test('parsePicks drops invalid and duplicate entries', () => {
       ],
     }),
   );
-  assert.deepEqual(picks, [{ originalTitle: 'Inception', year: 2010, source: 'common', reason: 'r' }]);
+  assert.deepEqual(picks, [
+    { originalTitle: 'Inception', year: 2010, source: 'common', reason: 'r' },
+  ]);
   assert.throws(() => parsePicks('{"nope":1}'));
 });
 
 test('parsePicks extracts JSON from fenced text', () => {
-  const text = 'Here you go:\n```json\n{"movies":[{"originalTitle":"Heat","year":1995,"source":"common","reason":"x"}]}\n```';
+  const text =
+    'Here you go:\n```json\n{"movies":[{"originalTitle":"Heat","year":1995,"source":"common","reason":"x"}]}\n```';
   assert.equal(parsePicks(text)[0].originalTitle, 'Heat');
 });
 
@@ -45,9 +82,29 @@ test('parsePicks throws clear error when no JSON', () => {
 });
 
 test('finalizePool dedupes, caps at 8 and rejects tiny pools', () => {
-  const items = Array.from({ length: 10 }, (_, i) => ({ tmdbId: i % 9 }));
+  const items = Array.from({ length: 10 }, (_, i) => ({ tmdbId: i % 9, source: 'common' }));
   const pool = finalizePool(items);
   assert.equal(pool.length, 8);
   assert.equal(new Set(pool.map((p) => p.tmdbId)).size, 8);
   assert.throws(() => finalizePool([{ tmdbId: 1 }, { tmdbId: 2 }]));
+});
+
+test('finalizePool keeps the 2/2/4 source balance when there are extras', () => {
+  const mk = (source, n, start) =>
+    Array.from({ length: n }, (_, i) => ({ tmdbId: start + i, source }));
+  const pool = finalizePool([...mk('userA', 3, 0), ...mk('userB', 3, 10), ...mk('common', 6, 20)]);
+  const count = (s) => pool.filter((p) => p.source === s).length;
+  assert.deepEqual([count('userA'), count('userB'), count('common')], [2, 2, 4]);
+});
+
+test('finalizePool tops up from fallback items, most voted first', () => {
+  const accepted = [1, 2, 3].map((id) => ({ tmdbId: id, source: 'common' }));
+  const fallback = [
+    { tmdbId: 7, source: 'common', voteCount: 10 },
+    { tmdbId: 8, source: 'common', voteCount: 900 },
+  ];
+  const pool = finalizePool(accepted, fallback);
+  assert.equal(pool.length, 4);
+  assert.ok(pool.some((p) => p.tmdbId === 8));
+  assert.ok(!pool.some((p) => p.tmdbId === 7));
 });

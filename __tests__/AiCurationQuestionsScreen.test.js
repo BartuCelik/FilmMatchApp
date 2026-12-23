@@ -1,9 +1,11 @@
 import React from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import AiCurationQuestionsScreen from '../src/screens/AiCurationQuestionsScreen';
-import { generateAiPool } from '../src/services/sessionService';
+import { AI_STALE_MS, generateAiPool } from '../src/services/curationService';
+import { clearSessionParams, setSessionParams } from '../src/store/sessionStore';
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
 import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
@@ -14,8 +16,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('firebase/app', () => ({ initializeApp: () => ({}), getApps: () => [] }));
 jest.mock('firebase/auth', () => require('../test-utils/fakeAuth'));
 jest.mock('firebase/firestore', () => require('../test-utils/fakeFirestore'));
-jest.mock('../src/services/sessionService', () => ({
-  ...jest.requireActual('../src/services/sessionService'),
+jest.mock('../src/services/curationService', () => ({
+  ...jest.requireActual('../src/services/curationService'),
   generateAiPool: jest.fn(),
 }));
 
@@ -38,18 +40,39 @@ const openAs = async (uid, room) => {
   await render(
     <SafeAreaProvider initialMetrics={metrics}>
       <AppPreferencesProvider>
-        <AiCurationQuestionsScreen
-          navigation={navigation}
-          route={{ params: { sessionId: 'room' } }}
-        />
+        <AiCurationQuestionsScreen navigation={navigation} />
       </AppPreferencesProvider>
     </SafeAreaProvider>,
   );
   await act(async () => {});
 };
 
-beforeEach(() => {
+const press = async (title) => {
+  await fireEvent.press(screen.getByText(title));
+  await act(async () => {});
+};
+
+/** Answers every question in the given language and returns what was stored for the AI. */
+const answerIn = async (locale, { redLines = [] } = {}) => {
+  const t = STRINGS[locale];
+  await AsyncStorage.setItem('@filmmatch/locale', locale);
+  await openAs('host');
+  await press(t.curation_vibe_laughter);
+  await press(t.curation_vibe_cry);
+  await press(t.curation_next);
+  await press(t.curation_taste_popular);
+  await press(t.curation_next);
+  await press(t.curation_next);
+  for (const key of redLines) await press(t[key]);
+  await press(t.curation_finish);
+  return fakeFirestore.read('sessions/room').curationResponses?.host;
+};
+
+beforeEach(async () => {
   fakeFirestore.reset();
+  await AsyncStorage.clear();
+  clearSessionParams();
+  setSessionParams({ sessionId: 'room' });
   jest.clearAllMocks();
   generateAiPool.mockResolvedValue(undefined);
 });
@@ -75,4 +98,52 @@ it('offers a retry when the generation could not be started', async () => {
   await openAs('host', { curationResponses: { host: answer, partner: answer } });
 
   await waitFor(() => expect(screen.getByText(STRINGS.tr.curation_retry)).toBeTruthy());
+});
+
+it.each([
+  ['host', 1],
+  ['partner', 0],
+])('a stalled generation is restarted automatically by the %s: %i time(s)', async (uid, times) => {
+  await openAs(uid, {
+    aiStatus: 'generating',
+    aiStartedAt: Timestamp.fromMillis(Date.now() - AI_STALE_MS - 1000),
+    curationResponses: { host: answer, partner: answer },
+  });
+
+  expect(generateAiPool).toHaveBeenCalledTimes(times);
+  expect(screen.getByText(STRINGS.tr.curation_retry)).toBeTruthy();
+});
+
+it('moves on to films when the partner leaves AI mode', async () => {
+  await openAs('host', {
+    aiStatus: 'failed',
+    curationResponses: { host: answer, partner: answer },
+  });
+  expect(navigation.replace).not.toHaveBeenCalled();
+
+  await act(async () => {
+    fakeFirestore.update('sessions/room', { selectedMode: 'movie' });
+  });
+
+  expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual(['Match']);
+});
+
+it.each(Object.keys(STRINGS))(
+  'sends the AI the same answers when the app is in %s',
+  async (locale) => {
+    const stored = await answerIn(locale, {
+      redLines: ['curation_red_horror', 'curation_red_old'],
+    });
+
+    expect(stored).toMatchObject({
+      vibes: ['laughter', 'a good cry'],
+      taste: 'popular',
+      redLines: ['horror', 'old films'],
+    });
+  },
+);
+
+it('can be finished without any red lines', async () => {
+  expect(await answerIn('tr')).toMatchObject({ redLines: [], redLinesText: '' });
+  expect(screen.getByText(STRINGS.tr.curation_partner_waiting)).toBeTruthy();
 });

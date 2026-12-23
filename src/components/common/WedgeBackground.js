@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useId } from 'react';
 import { StyleSheet } from 'react-native';
 import Svg, { Defs, LinearGradient, Polygon, Stop } from 'react-native-svg';
 import { Colors } from '../../constants/Colors';
@@ -11,7 +11,7 @@ const POINTS = {
 const OPACITY = { deck: 0.95, list: 0.3 };
 
 export function WedgeBackground({ shape = 'deck' }) {
-  const id = useRef(`fmwedge-${Math.random().toString(36).slice(2, 10)}`).current;
+  const id = useId();
   return (
     <Svg
       style={StyleSheet.absoluteFill}
@@ -27,7 +27,11 @@ export function WedgeBackground({ shape = 'deck' }) {
           <Stop offset="1" stopColor={Colors.accentDeep} />
         </LinearGradient>
       </Defs>
-      <Polygon points={POINTS[shape] ?? POINTS.deck} fill={`url(#${id})`} opacity={OPACITY[shape] ?? OPACITY.deck} />
+      <Polygon
+        points={POINTS[shape] ?? POINTS.deck}
+        fill={`url(#${id})`}
+        opacity={OPACITY[shape] ?? OPACITY.deck}
+      />
     </Svg>
   );
 }

@@ -14,7 +14,7 @@ FilmMatch, iki kişinin birlikte izleyecekleri filmi seçmesine yardım eden bir
 |------|----------------|-------|
 | Anonim kullanıcı kimliği (rastgele bir kimlik, adınız veya e-postanız değil) | Firebase Authentication (Google) | Oturumda kimin hangi oyu verdiğini ayırt etmek |
 | Oturum bilgileri: oda kodu, katılımcıların anonim kimlikleri, seçtiğiniz avatar ve mod | Cloud Firestore (Google) | İki telefonu aynı oturumda eşzamanlı tutmak |
-| "Bize Seç" cevaplarınız: ruh hali, enerji seviyesi, istemediğiniz temalar ve yazdığınız serbest metin | Cloud Firestore; öneri üretmek için Cloudflare Workers AI'a gönderilir | Size ve partnerinize film önermek |
+| "Bize Seç" cevaplarınız: ruh hali, film zevkiniz, sevdiğiniz bir film, istemediğiniz temalar ve yazdığınız serbest metin | Cloud Firestore; öneri üretmek için Cloudflare Workers AI'a gönderilir | Size ve partnerinize film önermek |
 | Film oylarınız (beğendim / geçtim) | Cloud Firestore | Karşılıklı beğenileri bulmak |
 | Dil tercihiniz | Yalnızca cihazınızda | Uygulamayı seçtiğiniz dilde göstermek |
 
@@ -50,7 +50,7 @@ FilmMatch helps two people pick a film to watch together. You don't need an acco
 |------|--------------------|-----|
 | Anonymous user ID (a random ID, not your name or email) | Firebase Authentication (Google) | To tell participants' votes apart |
 | Session data: room code, participants' anonymous IDs, chosen avatar and mode | Cloud Firestore (Google) | To keep both phones in sync |
-| Your "Pick for Us" answers: mood, energy level, themes to avoid and any free text you type | Cloud Firestore; sent to Cloudflare Workers AI to generate suggestions | To suggest films for you and your partner |
+| Your "Pick for Us" answers: mood, film taste, a film you love, themes to avoid and any free text you type | Cloud Firestore; sent to Cloudflare Workers AI to generate suggestions | To suggest films for you and your partner |
 | Your votes (like / pass) | Cloud Firestore | To find mutual likes |
 | Your language preference | On your device only | To show the app in your language |
 

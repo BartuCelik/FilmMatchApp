@@ -3,7 +3,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import SwipeScreen from '../src/screens/SwipeScreen';
-import { clearSessionParams } from '../src/services/navigationService';
+import * as voteService from '../src/services/voteService';
+import { fetchDeck } from '../src/services/tmdbService';
+import { clearSessionParams, setSessionParams } from '../src/store/sessionStore';
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
 import { fakeFirestore } from '../test-utils/fakeFirestore';
@@ -14,9 +16,9 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('firebase/app', () => ({ initializeApp: () => ({}), getApps: () => [] }));
 jest.mock('firebase/auth', () => require('../test-utils/fakeAuth'));
 jest.mock('firebase/firestore', () => require('../test-utils/fakeFirestore'));
-jest.mock('../src/services/api', () => ({
-  fetchContent: jest.fn(async () => []),
-  fetchContentDetails: jest.fn(async () => null),
+jest.mock('../src/services/tmdbService', () => ({
+  fetchDeck: jest.fn(async () => []),
+  fetchWatchProviders: jest.fn(async () => []),
 }));
 
 const metrics = {
@@ -28,6 +30,16 @@ const t = STRINGS.tr;
 const heat = { id: 'heat', title: 'Heat', overview: 'A heist.' };
 const alien = { id: 'alien', title: 'Alien', overview: 'A ship.' };
 
+// The deck is drawn once its area has been measured.
+const layOut = async () => {
+  const measured = screen.container.queryAll((node) => Boolean(node.props.onLayout));
+  for (const node of measured) {
+    await fireEvent(node, 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 354, height: 600 } },
+    });
+  }
+};
+
 const openRoom = async (room) => {
   fakeFirestore.write('sessions/room', {
     participants: ['me', 'partner'],
@@ -37,27 +49,51 @@ const openRoom = async (room) => {
     moviePool: [heat, alien],
     ...room,
   });
+  setSessionParams({ sessionId: 'room' });
   await render(
     <SafeAreaProvider initialMetrics={metrics}>
       <AppPreferencesProvider>
-        <SwipeScreen navigation={navigation} route={{ params: { sessionId: 'room' } }} />
+        <SwipeScreen navigation={navigation} />
       </AppPreferencesProvider>
     </SafeAreaProvider>,
   );
   await act(async () => {});
-  // The deck is drawn once its area has been measured.
-  const measured = screen.container.queryAll((node) => Boolean(node.props.onLayout));
-  for (const node of measured) {
-    await fireEvent(node, 'layout', {
-      nativeEvent: { layout: { x: 0, y: 0, width: 354, height: 600 } },
-    });
-  }
+  await layOut();
 };
 
 const vote = async (label) => {
   await fireEvent.press(screen.getByRole('button', { name: label }));
   // Long enough for the card to leave, short enough for messages to stay on screen.
   await act(async () => jest.advanceTimersByTime(500));
+};
+
+/**
+ * Finger events as React Native's PanResponder expects them; `time` only has to increase.
+ * The handler is called directly because fireEvent ignores views that only respond to moves.
+ */
+const touch = async (title, phase, x, time) => {
+  let card = screen.getByText(title);
+  while (!card.props.onResponderMove) card = card.parent;
+  await act(async () =>
+    card.props[`onResponder${phase}`]({
+      nativeEvent: { touches: [] },
+      touchHistory: {
+        numberActiveTouches: 1,
+        indexOfSingleActiveTouch: 0,
+        mostRecentTimeStamp: time,
+        touchBank: [
+          {
+            touchActive: true,
+            currentTimeStamp: time,
+            currentPageX: x,
+            currentPageY: 0,
+            previousPageX: 0,
+            previousPageY: 0,
+          },
+        ],
+      },
+    }),
+  );
 };
 
 const votesOf = (uid) => fakeFirestore.read(`sessions/room/votes/${uid}`)?.votes;
@@ -88,6 +124,22 @@ it.each([
   expect(screen.getByText('Alien')).toBeTruthy();
 });
 
+it.each([
+  ['far to the right likes it', 200, { heat: 'like' }, 'Alien'],
+  ['far to the left passes on it', -200, { heat: 'dislike' }, 'Alien'],
+  ['a little keeps it', 60, undefined, 'Heat'],
+])('dragging the film %s', async (_what, x, votes, shown) => {
+  await openRoom();
+
+  await touch('Heat', 'Grant', 0, 1);
+  await touch('Heat', 'Move', x, 2);
+  await touch('Heat', 'Release', x, 3);
+  await act(async () => jest.advanceTimersByTime(500));
+
+  expect(votesOf('me')).toEqual(votes);
+  expect(screen.getByText(shown)).toBeTruthy();
+});
+
 it('keeps earlier votes when the next film is voted on', async () => {
   await openRoom();
 
@@ -97,13 +149,47 @@ it('keeps earlier votes when the next film is voted on', async () => {
   expect(votesOf('me')).toEqual({ heat: 'like', alien: 'dislike' });
 });
 
+it('ignores a second tap that arrives before the next film is shown', async () => {
+  await openRoom();
+  const like = screen.getByRole('button', { name: t.swipe_like });
+  const pass = screen.getByRole('button', { name: t.swipe_dislike });
+
+  await act(async () => {
+    like.props.onClick({ stopPropagation() {} });
+    jest.advanceTimersByTime(300);
+    pass.props.onClick({ stopPropagation() {} });
+    jest.advanceTimersByTime(300);
+  });
+
+  expect(votesOf('me')).toEqual({ heat: 'like' });
+  expect(screen.getByText('Alien')).toBeTruthy();
+});
+
+it('shows a match that arrives while the details are open', async () => {
+  await openRoom();
+  await vote(t.swipe_like);
+  await fireEvent.press(screen.getByRole('button', { name: t.swipe_details }));
+
+  await act(async () => {
+    fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like' } });
+  });
+
+  // iOS cannot open a second Modal over the first, so the match must not be one.
+  let node = screen.getByText(t.swipe_match_title);
+  while (node) {
+    expect(node.type).not.toMatch(/Modal/);
+    node = node.parent;
+  }
+});
+
 it('reports a film both people liked as a match', async () => {
   fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like' } });
   await openRoom();
 
   await vote(t.swipe_like);
 
-  expect(screen.getByText(`${t.swipe_matched}Heat`)).toBeTruthy();
+  expect(screen.getByText(t.swipe_match_title)).toBeTruthy();
+  expect(screen.getByText('Heat')).toBeTruthy();
 });
 
 it.each([
@@ -115,19 +201,20 @@ it.each([
 
   await vote(label);
 
-  expect(screen.queryByText(`${t.swipe_matched}Heat`)).toBeNull();
-  expect(screen.getByText(`${t.swipe_match_count}0`)).toBeTruthy();
+  expect(screen.queryByText(t.swipe_match_title)).toBeNull();
+  expect(screen.getByText(t.swipe_results_empty)).toBeTruthy();
 });
 
 it('shows the number of matches at the end of the deck', async () => {
   fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like', alien: 'like' } });
   await openRoom();
-  expect(screen.queryByText(t.swipe_done_title)).toBeNull();
+  expect(screen.queryByText(t.swipe_results_title)).toBeNull();
 
   await vote(t.swipe_like);
+  await fireEvent.press(screen.getByRole('button', { name: t.swipe_keep_swiping }));
   await vote(t.swipe_dislike);
 
-  expect(screen.getByText(t.swipe_done_title)).toBeTruthy();
+  expect(screen.getByText(t.swipe_results_title)).toBeTruthy();
   expect(screen.getByText(`${t.swipe_match_count}1`)).toBeTruthy();
 });
 
@@ -141,7 +228,7 @@ it('blocks voting while the room is not active', async () => {
   expect(screen.getByText('Heat')).toBeTruthy();
 });
 
-it('tells the user when a vote could not be saved', async () => {
+it('returns to the film when its vote could not be saved, so it can be voted on again', async () => {
   await openRoom();
   fakeFirestore.failNext('setDoc');
 
@@ -149,4 +236,82 @@ it('tells the user when a vote could not be saved', async () => {
 
   expect(screen.getByText(t.swipe_vote_failed)).toBeTruthy();
   expect(votesOf('me')).toBeUndefined();
+  expect(screen.getByText('Heat')).toBeTruthy();
+
+  await vote(t.swipe_like);
+
+  expect(votesOf('me')).toEqual({ heat: 'like' });
+  expect(screen.getByText('Alien')).toBeTruthy();
+});
+
+it.each([
+  ['has already voted on the next film', 500],
+  ['is just swiping the next film', 100],
+])('does not go back after a failed vote when the user %s', async (_when, elapsed) => {
+  const dune = { id: 'dune', title: 'Dune', overview: 'A desert.' };
+  await openRoom({ moviePool: [heat, alien, dune] });
+  let failSave;
+  jest.spyOn(voteService, 'saveVote').mockReturnValueOnce(
+    new Promise((_resolve, reject) => {
+      failSave = () => reject(new Error('unavailable'));
+    }),
+  );
+
+  await vote(t.swipe_like);
+  await fireEvent.press(screen.getByRole('button', { name: t.swipe_dislike }));
+  await act(async () => jest.advanceTimersByTime(elapsed));
+  await act(async () => failSave());
+  expect(screen.getByText(t.swipe_vote_failed)).toBeTruthy();
+  await act(async () => jest.advanceTimersByTime(500));
+
+  expect(screen.getByText('Dune')).toBeTruthy();
+  expect(votesOf('me')).toEqual({ alien: 'dislike' });
+});
+
+it('does not count a drag of the next film for the film a failed vote returns to', async () => {
+  await openRoom();
+  let failSave;
+  jest.spyOn(voteService, 'saveVote').mockReturnValueOnce(
+    new Promise((_resolve, reject) => {
+      failSave = () => reject(new Error('unavailable'));
+    }),
+  );
+  await vote(t.swipe_like);
+
+  await touch('Alien', 'Grant', 0, 1);
+  await touch('Alien', 'Move', 200, 2);
+  await act(async () => failSave());
+  await touch('Heat', 'Release', 200, 3);
+  await act(async () => jest.advanceTimersByTime(500));
+
+  expect(screen.getByText('Heat')).toBeTruthy();
+  expect(votesOf('me')).toBeUndefined();
+});
+
+it('offers to load the films again when they could not be loaded', async () => {
+  fetchDeck.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([heat]);
+  await openRoom({ selectedMode: 'movie' });
+  expect(screen.getByText(t.content_load_failed)).toBeTruthy();
+  expect(screen.queryByText(t.swipe_empty)).toBeNull();
+
+  await fireEvent.press(screen.getByRole('button', { name: t.common_retry }));
+  await act(async () => {});
+  await layOut();
+
+  expect(screen.getByText('Heat')).toBeTruthy();
+  expect(screen.queryByText(t.content_load_failed)).toBeNull();
+});
+
+it('shows a placeholder for a film without a poster, on the card and in the results', async () => {
+  fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like' } });
+  await openRoom({ moviePool: [{ ...heat, image: null }] });
+  expect(screen.getByRole('image', { name: 'Heat' })).toBeTruthy();
+
+  await vote(t.swipe_like);
+  expect(screen.getByText(t.swipe_match_title)).toBeTruthy();
+  expect(screen.getByRole('image', { name: 'Heat' })).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: t.swipe_keep_swiping }));
+  expect(screen.getByText(t.swipe_results_title)).toBeTruthy();
+  expect(screen.getByRole('image', { name: 'Heat' })).toBeTruthy();
 });

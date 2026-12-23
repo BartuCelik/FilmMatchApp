@@ -1,0 +1,80 @@
+import axios from 'axios';
+import { AppError } from './errors';
+
+const API_KEY = process.env.EXPO_PUBLIC_TMDB_API_KEY;
+const BASE_URL = process.env.EXPO_PUBLIC_TMDB_API_URL || 'https://api.themoviedb.org/3';
+const IMAGE_BASE_URL =
+  process.env.EXPO_PUBLIC_TMDB_IMAGE_BASE_URL || 'https://image.tmdb.org/t/p/w500';
+const PROVIDER_LOGO_BASE_URL =
+  process.env.EXPO_PUBLIC_TMDB_PROVIDER_LOGO_BASE_URL || 'https://image.tmdb.org/t/p/w92';
+const TMDB_LANGUAGES = {
+  tr: 'tr-TR',
+  en: 'en-US',
+  de: 'de-DE',
+  es: 'es-ES',
+  fr: 'fr-FR',
+  it: 'it-IT',
+  ru: 'ru-RU',
+};
+
+const request = async (path, params) => {
+  const { data } = await axios.get(`${BASE_URL}${path}`, {
+    params: { api_key: API_KEY, ...params },
+    timeout: 10000,
+  });
+  return data;
+};
+
+/** Films and series share one shape; the Worker's pool items match it (worker/src/curation.js). */
+const toItem = (item, type) => {
+  const imagePath = item.poster_path || item.backdrop_path;
+  return {
+    id: `${type}-${item.id}`,
+    tmdbId: item.id,
+    type,
+    title: type === 'tv' ? item.name : item.title,
+    score: item.vote_average,
+    overview: item.overview,
+    image: imagePath ? `${IMAGE_BASE_URL}${imagePath}` : null,
+  };
+};
+
+const fetchList = async (type, category, locale) => {
+  const language = TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr;
+  const { results } = await request(`/${type}/${category}`, { language, page: 1 });
+  return results.map((item) => toItem(item, type));
+};
+
+/** Both phones fetch the same lists, so votes match by item id. */
+export const fetchDeck = async (mode, locale) => {
+  try {
+    if (!API_KEY) throw new Error('EXPO_PUBLIC_TMDB_API_KEY is not set');
+    if (mode !== 'tv') return await fetchList('movie', 'popular', locale);
+    const lists = await Promise.all([
+      fetchList('tv', 'popular', locale),
+      fetchList('tv', 'top_rated', locale),
+    ]);
+    return [...new Map(lists.flat().map((item) => [item.id, item])).values()];
+  } catch (error) {
+    throw new AppError('content_load_failed', error);
+  }
+};
+
+/** Where to watch in Turkey, else the US. Optional information, so a failure is an empty list. */
+export const fetchWatchProviders = async (type, tmdbId) => {
+  if (!tmdbId) return [];
+  try {
+    const { results } = await request(`/${type}/${tmdbId}/watch/providers`);
+    const { flatrate = [], rent = [], buy = [] } = results?.TR || results?.US || {};
+    const providers = [...flatrate, ...rent, ...buy]
+      .filter((provider) => provider.logo_path)
+      .map((provider) => ({
+        id: provider.provider_id,
+        name: provider.provider_name,
+        logo: `${PROVIDER_LOGO_BASE_URL}${provider.logo_path}`,
+      }));
+    return [...new Map(providers.map((provider) => [provider.id, provider])).values()];
+  } catch {
+    return [];
+  }
+};

@@ -4,11 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import ModeSelectionScreen from '../src/screens/ModeSelectionScreen';
-import {
-  clearSessionParams,
-  getSessionParams,
-  setSessionParams,
-} from '../src/services/navigationService';
+import { clearSessionParams, getSessionParams, setSessionParams } from '../src/store/sessionStore';
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
 import { fakeFirestore } from '../test-utils/fakeFirestore';
@@ -37,7 +33,7 @@ const openRoom = async (room) => {
   await render(
     <SafeAreaProvider initialMetrics={metrics}>
       <AppPreferencesProvider>
-        <ModeSelectionScreen navigation={navigation} route={{}} />
+        <ModeSelectionScreen navigation={navigation} />
       </AppPreferencesProvider>
     </SafeAreaProvider>,
   );

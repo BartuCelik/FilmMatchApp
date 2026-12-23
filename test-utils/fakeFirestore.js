@@ -7,6 +7,7 @@ const documents = new Map();
 const listeners = new Set();
 const pendingFailures = [];
 let nextId = 1;
+let offline = false;
 
 export class Timestamp {
   constructor(millis) {
@@ -88,6 +89,7 @@ const documentSnapshot = (path) => ({
   ref: { type: 'document', path, id: path.split('/').pop() },
   exists: () => documents.has(path),
   data: () => clone(documents.get(path)),
+  metadata: { fromCache: offline },
 });
 
 const querySnapshot = ({ path, filters = [] }) => {
@@ -197,8 +199,10 @@ export const runTransaction = (_db, body) => {
   return transaction;
 };
 
-export const onSnapshot = (target, onNext) => {
-  const listener = { target, onNext };
+/** Like the SDK, accepts an options object before the callbacks. */
+export const onSnapshot = (target, ...args) => {
+  const [onNext, onError] = args.filter((arg) => typeof arg === 'function');
+  const listener = { target, onNext, onError };
   listeners.add(listener);
   Promise.resolve().then(() => {
     if (listeners.has(listener)) onNext(snapshotOf(target));
@@ -213,6 +217,7 @@ export const fakeFirestore = {
     listeners.clear();
     pendingFailures.length = 0;
     nextId = 1;
+    offline = false;
   },
   read: (path) => clone(documents.get(path)),
   list: (path) => querySnapshot({ path }).docs.map((entry) => ({ id: entry.id, ...entry.data() })),
@@ -231,6 +236,17 @@ export const fakeFirestore = {
   /** Makes the next call to `operation` (e.g. 'setDoc') reject. */
   failNext(operation, error = new Error('permission-denied')) {
     pendingFailures.push({ operation, error });
+  },
+  /** Snapshots now come from the cache, as on a phone without a connection. */
+  setOffline(value) {
+    offline = value;
+    [...listeners].forEach((listener) => listener.onNext(snapshotOf(listener.target)));
+  },
+  /** Ends every subscription with an error, as Firestore does when access is lost. */
+  failListeners(error = new Error('permission-denied')) {
+    const failed = [...listeners];
+    listeners.clear();
+    failed.forEach(({ onError }) => onError?.(error));
   },
   listenerCount: () => listeners.size,
 };
