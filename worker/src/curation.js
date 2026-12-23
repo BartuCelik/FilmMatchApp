@@ -71,14 +71,20 @@ export const POOL_SCHEMA = {
 export function pickSignals(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  // The endpoint is open, so entries are capped too, not only their number (#27).
+  const list = (v, max) =>
+    Array.isArray(v)
+      ? v
+          .filter((x) => typeof x === 'string')
+          .slice(0, max)
+          .map((x) => text(x, 60))
+      : [];
   return {
-    vibes: Array.isArray(r.vibes) ? r.vibes.filter((x) => typeof x === 'string').slice(0, 3) : [],
+    vibes: list(r.vibes, 3),
     moodText: text(r.moodText, 500),
     taste: TASTES.includes(r.taste) ? r.taste : 'mixed',
     favoriteFilm: text(r.favoriteFilm, 120),
-    redLines: Array.isArray(r.redLines)
-      ? r.redLines.filter((x) => typeof x === 'string').slice(0, 10)
-      : [],
+    redLines: list(r.redLines, 10),
     redLinesText: text(r.redLinesText, 500),
   };
 }
@@ -122,7 +128,7 @@ export function parsePicks(text) {
   return picks;
 }
 
-/** Same shape as the client's TMDB items (src/services/api.js) plus source/reason. */
+/** Same shape as the client's TMDB items (src/services/tmdbService.js) plus source/reason. */
 export function toPoolItem(pick, tmdbMovie) {
   const posterPath = tmdbMovie.poster_path || tmdbMovie.backdrop_path;
   return {

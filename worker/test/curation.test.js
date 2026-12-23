@@ -24,6 +24,15 @@ test('pickSignals clamps input and fills defaults', () => {
   assert.equal(pickSignals({ taste: 'weird' }).taste, 'mixed');
 });
 
+test('pickSignals caps the length of each vibe and red line', () => {
+  const { vibes, redLines } = pickSignals({
+    vibes: ['v'.repeat(5000)],
+    redLines: ['r'.repeat(5000)],
+  });
+  assert.equal(vibes[0].length, 60);
+  assert.equal(redLines[0].length, 60);
+});
+
 test('minVotesFor uses each viewer threshold and the looser one for common picks', () => {
   const signals = { userA: { taste: 'popular' }, userB: { taste: 'arthouse' } };
   assert.equal(minVotesFor('userA', signals), 1500);
