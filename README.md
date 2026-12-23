@@ -56,7 +56,7 @@ npx expo start
 3. `npx wrangler secret put TMDB_API_KEY`
 4. `npx wrangler deploy`
 5. Put the printed URL in `.env` as `EXPO_PUBLIC_CURATION_URL` (it must end in `/curate`).
-6. Deploy the Firestore rules (works on the free Spark plan): `npx firebase-tools login`, `npx firebase-tools use --add`, `npx firebase-tools deploy --only firestore` (rules and the TTL settings in `firestore.indexes.json`)
+6. Deploy the Firestore rules (works on the free Spark plan): `npx firebase-tools login`, `npx firebase-tools use --add`, `npx firebase-tools deploy --only firestore:rules`. Automatic deletion of old rooms (TTL, `deploy --only firestore:indexes`) needs billing enabled on the Firebase project (Blaze plan)
 
 Worker tests: `cd worker && npm test`
 
