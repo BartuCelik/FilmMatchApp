@@ -8,15 +8,6 @@ module.exports = defineConfig([
   expoConfig,
   prettierConfig,
   {
-    // Existing violations, mostly in SwipeScreen. Remove each override once its warnings are fixed.
-    rules: {
-      'react-hooks/preserve-manual-memoization': 'warn',
-      'react-hooks/purity': 'warn',
-      'react-hooks/refs': 'warn',
-      'react-hooks/set-state-in-effect': 'warn',
-    },
-  },
-  {
     files: ['__tests__/**', 'test-utils/**'],
     languageOptions: { globals: globals.jest },
   },

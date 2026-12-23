@@ -1,8 +1,7 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Keyboard, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { signInAnonymously } from 'firebase/auth';
 import { AppButton } from '../components/common/AppButton';
 import { AppText } from '../components/common/AppText';
 import { IconSquare } from '../components/common/IconSquare';
@@ -10,17 +9,12 @@ import { WedgeBackground } from '../components/common/WedgeBackground';
 import { Ionicons } from '@expo/vector-icons';
 import { PreferencesHeaderControls } from '../components/common/PreferencesHeaderControls';
 import { useI18n } from '../hooks/useI18n';
-import { auth } from '../services/firebaseConfig';
-import { setSessionParams } from '../services/navigationService';
+import { ensureAnonymousUser } from '../services/authService';
+import { errorKey } from '../services/errors';
 import { joinMatchSession } from '../services/sessionService';
+import { setSessionParams } from '../store/sessionStore';
 import { Colors } from '../constants/Colors';
-import { createJoinCodeStyles } from './JoinRoomCodeScreen.styles';
-
-async function ensureAnonymousUser() {
-  if (auth.currentUser) return auth.currentUser;
-  const { user } = await signInAnonymously(auth);
-  return user;
-}
+import { joinCodeStyles as styles } from './JoinRoomCodeScreen.styles';
 
 const ROWS = [
   ['1', '2', '3'],
@@ -31,10 +25,8 @@ const ROWS = [
 
 export default function JoinRoomCodeScreen({ navigation, route }) {
   const { t } = useI18n();
-  const styles = useMemo(() => createJoinCodeStyles(), []);
 
-  const username = (route.params?.username ?? '').trim() || 'Misafir';
-  const avatarId = route.params?.avatarId ?? null;
+  const { username, avatarId } = route.params;
 
   const [code, setCode] = useState('');
   const [pending, setPending] = useState(false);
@@ -51,17 +43,8 @@ export default function JoinRoomCodeScreen({ navigation, route }) {
     setCode((prev) => prev.slice(0, -1));
   };
 
-  const handleKeyPress = (key) => {
-    if (key === 'empty') return;
-    if (key === 'del') {
-      backspace();
-      return;
-    }
-    appendDigit(key);
-  };
-
   const handleConfirm = async () => {
-    if (code.length !== 6 || avatarId == null || pending) return;
+    if (code.length !== 6 || pending) return;
     setError('');
     setPending(true);
     Keyboard.dismiss();
@@ -76,7 +59,7 @@ export default function JoinRoomCodeScreen({ navigation, route }) {
       });
       navigation.navigate('ModeSelection');
     } catch (e) {
-      setError(e?.message || t('join_error'));
+      setError(t(errorKey(e, 'join_error')));
     } finally {
       setPending(false);
     }
@@ -121,8 +104,8 @@ export default function JoinRoomCodeScreen({ navigation, route }) {
           ref={inputRef}
           style={styles.hiddenInput}
           value={code}
-          onChangeText={(t) => {
-            const next = t.replace(/\D/g, '').slice(0, 6);
+          onChangeText={(text) => {
+            const next = text.replace(/\D/g, '').slice(0, 6);
             setCode(next);
             setError('');
           }}
@@ -130,13 +113,14 @@ export default function JoinRoomCodeScreen({ navigation, route }) {
           maxLength={6}
           editable={!pending}
           importantForAutofill="no"
+          accessibilityLabel={t('join_subtitle')}
         />
 
         <AppButton
           title={t('join_confirm')}
           onPress={handleConfirm}
           loading={pending}
-          disabled={code.length !== 6 || avatarId == null}
+          disabled={code.length !== 6}
           style={styles.confirmBtn}
         />
 
@@ -170,7 +154,7 @@ export default function JoinRoomCodeScreen({ navigation, route }) {
                   <TouchableOpacity
                     key={key}
                     style={styles.key}
-                    onPress={() => handleKeyPress(key)}
+                    onPress={() => appendDigit(key)}
                     activeOpacity={0.75}
                     disabled={pending}
                   >

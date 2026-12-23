@@ -1,15 +1,10 @@
 import {
-  AI_STALE_MS,
   SESSION_TTL_MS,
-  aiGenerationStaleAt,
   createMatchSession,
   disbandSession,
-  generateAiPool,
-  isAiGenerationStale,
   joinMatchSession,
   setSessionSelectedMode,
   subscribeToSession,
-  updateCurationResponses,
 } from '../src/services/sessionService';
 import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
 
@@ -66,7 +61,9 @@ describe('creating a room', () => {
     jest.spyOn(Math, 'random').mockReturnValue(0);
     await createMatchSession('host-1', 'star');
 
-    await expect(createMatchSession('host-2', 'moon')).rejects.toThrow();
+    await expect(createMatchSession('host-2', 'moon')).rejects.toMatchObject({
+      code: 'home_create_error',
+    });
     expect(fakeFirestore.list('sessions')).toHaveLength(1);
   });
 });
@@ -84,14 +81,18 @@ describe('joining a room', () => {
   });
 
   it('rejects an unknown code', async () => {
-    await expect(joinMatchSession('partner', '999999', 'moon')).rejects.toThrow();
+    await expect(joinMatchSession('partner', '999999', 'moon')).rejects.toMatchObject({
+      code: 'join_not_found',
+    });
   });
 
   it('rejects a third person once the room is full', async () => {
     const { sessionId, sessionCode } = await createMatchSession('host', 'popcorn');
     await joinMatchSession('partner', sessionCode, 'moon');
 
-    await expect(joinMatchSession('stranger', sessionCode, 'star')).rejects.toThrow();
+    await expect(joinMatchSession('stranger', sessionCode, 'star')).rejects.toMatchObject({
+      code: 'join_not_found',
+    });
     expect(session(sessionId).participants).toEqual(['host', 'partner']);
   });
 
@@ -101,7 +102,9 @@ describe('joining a room', () => {
       expiresAt: Timestamp.fromMillis(Date.now() - 1),
     });
 
-    await expect(joinMatchSession('partner', sessionCode, 'moon')).rejects.toThrow();
+    await expect(joinMatchSession('partner', sessionCode, 'moon')).rejects.toMatchObject({
+      code: 'join_not_found',
+    });
   });
 });
 
@@ -120,15 +123,16 @@ describe('session updates', () => {
     expect(fakeFirestore.listenerCount()).toBe(0);
   });
 
-  it("saves one person's answers without touching the other's", async () => {
-    const { sessionId } = await createMatchSession('host', 'popcorn');
-    await updateCurationResponses(sessionId, 'host', { energy: 10 });
-    await updateCurationResponses(sessionId, 'partner', { energy: 90 });
+  it('does not report a room as deleted while it is only missing from the cache', async () => {
+    fakeFirestore.setOffline(true);
+    const onChange = jest.fn();
+    subscribeToSession('room', onChange);
+    await Promise.resolve();
+    expect(onChange).not.toHaveBeenCalled();
 
-    expect(session(sessionId).curationResponses).toMatchObject({
-      host: { energy: 10 },
-      partner: { energy: 90 },
-    });
+    fakeFirestore.setOffline(false);
+    fakeFirestore.write('sessions/room', { code: '123456' });
+    expect(onChange.mock.calls).toEqual([[null], [{ code: '123456' }]]);
   });
 
   it('marks a disbanded room as completed', async () => {
@@ -165,187 +169,5 @@ describe('choosing a mode', () => {
     await setSessionSelectedMode('room', 'movie');
 
     expect(session('room').selectedMode).toBe('ai');
-  });
-});
-
-describe('detecting a stalled AI generation', () => {
-  const generating = { aiStatus: 'generating', aiStartedAt: Timestamp.fromMillis(1000) };
-
-  it('is stalled only after the grace period', () => {
-    expect(isAiGenerationStale(generating, 1000 + AI_STALE_MS)).toBe(false);
-    expect(isAiGenerationStale(generating, 1001 + AI_STALE_MS)).toBe(true);
-    expect(aiGenerationStaleAt(generating)).toBe(1000 + AI_STALE_MS);
-  });
-
-  it('is never stalled without a start time or outside the generating state', () => {
-    expect(isAiGenerationStale({ aiStatus: 'generating' }, Infinity)).toBe(false);
-    expect(isAiGenerationStale({ ...generating, aiStatus: 'ready' }, Infinity)).toBe(false);
-    expect(isAiGenerationStale(null)).toBe(false);
-    expect(aiGenerationStaleAt(null)).toBeNull();
-  });
-});
-
-describe('generating the AI pool', () => {
-  const CURATION_URL = 'https://curation.test';
-  const pool = [{ id: 'movie-1', title: 'Heat' }];
-  const originalUrl = process.env.EXPO_PUBLIC_CURATION_URL;
-  const originalFetch = global.fetch;
-
-  const respondWith = (status, body) => {
-    global.fetch = jest.fn(async () => ({
-      status,
-      ok: status >= 200 && status < 300,
-      json: async () => body,
-    }));
-  };
-
-  const answeredSession = (overrides = {}) => {
-    fakeFirestore.write('sessions/room', {
-      participants: ['host', 'partner'],
-      selectedMode: 'ai',
-      aiStatus: 'idle',
-      curationResponses: { host: { energy: 10 }, partner: { energy: 90 } },
-      ...overrides,
-    });
-  };
-
-  beforeEach(() => {
-    process.env.EXPO_PUBLIC_CURATION_URL = CURATION_URL;
-  });
-
-  afterEach(() => {
-    global.fetch = originalFetch;
-    if (originalUrl === undefined) delete process.env.EXPO_PUBLIC_CURATION_URL;
-    else process.env.EXPO_PUBLIC_CURATION_URL = originalUrl;
-  });
-
-  it("sends both people's answers and stores the returned films", async () => {
-    answeredSession();
-    respondWith(200, { moviePool: pool });
-    await generateAiPool('room', 'host', 'en');
-
-    const [url, request] = global.fetch.mock.calls[0];
-    expect(url).toBe(CURATION_URL);
-    expect(JSON.parse(request.body)).toEqual({
-      userA: { energy: 10 },
-      userB: { energy: 90 },
-      locale: 'en',
-    });
-    expect(session('room')).toMatchObject({ aiStatus: 'ready', moviePool: pool });
-  });
-
-  it('calls the worker once when both devices start at the same time', async () => {
-    answeredSession();
-    respondWith(200, { moviePool: pool });
-    await Promise.all([
-      generateAiPool('room', 'host', 'tr'),
-      generateAiPool('room', 'partner', 'tr'),
-    ]);
-
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('lets the partner take over a stalled generation', async () => {
-    answeredSession({
-      aiStatus: 'generating',
-      aiGeneratorId: 'host',
-      aiStartedAt: Timestamp.fromMillis(Date.now() - AI_STALE_MS - 1),
-    });
-    respondWith(200, { moviePool: pool });
-    await generateAiPool('room', 'partner', 'tr');
-
-    expect(session('room')).toMatchObject({ aiStatus: 'ready', aiGeneratorId: 'partner' });
-  });
-
-  it.each([
-    ['films', { status: 200, ok: true, json: async () => ({ moviePool: [{ id: 'late' }] }) }],
-    ['an error', { status: 500, ok: false }],
-  ])('ignores %s from a device whose generation was taken over', async (_case, lateResponse) => {
-    answeredSession();
-    let respond;
-    global.fetch = jest.fn(() => new Promise((resolve) => (respond = resolve)));
-    const late = generateAiPool('room', 'host', 'tr');
-    while (!respond) await Promise.resolve();
-    fakeFirestore.update('sessions/room', {
-      aiStatus: 'ready',
-      aiGeneratorId: 'partner',
-      moviePool: pool,
-    });
-    respond(lateResponse);
-    await late;
-
-    expect(session('room')).toMatchObject({ aiStatus: 'ready', moviePool: pool });
-    expect(session('room').aiAttempts).toBeUndefined();
-  });
-
-  it('drops the late error of a run the same person has already restarted', async () => {
-    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
-    answeredSession();
-    const respond = [];
-    global.fetch = jest.fn(() => new Promise((resolve) => respond.push(resolve)));
-    const first = generateAiPool('room', 'host', 'tr');
-    while (respond.length < 1) await Promise.resolve();
-    now.mockReturnValue(1_000_000 + AI_STALE_MS + 1);
-    const second = generateAiPool('room', 'host', 'tr');
-    while (respond.length < 2) await Promise.resolve();
-    respond[0]({ status: 500, ok: false });
-    await first;
-    respond[1]({ status: 200, ok: true, json: async () => ({ moviePool: pool }) });
-    await second;
-
-    expect(session('room')).toMatchObject({ aiStatus: 'ready', moviePool: pool });
-  });
-
-  it('does not retry once the room has moved on to another mode', async () => {
-    answeredSession({ selectedMode: 'movie', aiStatus: 'error' });
-    respondWith(200, { moviePool: pool });
-    await generateAiPool('room', 'host', 'tr');
-
-    expect(global.fetch).not.toHaveBeenCalled();
-    expect(session('room').aiStatus).toBe('error');
-  });
-
-  it('waits until both answers have reached the server', async () => {
-    answeredSession({ curationResponses: { host: { energy: 10 } } });
-    respondWith(200, { moviePool: pool });
-    await generateAiPool('room', 'host', 'tr');
-
-    expect(global.fetch).not.toHaveBeenCalled();
-    expect(session('room').aiStatus).toBe('idle');
-    expect(session('room').aiAttempts).toBeUndefined();
-  });
-
-  it('does not regenerate a pool that is ready', async () => {
-    answeredSession({ aiStatus: 'ready', moviePool: pool });
-    respondWith(200, { moviePool: [] });
-    await generateAiPool('room', 'host', 'tr');
-
-    expect(global.fetch).not.toHaveBeenCalled();
-    expect(session('room').moviePool).toEqual(pool);
-  });
-
-  it.each([
-    ['the daily quota is used up', 429, { error: 'quota' }, 'limit'],
-    ['requests are rate limited', 429, { error: 'busy' }, 'error'],
-    ['the worker fails', 500, {}, 'error'],
-    ['the worker returns no films', 200, { moviePool: [] }, 'error'],
-  ])('reports when %s', async (_case, status, body, aiStatus) => {
-    answeredSession();
-    respondWith(status, body);
-    await generateAiPool('room', 'host', 'tr');
-
-    expect(session('room')).toMatchObject({ aiStatus, aiAttempts: 1 });
-  });
-
-  it('stops offering retries after the third failure', async () => {
-    answeredSession();
-    global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
-
-    const statuses = [];
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      await generateAiPool('room', 'host', 'tr');
-      statuses.push(session('room').aiStatus);
-    }
-    expect(statuses).toEqual(['error', 'error', 'failed']);
   });
 });

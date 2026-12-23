@@ -36,8 +36,6 @@ const newRoom = (extra = {}) => ({
   aiStatus: 'idle',
   createdAt: serverTimestamp(),
   expiresAt: Timestamp.fromMillis(Date.now() + 24 * HOUR),
-  swipes: {},
-  matches: [],
   avatars: { host: 'a1' },
   ...extra,
 });

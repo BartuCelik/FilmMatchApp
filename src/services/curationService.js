@@ -1,0 +1,121 @@
+import { doc, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { db } from './firebaseConfig';
+
+/** Saves one person's answers in a single write. */
+export const updateCurationResponses = async (sessionId, userId, curationPayload) => {
+  await updateDoc(doc(db, 'sessions', sessionId), {
+    [`curationResponses.${userId}`]: {
+      ...curationPayload,
+      submittedAt: serverTimestamp(),
+    },
+  });
+};
+
+const MAX_AI_ATTEMPTS = 3;
+/** The request times out after 60 s; a room still 'generating' past this limit is stalled (#14). */
+export const AI_STALE_MS = 90000;
+
+const toMillis = (ts) => (typeof ts?.toMillis === 'function' ? ts.toMillis() : null);
+
+/**
+ * Did the generating device disappear? Without aiStartedAt (old rooms, or a write that has not
+ * reached the server yet) a generation is never considered stalled.
+ */
+export const isAiGenerationStale = (session, now = Date.now()) => {
+  if (session?.aiStatus !== 'generating') return false;
+  const started = toMillis(session.aiStartedAt);
+  return started != null && now - started > AI_STALE_MS;
+};
+
+/** Generation ended without films, or the generating device disappeared. */
+export const isAiGenerationStopped = (session) =>
+  ['error', 'failed', 'limit'].includes(session?.aiStatus) || isAiGenerationStale(session);
+
+/** When the generation will count as stalled (epoch ms), or null if unknown. */
+export const aiGenerationStaleAt = (session) => {
+  const started = toMillis(session?.aiStartedAt);
+  return started == null ? null : started + AI_STALE_MS;
+};
+
+/**
+ * Claims the generation for this device; null if another device is already on it.
+ * When both phones press "Try again" at once, only one wins.
+ */
+const claimAiGeneration = async (ref, userId) =>
+  runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const data = snap.data();
+    if (!data || data.aiStatus === 'ready' || data.selectedMode !== 'ai') return null;
+    if (data.aiStatus === 'generating' && !isAiGenerationStale(data)) return null;
+    // Without both answers the Worker replies 400 and an attempt is wasted.
+    if (!data.participants.every((uid) => data.curationResponses?.[uid])) return null;
+    tx.update(ref, {
+      aiStatus: 'generating',
+      aiStartedAt: serverTimestamp(),
+      aiGeneratorId: userId,
+    });
+    return data;
+  });
+
+/** Store the outcome only while this device still owns the generation; a late result is dropped. */
+const finishAiGeneration = async (ref, userId, claimedAt, result) => {
+  // Past the stale limit the same user may have restarted, which aiGeneratorId cannot tell apart.
+  if (Date.now() - claimedAt > AI_STALE_MS) return;
+  await runTransaction(db, async (tx) => {
+    const data = (await tx.get(ref)).data();
+    if (data?.aiStatus !== 'generating' || data.aiGeneratorId !== userId) return;
+    tx.update(ref, result);
+  });
+};
+
+/**
+ * Fetches the film pool from the Cloudflare Worker and stores it in the room.
+ * Both phones may call it; claimAiGeneration lets only one of them generate (#14).
+ */
+export const generateAiPool = async (sessionId, userId, locale) => {
+  const ref = doc(db, 'sessions', sessionId);
+  const claimedAt = Date.now();
+  const session = await claimAiGeneration(ref, userId);
+  if (!session) return;
+
+  let quota = false;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 60000);
+  let moviePool = null;
+  try {
+    const url = process.env.EXPO_PUBLIC_CURATION_URL;
+    if (!url) throw new Error('EXPO_PUBLIC_CURATION_URL is not set');
+    const [a, b] = session.participants;
+    const res = await fetch(url, {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userA: session.curationResponses[a],
+        userB: session.curationResponses[b],
+        locale,
+      }),
+    });
+    if (res.status === 429) quota = (await res.json().catch(() => null))?.error === 'quota';
+    if (res.ok) {
+      moviePool = (await res.json()).moviePool;
+    }
+  } catch {
+    // network/config failure: handled like any non-429 failure below
+  } finally {
+    clearTimeout(timer);
+  }
+  if (Array.isArray(moviePool) && moviePool.length > 0) {
+    await finishAiGeneration(ref, userId, claimedAt, {
+      moviePool,
+      aiStatus: 'ready',
+      aiMoviePoolGeneratedAt: serverTimestamp(),
+    });
+    return;
+  }
+  const attempts = (session.aiAttempts ?? 0) + 1;
+  await finishAiGeneration(ref, userId, claimedAt, {
+    aiAttempts: attempts,
+    aiStatus: quota ? 'limit' : attempts >= MAX_AI_ATTEMPTS ? 'failed' : 'error',
+  });
+};

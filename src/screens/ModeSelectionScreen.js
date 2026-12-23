@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -15,13 +15,10 @@ import { WedgeBackground } from '../components/common/WedgeBackground';
 import { getAvatarEmoji } from '../constants/avatars';
 import { Colors } from '../constants/Colors';
 import { useI18n } from '../hooks/useI18n';
-import { isSessionDisbanded, requestDisbandNavigation } from '../hooks/useSessionDisbandSync';
-import {
-  getSessionParams,
-  setSessionParams,
-  useMergedRouteParams,
-} from '../services/navigationService';
-import { setSessionSelectedMode, subscribeToSession } from '../services/sessionService';
+import { useLiveSession } from '../hooks/useLiveSession';
+import { errorKey } from '../services/errors';
+import { setSessionSelectedMode } from '../services/sessionService';
+import { setSessionParams, useSessionParams } from '../store/sessionStore';
 
 const MODE_OPTIONS = [
   { key: 'ai', icon: '🍿', titleKey: 'mode_ai_title', subtitleKey: 'mode_ai_subtitle' },
@@ -29,103 +26,33 @@ const MODE_OPTIONS = [
   { key: 'tv', icon: '📺', titleKey: 'mode_tv_title', subtitleKey: 'mode_tv_subtitle' },
 ];
 
-export default function ModeSelectionScreen({ navigation, route }) {
+export default function ModeSelectionScreen({ navigation }) {
   const { t } = useI18n();
-  const merged = useMergedRouteParams(route);
-  const { username = '', sessionId, code } = merged;
+  const { sessionId, code } = useSessionParams();
+  const { session } = useLiveSession(navigation, sessionId);
   const [selectedKey, setSelectedKey] = useState(null);
-  const lastNavigatedModeRef = useRef(null);
-  const disbandRef = useRef(false);
-
-  const [isPartnerReady, setIsPartnerReady] = useState(() => !sessionId);
   const [syncError, setSyncError] = useState('');
-  const [sessionSocial, setSessionSocial] = useState({ participants: [], avatars: {} });
+
+  const participants = session?.participants ?? [];
+  const isPartnerReady = participants.length === 2;
+  // An ended room keeps its mode, but must lead home instead.
+  const selectedMode = session?.sessionStatus === 'completed' ? null : session?.selectedMode;
 
   useEffect(() => {
-    const latest = { ...getSessionParams(), ...(route?.params || {}) };
-    if (!latest.sessionId) {
-      setIsPartnerReady(true);
-      return undefined;
-    }
-
-    lastNavigatedModeRef.current = null;
-    disbandRef.current = false;
-
-    const unsubscribe = subscribeToSession(latest.sessionId, (data) => {
-      if (!data) {
-        setIsPartnerReady(false);
-        return;
-      }
-
-      if (isSessionDisbanded(data)) {
-        requestDisbandNavigation(navigation, disbandRef);
-        return;
-      }
-
-      setSessionSocial({
-        participants: Array.isArray(data.participants) ? data.participants : [],
-        avatars: data.avatars && typeof data.avatars === 'object' ? data.avatars : {},
-      });
-
-      const participants = data.participants;
-      setIsPartnerReady(Array.isArray(participants) && participants.length === 2);
-
-      const selectedMode = data.selectedMode;
-      if (!selectedMode || lastNavigatedModeRef.current === selectedMode) return;
-      lastNavigatedModeRef.current = selectedMode;
-
-      const p = getSessionParams();
-      const baseParams = {
-        username: p.username ?? '',
-        sessionId: p.sessionId,
-        code: p.code,
-        avatarId: p.avatarId,
-      };
-
-      if (selectedMode === 'ai') {
-        setSessionParams(baseParams);
-        navigation.replace('AiCurationQuestions');
-        return;
-      }
-
-      const category = selectedMode === 'tv' ? 'mixed' : 'popular';
-      setSessionParams({
-        ...baseParams,
-        mode: selectedMode,
-        category,
-      });
-      navigation.replace('Match');
-    });
-
-    return unsubscribe;
-  }, [sessionId, navigation, route?.params]);
+    if (!selectedMode) return;
+    setSessionParams({ mode: selectedMode });
+    navigation.replace(selectedMode === 'ai' ? 'AiCurationQuestions' : 'Match');
+  }, [selectedMode, navigation]);
 
   const handleModeSelect = async (modeKey) => {
     setSelectedKey(modeKey);
     setSyncError('');
-    if (!sessionId) {
-      if (modeKey === 'ai') {
-        setSessionParams({ username });
-        navigation.navigate('AiCurationQuestions');
-        return;
-      }
-      const category = modeKey === 'tv' ? 'mixed' : 'popular';
-      setSessionParams({ username, mode: modeKey, category });
-      navigation.navigate('Match');
-      return;
-    }
-
-    if (!isPartnerReady) return;
-
     try {
       await setSessionSelectedMode(sessionId, modeKey);
     } catch (e) {
-      setSyncError(e?.message || 'Mod seçimi kaydedilemedi.');
+      setSyncError(t(errorKey(e, 'mode_save_failed')));
     }
   };
-
-  const waitingForPartner = Boolean(sessionId) && !isPartnerReady;
-  const modeButtonsEnabled = !sessionId || isPartnerReady;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -139,38 +66,35 @@ export default function ModeSelectionScreen({ navigation, route }) {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {sessionId ? (
-            <View style={styles.partnerStrip}>
-              {sessionSocial.participants.map((uid) => (
-                <View key={uid} style={styles.partnerAvatarWrap}>
-                  <View style={styles.partnerAvatarRing}>
-                    <AppText variant="body" style={styles.partnerAvatarEmoji}>
-                      {getAvatarEmoji(sessionSocial.avatars[uid])}
-                    </AppText>
-                  </View>
+          <View style={styles.partnerStrip}>
+            {participants.map((uid) => (
+              <View key={uid} style={styles.partnerAvatarWrap}>
+                <View style={styles.partnerAvatarRing}>
+                  <AppText variant="body" style={styles.partnerAvatarEmoji}>
+                    {getAvatarEmoji(session.avatars?.[uid])}
+                  </AppText>
                 </View>
-              ))}
-            </View>
-          ) : null}
+              </View>
+            ))}
+          </View>
 
-          {sessionId ? (
-            <View style={styles.tipCard}>
-              <AppText variant="bodyStrong" style={styles.tipText}>
-                İkinizden birinin seçim yapması yeterlidir
-              </AppText>
-            </View>
-          ) : null}
+          <View style={styles.tipCard}>
+            <AppText variant="bodyStrong" style={styles.tipText}>
+              {t('mode_one_choice_enough')}
+            </AppText>
+          </View>
 
           <AppText variant="title" style={styles.title}>
-            Choose Mode
+            {t('mode_select_title')}
           </AppText>
           <AppText variant="body" style={styles.description}>
-            Select a content mode for your room
+            {t('mode_select_subtitle')}
           </AppText>
 
-          {waitingForPartner ? (
+          {!isPartnerReady ? (
             <AppText variant="bodyStrong" style={styles.waitingText}>
-              Partnerin bekleniyor... Kod: {code ?? '------'}
+              {t('mode_waiting_partner')}
+              {code}
             </AppText>
           ) : null}
 
@@ -185,9 +109,9 @@ export default function ModeSelectionScreen({ navigation, route }) {
               <TouchableOpacity
                 key={modeOption.key}
                 onPress={() => handleModeSelect(modeOption.key)}
-                disabled={!modeButtonsEnabled}
+                disabled={!isPartnerReady}
                 activeOpacity={0.9}
-                style={!modeButtonsEnabled && styles.modeCardDisabled}
+                style={!isPartnerReady && styles.modeCardDisabled}
               >
                 <SurfaceCard selected={selectedKey === modeOption.key} style={styles.modeCard}>
                   <IconSquare

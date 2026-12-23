@@ -1,4 +1,4 @@
-/** Sinema / sosyal tema — id Firestore `avatars.{userId}` alanında saklanır. */
+/** The id is stored in Firestore under `avatars.{userId}`. */
 export const AVATAR_CHOICES = [
   { id: 'clapper', emoji: '🎬' },
   { id: 'popcorn', emoji: '🍿' },
