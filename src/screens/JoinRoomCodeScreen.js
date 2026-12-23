@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { Keyboard, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { Keyboard, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { AppButton } from '../components/common/AppButton';
@@ -16,13 +16,6 @@ import { setSessionParams } from '../store/sessionStore';
 import { Colors } from '../constants/Colors';
 import { joinCodeStyles as styles } from './JoinRoomCodeScreen.styles';
 
-const ROWS = [
-  ['1', '2', '3'],
-  ['4', '5', '6'],
-  ['7', '8', '9'],
-  ['empty', '0', 'del'],
-];
-
 export default function JoinRoomCodeScreen({ navigation, route }) {
   const { t } = useI18n();
 
@@ -31,17 +24,6 @@ export default function JoinRoomCodeScreen({ navigation, route }) {
   const [code, setCode] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const inputRef = useRef(null);
-
-  const appendDigit = (d) => {
-    setError('');
-    setCode((prev) => (prev.length >= 6 ? prev : `${prev}${d}`));
-  };
-
-  const backspace = () => {
-    setError('');
-    setCode((prev) => prev.slice(0, -1));
-  };
 
   const handleConfirm = async () => {
     if (code.length !== 6 || pending) return;
@@ -87,7 +69,7 @@ export default function JoinRoomCodeScreen({ navigation, route }) {
         </AppText>
         <Text style={styles.subtitle}>{t('join_subtitle')}</Text>
 
-        <Pressable style={styles.slotsRow} onPress={() => inputRef.current?.focus()}>
+        <View style={styles.slotsRow}>
           {slots.map((ch, i) => (
             <View key={i} style={styles.slot}>
               {ch != null ? (
@@ -97,23 +79,22 @@ export default function JoinRoomCodeScreen({ navigation, route }) {
               )}
             </View>
           ))}
-        </Pressable>
-
-        <TextInput
-          ref={inputRef}
-          style={styles.hiddenInput}
-          value={code}
-          onChangeText={(text) => {
-            const next = text.replace(/\D/g, '').slice(0, 6);
-            setCode(next);
-            setError('');
-          }}
-          keyboardType="number-pad"
-          maxLength={6}
-          editable={!pending}
-          importantForAutofill="no"
-          accessibilityLabel={t('join_subtitle')}
-        />
+          {/* Lies over the slots, so a tap on them always brings the keyboard back. */}
+          <TextInput
+            style={styles.codeInput}
+            value={code}
+            onChangeText={(text) => {
+              setCode(text.replace(/\D/g, '').slice(0, 6));
+              setError('');
+            }}
+            autoFocus
+            caretHidden
+            keyboardType="number-pad"
+            editable={!pending}
+            importantForAutofill="no"
+            accessibilityLabel={t('join_subtitle')}
+          />
+        </View>
 
         <AppButton
           title={t('join_confirm')}
@@ -128,42 +109,6 @@ export default function JoinRoomCodeScreen({ navigation, route }) {
             {error}
           </AppText>
         ) : null}
-
-        <View style={styles.keypad}>
-          {ROWS.map((row, ri) => (
-            <View key={ri} style={styles.keypadRow}>
-              {row.map((key, ki) => {
-                if (key === 'empty') {
-                  return <View key={`spacer-${ri}-${ki}`} style={[styles.key, { opacity: 0 }]} />;
-                }
-                if (key === 'del') {
-                  return (
-                    <TouchableOpacity
-                      key="del"
-                      style={styles.key}
-                      onPress={backspace}
-                      activeOpacity={0.75}
-                      disabled={pending}
-                    >
-                      <Text style={styles.keyText}>⌫</Text>
-                    </TouchableOpacity>
-                  );
-                }
-                return (
-                  <TouchableOpacity
-                    key={key}
-                    style={styles.key}
-                    onPress={() => appendDigit(key)}
-                    activeOpacity={0.75}
-                    disabled={pending}
-                  >
-                    <Text style={styles.keyText}>{key}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          ))}
-        </View>
       </View>
     </SafeAreaView>
   );

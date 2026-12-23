@@ -12,6 +12,10 @@ import {
 
 const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 
+const RETRY_WINDOW_MS = 20000;
+
+const isQuotaError = (error) => /4006|neuron|quota/i.test(String(error?.message ?? error));
+
 const json = (body, status = 200) => Response.json(body, { status });
 
 async function searchTmdb(env, title, year, language) {
@@ -33,6 +37,37 @@ async function resolveOnTmdb(env, pick, language) {
     (await searchTmdb(env, pick.originalTitle, pick.year, language)) ??
     (await searchTmdb(env, pick.originalTitle, null, language));
   return movie ? toPoolItem(pick, movie) : null;
+}
+
+/** One quick failure is usually a hiccup of the model; the app gives up after 60 s (#47). */
+async function askForPicks(env, input) {
+  const ask = async () => {
+    const { response } = await env.AI.run(MODEL, input);
+    const text = typeof response === 'string' ? response : JSON.stringify(response);
+    const picks = parsePicks(text);
+    if (picks.length === 0) console.warn('model returned no usable picks:', text.slice(0, 300));
+    return picks;
+  };
+  const startedAt = Date.now();
+  try {
+    return await ask();
+  } catch (error) {
+    if (isQuotaError(error) || Date.now() - startedAt > RETRY_WINDOW_MS) throw error;
+    console.warn('retrying the model:', String(error?.message ?? error).slice(0, 200));
+    return ask();
+  }
+}
+
+/** Fills in the English description where TMDB has none in the user's language (#49). */
+async function withOverview(env, item) {
+  if (item.overview) return item;
+  const params = new URLSearchParams({ api_key: env.TMDB_API_KEY, language: 'en-US' });
+  try {
+    const res = await fetch(`https://api.themoviedb.org/3/movie/${item.tmdbId}?${params}`);
+    return res.ok ? { ...item, overview: (await res.json()).overview || '' } : item;
+  } catch {
+    return item;
+  }
 }
 
 export default {
@@ -58,7 +93,7 @@ export default {
       // Optional; unknown or missing locale falls back to Turkish.
       const locale = resolveLocale(body.locale);
       const signals = { userA: pickSignals(body.userA), userB: pickSignals(body.userB) };
-      const result = await env.AI.run(MODEL, {
+      const picks = await askForPicks(env, {
         messages: [
           { role: 'system', content: curatorSystem(locale) },
           { role: 'user', content: JSON.stringify(signals) },
@@ -66,9 +101,6 @@ export default {
         response_format: { type: 'json_schema', json_schema: POOL_SCHEMA },
         max_tokens: 2000,
       });
-      const text =
-        typeof result.response === 'string' ? result.response : JSON.stringify(result.response);
-      const picks = parsePicks(text);
       let tmdbError = null;
       const resolved = await Promise.all(
         picks.map((p) =>
@@ -93,14 +125,12 @@ export default {
             .slice(0, 300),
         );
       }
-      if (picks.length === 0) console.warn('model returned no usable picks:', text.slice(0, 300));
-      return json({
-        moviePool: finalizePool(popular, obscure).map(({ voteCount, ...item }) => item),
-      });
+      const pool = finalizePool(popular, obscure).map(({ voteCount, ...item }) => item);
+      return json({ moviePool: await Promise.all(pool.map((item) => withOverview(env, item))) });
     } catch (error) {
       const message = String(error?.message ?? error);
       console.error('curate failed:', message.slice(0, 200));
-      const quota = /4006|neuron|quota/i.test(message);
+      const quota = isQuotaError(error);
       return json({ error: quota ? 'quota' : 'curation failed' }, quota ? 429 : 502);
     }
   },

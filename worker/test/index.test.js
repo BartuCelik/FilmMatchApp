@@ -96,7 +96,9 @@ test('200 when one TMDB lookup fails', async () => {
     const q = new URL(url).searchParams.get('query');
     if (q === 'Film 0') return new Response('no', { status: 500 });
     return Response.json({
-      results: [{ id: 1 + Number(q.split(' ')[1]), title: q, poster_path: '/p.jpg' }],
+      results: [
+        { id: 1 + Number(q.split(' ')[1]), title: q, overview: 'Plot', poster_path: '/p.jpg' },
+      ],
     });
   };
   assert.equal((await worker.fetch(post(valid), env())).status, 200);
@@ -166,7 +168,9 @@ test('locale picks the TMDB language and the reason language', async () => {
     languages.push(u.searchParams.get('language'));
     const q = u.searchParams.get('query');
     return Response.json({
-      results: [{ id: Number(q.split(' ')[1]) + 1, title: q, poster_path: '/p.jpg' }],
+      results: [
+        { id: Number(q.split(' ')[1]) + 1, title: q, overview: 'Plot', poster_path: '/p.jpg' },
+      ],
     });
   };
   let system = '';
@@ -189,10 +193,54 @@ test('missing or unknown locale falls back to Turkish', async () => {
     languages.push(u.searchParams.get('language'));
     const q = u.searchParams.get('query');
     return Response.json({
-      results: [{ id: Number(q.split(' ')[1]) + 1, title: q, poster_path: '/p.jpg' }],
+      results: [
+        { id: Number(q.split(' ')[1]) + 1, title: q, overview: 'Plot', poster_path: '/p.jpg' },
+      ],
     });
   };
   const res = await worker.fetch(post({ ...valid, locale: 'xx' }), env());
   assert.equal(res.status, 200);
   assert.ok(languages.every((l) => l === 'tr-TR'));
+});
+
+test('a single failure of the model is retried', async () => {
+  okTmdb();
+  let calls = 0;
+  const AI = {
+    run: async () => {
+      calls += 1;
+      if (calls === 1) throw new Error('boom');
+      return { response: JSON.stringify(picks(8)) };
+    },
+  };
+  assert.equal((await worker.fetch(post(valid), env({ AI }))).status, 200);
+  assert.equal(calls, 2);
+});
+
+test('a used up quota is not retried', async () => {
+  let calls = 0;
+  const AI = {
+    run: async () => {
+      calls += 1;
+      throw new Error('4006: you have used up your daily free allocation of 10,000 neurons');
+    },
+  };
+  assert.equal((await worker.fetch(post(valid), env({ AI }))).status, 429);
+  assert.equal(calls, 1);
+});
+
+test('a film without a description in the user language gets the English one', async () => {
+  globalThis.fetch = async (url) => {
+    const u = new URL(url);
+    const q = u.searchParams.get('query');
+    if (q) return Response.json({ results: [{ id: Number(q.split(' ')[1]) + 1, title: q }] });
+    if (u.pathname.endsWith('/movie/1')) return new Response('', { status: 500 });
+    return Response.json({ overview: `English ${u.searchParams.get('language')}` });
+  };
+  const res = await worker.fetch(post(valid), env());
+  assert.equal(res.status, 200);
+  const { moviePool } = await res.json();
+  for (const film of moviePool) {
+    assert.equal(film.overview, film.tmdbId === 1 ? '' : 'English en-US');
+  }
 });

@@ -103,7 +103,13 @@ const querySnapshot = ({ path, filters = [] }) => {
       }),
     )
     .map(documentSnapshot);
-  return { docs, size: docs.length, empty: docs.length === 0, forEach: (fn) => docs.forEach(fn) };
+  return {
+    docs,
+    size: docs.length,
+    empty: docs.length === 0,
+    forEach: (fn) => docs.forEach(fn),
+    metadata: { fromCache: offline, hasPendingWrites: false },
+  };
 };
 
 const snapshotOf = (target) =>

@@ -34,11 +34,12 @@ afterAll(() => {
 });
 
 describe('fetchDeck', () => {
-  it('returns the popular films', async () => {
-    const heat = { id: 1, title: 'Heat', vote_average: 8.2, overview: 'LA', poster_path: '/h.jpg' };
-    respondWith({ '/movie/popular': { results: [heat] } });
+  const heat = { id: 1, title: 'Heat', vote_average: 8.2, overview: 'LA', poster_path: '/h.jpg' };
 
-    await expect(loadService().fetchDeck('movie', 'en')).resolves.toEqual([
+  it('returns films in the shape the cards use', async () => {
+    respondWith({ '/discover/movie': { results: [heat] } });
+
+    await expect(loadService().fetchDeck('movie', 'en', 'room')).resolves.toEqual([
       {
         id: 'movie-1',
         tmdbId: 1,
@@ -51,27 +52,62 @@ describe('fetchDeck', () => {
     ]);
   });
 
-  it('returns popular and top rated series once each', async () => {
-    respondWith({
-      '/tv/popular': { results: [{ id: 1, name: 'Dark' }] },
-      '/tv/top_rated': {
+  it.each([
+    ['movie', 'primary_release_date.lte'],
+    ['tv', 'first_air_date.lte'],
+  ])('asks only for released %s titles that can be watched at home', async (mode, dateFilter) => {
+    respondWith({ [`/discover/${mode}`]: { results: [] } });
+    await loadService().fetchDeck(mode, 'en', 'room');
+
+    expect(axios.get.mock.calls[0][1].params).toMatchObject({
+      [dateFilter]: new Date().toISOString().slice(0, 10),
+      watch_region: 'TR',
+      with_watch_monetization_types: expect.stringContaining('flatrate'),
+    });
+  });
+
+  it('gives both phones of a room the same page, and other rooms other pages', async () => {
+    respondWith({ '/discover/movie': { results: [] } });
+    const { fetchDeck } = loadService();
+    for (const [locale, room] of [
+      ['tr', 'a'],
+      ['en', 'a'],
+      ['tr', 'b'],
+    ]) {
+      await fetchDeck('movie', locale, room);
+    }
+    const [first, partner, otherRoom] = axios.get.mock.calls.map(([, { params }]) => params.page);
+
+    expect(partner).toBe(first);
+    expect(otherRoom).not.toBe(first);
+  });
+
+  it('uses the English description when there is none in the chosen language', async () => {
+    axios.get.mockImplementation(async (_url, { params }) => ({
+      data: {
         results: [
-          { id: 1, name: 'Dark' },
-          { id: 2, name: 'Lost' },
+          { id: 1, name: 'Dark', overview: params.language === 'en-US' ? 'English' : '' },
+          { id: 2, name: 'Lost', overview: params.language },
         ],
       },
-    });
-    const deck = await loadService().fetchDeck('tv', 'en');
+    }));
+    const deck = await loadService().fetchDeck('tv', 'tr', 'room');
 
-    expect(deck.map(({ id, title }) => [id, title])).toEqual([
-      ['tv-1', 'Dark'],
-      ['tv-2', 'Lost'],
-    ]);
+    expect(deck.map(({ overview }) => overview)).toEqual(['English', 'tr-TR']);
+  });
+
+  it('still returns the titles when the English descriptions cannot be loaded', async () => {
+    axios.get
+      .mockResolvedValueOnce({ data: { results: [{ id: 1, name: 'Dark', overview: '' }] } })
+      .mockRejectedValueOnce(new Error('timeout'));
+    const [series] = await loadService().fetchDeck('tv', 'tr', 'room');
+
+    expect(series.title).toBe('Dark');
   });
 
   it('has no image for a title without a poster', async () => {
-    respondWith({ '/movie/popular': { results: [{ id: 1, title: 'Heat', poster_path: null }] } });
-    const [film] = await loadService().fetchDeck('movie', 'en');
+    respondWith({ '/discover/movie': { results: [{ ...heat, poster_path: null }] } });
+    const [film] = await loadService().fetchDeck('movie', 'en', 'room');
 
     expect(film.image).toBeNull();
   });
@@ -81,26 +117,25 @@ describe('fetchDeck', () => {
     ['fr', 'fr-FR'],
     ['xx', 'tr-TR'],
   ])('requests TMDB content for locale %s in %s', async (locale, language) => {
-    respondWith({ '/movie/popular': { results: [] } });
-    await loadService().fetchDeck('movie', locale);
+    respondWith({ '/discover/movie': { results: [] } });
+    await loadService().fetchDeck('movie', locale, 'room');
 
     expect(axios.get.mock.calls[0][1].params).toMatchObject({ language });
   });
 
   it.each([
-    ['TMDB cannot be reached', 'movie', { '/movie/popular': new Error('timeout') }],
-    ['the response is malformed', 'movie', { '/movie/popular': { status_message: 'Invalid key' } }],
-    ['one of the two series lists fails', 'tv', { '/tv/popular': { results: [] } }],
-  ])('fails when %s', async (_case, mode, responses) => {
-    respondWith(responses);
+    ['TMDB cannot be reached', new Error('timeout')],
+    ['the response is malformed', { status_message: 'Invalid key' }],
+  ])('fails when %s', async (_case, response) => {
+    respondWith({ '/discover/movie': response });
 
-    await expect(loadService().fetchDeck(mode, 'en')).rejects.toMatchObject({
+    await expect(loadService().fetchDeck('movie', 'en', 'room')).rejects.toMatchObject({
       code: 'content_load_failed',
     });
   });
 
   it('fails without calling TMDB when the API key is missing', async () => {
-    await expect(loadService('').fetchDeck('movie', 'en')).rejects.toMatchObject({
+    await expect(loadService('').fetchDeck('movie', 'en', 'room')).rejects.toMatchObject({
       code: 'content_load_failed',
     });
     expect(axios.get).not.toHaveBeenCalled();

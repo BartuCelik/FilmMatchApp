@@ -122,7 +122,6 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   const answered = wizardDone || Boolean(userId && session?.curationResponses?.[userId]);
   const primaryDisabled =
     submitting ||
-    answered ||
     (currentStep === 0 && answers.vibes.length === 0 && !answers.moodText.trim()) ||
     (currentStep === 1 && !answers.taste);
 
@@ -228,13 +227,15 @@ export default function AiCurationQuestionsScreen({ navigation }) {
               </>
             ) : null}
 
-            <AppButton
-              title={isLastStep ? t('curation_finish') : t('curation_next')}
-              onPress={handlePrimaryPress}
-              loading={submitting}
-              disabled={primaryDisabled}
-              style={styles.primaryBtn}
-            />
+            {answered ? null : (
+              <AppButton
+                title={isLastStep ? t('curation_finish') : t('curation_next')}
+                onPress={handlePrimaryPress}
+                loading={submitting}
+                disabled={primaryDisabled}
+                style={styles.primaryBtn}
+              />
+            )}
           </ScrollView>
         </KeyboardAvoidingView>
       </View>

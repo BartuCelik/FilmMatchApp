@@ -315,3 +315,14 @@ it('shows a placeholder for a film without a poster, on the card and in the resu
   expect(screen.getByText(t.swipe_results_title)).toBeTruthy();
   expect(screen.getByRole('image', { name: 'Heat' })).toBeTruthy();
 });
+
+it('says that the connection is lost until it is back', async () => {
+  await openRoom();
+  await act(async () => fakeFirestore.setOffline(true));
+  expect(screen.queryByText(t.swipe_offline)).toBeNull();
+  await act(async () => jest.advanceTimersByTime(4000));
+  expect(screen.getByText(t.swipe_offline)).toBeTruthy();
+
+  await act(async () => fakeFirestore.setOffline(false));
+  expect(screen.queryByText(t.swipe_offline)).toBeNull();
+});

@@ -17,6 +17,7 @@ export const STRINGS = {
     swipe_match_count: 'Eşleşme sayısı: ',
     swipe_vote_blocked: 'Oylama için oturum henüz hazır değil.',
     swipe_vote_failed: 'Oy kaydedilemedi.',
+    swipe_offline: 'Bağlantı yok. Oyların bağlantı gelince kaydedilecek.',
     swipe_empty: 'Film listesi yüklenemedi.',
     swipe_no_overview: 'Bu film için açıklama yok.',
     swipe_close: 'Kapat',
@@ -46,7 +47,8 @@ export const STRINGS = {
     curation_generating: 'Size özel film havuzu hazırlanıyor...',
     curation_stalled:
       'Öneriler hazırlanırken bağlantı koptu. Tekrar deneyebilir ya da Filmler veya Diziler moduna geçebilirsiniz.',
-    curation_failed: 'Öneriler hazırlanamadı.',
+    curation_failed:
+      'Öneriler hazırlanamadı. Tekrar deneyebilir ya da Filmler veya Diziler moduna geçebilirsiniz.',
     curation_failed_final: 'Öneriler hazırlanamadı. Filmler ya da Diziler modunu deneyebilirsiniz.',
     curation_retry: 'Tekrar dene',
     curation_save_failed: 'Kayıt başarısız.',
@@ -115,6 +117,7 @@ export const STRINGS = {
     swipe_match_count: 'Matches: ',
     swipe_vote_blocked: "The session isn't ready for voting yet.",
     swipe_vote_failed: "Couldn't save your vote.",
+    swipe_offline: 'No connection. Your votes will be saved once you are back online.',
     swipe_empty: "Couldn't load the film list.",
     swipe_no_overview: 'No overview available for this film.',
     swipe_close: 'Close',
@@ -143,7 +146,7 @@ export const STRINGS = {
     curation_generating: 'Preparing a film pool just for you...',
     curation_stalled:
       'The connection dropped while preparing suggestions. Try again or switch to Movies or Series.',
-    curation_failed: "Couldn't prepare suggestions.",
+    curation_failed: "Couldn't prepare suggestions. Try again or switch to Movies or Series.",
     curation_failed_final: "Couldn't prepare suggestions. Try Movies or Series.",
     curation_retry: 'Try again',
     curation_save_failed: "Couldn't save.",
@@ -213,6 +216,8 @@ export const STRINGS = {
     swipe_match_count: 'Matches: ',
     swipe_vote_blocked: 'Die Sitzung ist noch nicht bereit zum Abstimmen.',
     swipe_vote_failed: 'Deine Stimme konnte nicht gespeichert werden.',
+    swipe_offline:
+      'Keine Verbindung. Deine Stimmen werden gespeichert, sobald du wieder online bist.',
     swipe_empty: 'Die Filmliste konnte nicht geladen werden.',
     swipe_no_overview: 'Keine Beschreibung für diesen Film.',
     swipe_close: 'Schließen',
@@ -242,7 +247,8 @@ export const STRINGS = {
     curation_generating: 'Euer persönlicher Filmpool wird vorbereitet...',
     curation_stalled:
       'Beim Vorbereiten der Vorschläge ist die Verbindung abgebrochen. Versucht es erneut oder wechselt zu Filme oder Serien.',
-    curation_failed: 'Vorschläge konnten nicht erstellt werden.',
+    curation_failed:
+      'Vorschläge konnten nicht erstellt werden. Versucht es erneut oder wechselt zu Filme oder Serien.',
     curation_failed_final: 'Vorschläge konnten nicht erstellt werden. Probiert Filme oder Serien.',
     curation_retry: 'Erneut versuchen',
     curation_save_failed: 'Speichern fehlgeschlagen.',
@@ -313,6 +319,7 @@ export const STRINGS = {
     swipe_match_count: 'Coincidencias: ',
     swipe_vote_blocked: 'La sesión aún no está lista para votar.',
     swipe_vote_failed: 'No se pudo guardar tu voto.',
+    swipe_offline: 'Sin conexión. Tus votos se guardarán cuando vuelvas a tener conexión.',
     swipe_empty: 'No se pudo cargar la lista de películas.',
     swipe_no_overview: 'No hay descripción para esta película.',
     swipe_close: 'Cerrar',
@@ -341,7 +348,8 @@ export const STRINGS = {
     curation_generating: 'Preparando una selección de películas para vosotros...',
     curation_stalled:
       'Se perdió la conexión mientras se preparaban las sugerencias. Volved a intentarlo o cambiad a Películas o Series.',
-    curation_failed: 'No se pudieron preparar las sugerencias.',
+    curation_failed:
+      'No se pudieron preparar las sugerencias. Volved a intentarlo o cambiad a Películas o Series.',
     curation_failed_final: 'No se pudieron preparar las sugerencias. Probad Películas o Series.',
     curation_retry: 'Reintentar',
     curation_save_failed: 'No se pudo guardar.',
@@ -411,6 +419,7 @@ export const STRINGS = {
     swipe_match_count: 'Matchs : ',
     swipe_vote_blocked: "La session n'est pas encore prête pour voter.",
     swipe_vote_failed: "Impossible d'enregistrer votre vote.",
+    swipe_offline: 'Pas de connexion. Vos votes seront enregistrés dès le retour de la connexion.',
     swipe_empty: 'Impossible de charger la liste des films.',
     swipe_no_overview: 'Aucune description pour ce film.',
     swipe_close: 'Fermer',
@@ -439,7 +448,8 @@ export const STRINGS = {
     curation_generating: "Préparation d'une sélection de films rien que pour vous...",
     curation_stalled:
       'La connexion a été interrompue pendant la préparation. Réessayez ou passez à Films ou Séries.',
-    curation_failed: 'Impossible de préparer les suggestions.',
+    curation_failed:
+      'Impossible de préparer les suggestions. Réessayez ou passez à Films ou Séries.',
     curation_failed_final: 'Impossible de préparer les suggestions. Essayez Films ou Séries.',
     curation_retry: 'Réessayer',
     curation_save_failed: "Échec de l'enregistrement.",
@@ -510,6 +520,7 @@ export const STRINGS = {
     swipe_match_count: 'Match: ',
     swipe_vote_blocked: 'La sessione non è ancora pronta per votare.',
     swipe_vote_failed: 'Impossibile salvare il tuo voto.',
+    swipe_offline: 'Nessuna connessione. I tuoi voti saranno salvati quando tornerai online.',
     swipe_empty: "Impossibile caricare l'elenco dei film.",
     swipe_no_overview: 'Nessuna descrizione per questo film.',
     swipe_close: 'Chiudi',
@@ -538,7 +549,7 @@ export const STRINGS = {
     curation_generating: 'Stiamo preparando una selezione di film per voi...',
     curation_stalled:
       'La connessione si è interrotta durante la preparazione. Riprovate o passate a Film o Serie.',
-    curation_failed: 'Impossibile preparare i suggerimenti.',
+    curation_failed: 'Impossibile preparare i suggerimenti. Riprovate o passate a Film o Serie.',
     curation_failed_final: 'Impossibile preparare i suggerimenti. Provate Film o Serie.',
     curation_retry: 'Riprova',
     curation_save_failed: 'Salvataggio non riuscito.',

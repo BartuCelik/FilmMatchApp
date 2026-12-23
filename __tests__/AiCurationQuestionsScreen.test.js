@@ -147,3 +147,16 @@ it('can be finished without any red lines', async () => {
   expect(await answerIn('tr')).toMatchObject({ redLines: [], redLinesText: '' });
   expect(screen.getByText(STRINGS.tr.curation_partner_waiting)).toBeTruthy();
 });
+
+it('offers only choices that work after a failed generation', async () => {
+  await openAs('host', {
+    aiStatus: 'error',
+    curationResponses: { host: answer, partner: answer },
+  });
+  const t = STRINGS.tr;
+
+  expect(screen.getByText(t.curation_failed)).toBeTruthy();
+  expect(screen.getByText(t.curation_retry)).toBeTruthy();
+  expect(screen.queryByText(t.curation_next)).toBeNull();
+  expect(screen.queryByText(t.curation_finish)).toBeNull();
+});
