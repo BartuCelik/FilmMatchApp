@@ -1,0 +1,33 @@
+# Architecture
+
+Two phones share one Firestore document per room. There is no server of our own apart from a small Cloudflare Worker that talks to the AI model.
+
+```
+phone A ──┐                         ┌── phone B
+          ├── Firestore: sessions/{id}, sessions/{id}/votes/{uid} ──┤
+          └── POST /curate → Cloudflare Worker → Workers AI, TMDB
+```
+
+## A room's life
+
+1. The host creates a room (`waiting_for_partner`) and shares its 6-digit code. Joining makes it `active`.
+2. The first mode choice wins, in a transaction, and both phones follow it.
+3. In "Pick for Us", either phone may start the film generation once the server has both answers. A transaction lets only one of them claim it.
+4. Each person writes only their own vote document. A match is worked out on each phone by comparing the two.
+5. A room stops accepting its code after 24 hours. Firestore deletes it only if the TTL policy in `firestore.indexes.json` is deployed, which needs billing enabled.
+
+`aiStatus` moves from `idle` to `generating`, then to `ready`, `error` (retry allowed), `failed` (three attempts used) or `limit` (daily AI quota reached). A room that has been `generating` for 90 seconds counts as stalled and can be claimed again. A result is stored only if the phone still owns the generation.
+
+## Decisions
+
+- **A Worker instead of Cloud Functions.** Functions need Firebase's paid plan. Workers AI has a free daily quota, and no AI key reaches the app.
+- **The phone writes the film pool, not the Worker.** This keeps Firestore credentials out of the Worker. The cost is that a participant can write any pool into their own room.
+- **The model suggests, TMDB decides.** Every suggested film is looked up on TMDB, and films with too few votes for the chosen taste are dropped.
+- **Services throw translation keys.** `AppError.code` is a key in `src/i18n/strings.js`, so screens choose the language.
+- **Dark theme only.** All colours live in `src/constants/Colors.js`; `npm run check:theme` enforces it.
+
+## Known limits
+
+- Any signed-in user can list rooms that are still waiting for a partner. Moving the join step to a server would close this.
+- Detecting a stalled generation relies on the phone's clock.
+- If the connection drops while a finished pool is being saved, the pool is lost and has to be generated again.

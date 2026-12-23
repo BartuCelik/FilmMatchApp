@@ -1,12 +1,12 @@
 # FilmMatch
 
-A mobile app that ends the "what should we watch?" argument. Two people join the same session from their own phones, answer three quick questions, and swipe through a shortlist built for both of them. When both swipe right on the same film, it's a match.
+A mobile app that ends the "what should we watch?" argument. Two people join the same session from their own phones, answer four quick questions, and swipe through a shortlist built for both of them. When both swipe right on the same film, it's a match.
 
 ## How it works
 
 1. **Start or join a session.** No sign-up: one person creates a session and shares a 6-digit code, the other joins with it. Sessions use anonymous Firebase auth.
 2. **Pick a mode.** *Movies* or *Series* pull popular and top-rated titles from TMDB. *Pick for Us* ("Bize Seç") builds a pool just for the two of you.
-3. **Answer three questions** (Pick for Us). Mood, energy level and deal-breakers, set by each person separately.
+3. **Answer four questions** (Pick for Us). Mood, how well-known the films should be, a recent favourite and deal-breakers, set by each person separately.
 4. **Get a shared pool.** A Cloudflare Worker running Workers AI (Llama 3.3 70B) picks 8 films from both sets of answers: 2 for each person's taste and 4 on common ground. Every pick is verified against TMDB, so posters, details and streaming providers are real data.
 5. **Swipe.** Each vote is written to Firestore and both phones listen to the session in real time, so a mutual like shows up on both screens as soon as it happens.
 
@@ -20,21 +20,24 @@ A mobile app that ends the "what should we watch?" argument. Two people join the
 | Movie data  | TMDB API                                          |
 | UI          | "Kadife Perde" dark theme (burgundy, velvet red, gold; DM Serif Display headings), haptic feedback, 7 languages (TR, EN, DE, ES, FR, IT, RU) |
 
-No AI key ever ships in the app: the host phone sends both users' answers to the Worker (`POST /curate`), the Worker asks Workers AI for a list, verifies it on TMDB and returns the pool, and the host writes it to the session's `moviePool` field.
+No AI key ever ships in the app. One of the two phones sends both people's answers to the Worker, which picks the films and verifies them on TMDB. The design decisions behind this are in [docs/architecture.md](docs/architecture.md).
 
 ## Project structure
 
 ```
 src/
-  components/   Reusable UI (AppButton, AppText, IconSquare, SurfaceCard, WedgeBackground, ...)
+  components/   Shared UI (common/, branding/) and the parts of the swipe/ and curation/ screens
   constants/    Colors (single source: Colors.js), fonts, avatars
   context/      Language preference
-  hooks/        i18n, session disband sync
+  hooks/        Translations, live room data
   i18n/         Translations
   navigation/   Stack navigator
   screens/      Home, join-by-code, mode selection, curation questions, swipe
-  services/     Firebase session logic, TMDB client
+  services/     Firestore rooms, votes and AI generation; TMDB client
+  store/        The room this phone is in
 worker/         Cloudflare Worker: AI curation (Workers AI + TMDB)
+__tests__/      App tests (Jest)
+firestore-tests/  Security rules tests (Firestore emulator)
 ```
 
 ## Run it locally
@@ -58,21 +61,28 @@ npx expo start
 5. Put the printed URL in `.env` as `EXPO_PUBLIC_CURATION_URL` (it must end in `/curate`).
 6. Deploy the Firestore rules (works on the free Spark plan): `npx firebase-tools login`, `npx firebase-tools use --add`, `npx firebase-tools deploy --only firestore:rules`. Automatic deletion of old rooms (TTL, `deploy --only firestore:indexes`) needs billing enabled on the Firebase project (Blaze plan)
 
-Worker tests: `cd worker && npm test`
+### Checks
 
-Firestore rules tests (needs Java 21+): `cd firestore-tests && npm install && npm test`
-Theme check: `npm run check:theme` (no hex colours or indigo outside `Colors.js`, mode labels translated in all 7 languages)
+| Command | What it covers |
+|---------|----------------|
+| `npm test` | App services and screens |
+| `npm run test:worker` | Curation worker |
+| `npm run test:rules` | Firestore rules (needs Java 21+ and `npm install` in `firestore-tests/`) |
+| `npm run lint`, `npm run format:check` | Code style |
+| `npm run check:theme` | No colours outside `Colors.js`, mode labels in all 7 languages |
+
+GitHub Actions runs all of them on every pull request.
 
 ## Status
 
 Personal side project, in progress. Open work is tracked in [GitHub issues](https://github.com/BartuCelik/FilmMatchApp/issues).
 
 - [x] Anonymous sessions and joining by 6-digit code
-- [x] Three-question curation flow
+- [x] Four-question curation flow
 - [x] Worker-built shared movie pool, verified on TMDB
 - [x] Real-time swiping with mutual-like detection
 - [x] "Kadife Perde" redesign
-- [ ] Match celebration screen and results summary
+- [x] Match screen and list of shared likes
 - [ ] Sessions for groups larger than two
 
 ---
