@@ -147,7 +147,7 @@ const claimAiGeneration = async (ref, userId) =>
   runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
     const data = snap.data();
-    if (!data || data.aiStatus === "ready") return null;
+    if (!data || data.aiStatus === "ready" || data.selectedMode !== "ai") return null;
     if (data.aiStatus === "generating" && !isAiGenerationStale(data)) return null;
     // Without both answers the Worker replies 400 and an attempt is wasted.
     if (!data.participants.every((uid) => data.curationResponses?.[uid])) return null;
@@ -156,12 +156,15 @@ const claimAiGeneration = async (ref, userId) =>
   });
 
 /** Store the outcome only while this device still owns the generation; a late result is dropped. */
-const finishAiGeneration = (ref, userId, result) =>
-  runTransaction(db, async (tx) => {
+const finishAiGeneration = async (ref, userId, claimedAt, result) => {
+  // Past the stale limit the same user may have restarted, which aiGeneratorId cannot tell apart.
+  if (Date.now() - claimedAt > AI_STALE_MS) return;
+  await runTransaction(db, async (tx) => {
     const data = (await tx.get(ref)).data();
     if (data?.aiStatus !== "generating" || data.aiGeneratorId !== userId) return;
     tx.update(ref, result);
   });
+};
 
 /**
  * Cloudflare Worker'dan havuzu alıp oturuma yazar.
@@ -169,6 +172,7 @@ const finishAiGeneration = (ref, userId, result) =>
  */
 export const generateAiPool = async (sessionId, userId, locale) => {
   const ref = doc(db, "sessions", sessionId);
+  const claimedAt = Date.now();
   const session = await claimAiGeneration(ref, userId);
   if (!session) return;
 
@@ -198,7 +202,7 @@ export const generateAiPool = async (sessionId, userId, locale) => {
     clearTimeout(timer);
   }
   if (Array.isArray(moviePool) && moviePool.length > 0) {
-    await finishAiGeneration(ref, userId, {
+    await finishAiGeneration(ref, userId, claimedAt, {
       moviePool,
       aiStatus: "ready",
       aiMoviePoolGeneratedAt: serverTimestamp(),
@@ -206,7 +210,7 @@ export const generateAiPool = async (sessionId, userId, locale) => {
     return;
   }
   const attempts = (session.aiAttempts ?? 0) + 1;
-  await finishAiGeneration(ref, userId, {
+  await finishAiGeneration(ref, userId, claimedAt, {
     aiAttempts: attempts,
     aiStatus: quota ? "limit" : attempts >= MAX_AI_ATTEMPTS ? "failed" : "error",
   });

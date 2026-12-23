@@ -278,6 +278,33 @@ describe('generating the AI pool', () => {
     expect(session('room').aiAttempts).toBeUndefined();
   });
 
+  it('drops the late error of a run the same person has already restarted', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    answeredSession();
+    const respond = [];
+    global.fetch = jest.fn(() => new Promise((resolve) => respond.push(resolve)));
+    const first = generateAiPool('room', 'host', 'tr');
+    while (respond.length < 1) await Promise.resolve();
+    now.mockReturnValue(1_000_000 + AI_STALE_MS + 1);
+    const second = generateAiPool('room', 'host', 'tr');
+    while (respond.length < 2) await Promise.resolve();
+    respond[0]({ status: 500, ok: false });
+    await first;
+    respond[1]({ status: 200, ok: true, json: async () => ({ moviePool: pool }) });
+    await second;
+
+    expect(session('room')).toMatchObject({ aiStatus: 'ready', moviePool: pool });
+  });
+
+  it('does not retry once the room has moved on to another mode', async () => {
+    answeredSession({ selectedMode: 'movie', aiStatus: 'error' });
+    respondWith(200, { moviePool: pool });
+    await generateAiPool('room', 'host', 'tr');
+
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(session('room').aiStatus).toBe('error');
+  });
+
   it('waits until both answers have reached the server', async () => {
     answeredSession({ curationResponses: { host: { energy: 10 } } });
     respondWith(200, { moviePool: pool });
