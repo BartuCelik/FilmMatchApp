@@ -7,12 +7,15 @@ const IMAGE_BASE_URL =
   process.env.EXPO_PUBLIC_TMDB_IMAGE_BASE_URL || 'https://image.tmdb.org/t/p/w500';
 const SMALL_IMAGE_BASE_URL =
   process.env.EXPO_PUBLIC_TMDB_PROVIDER_LOGO_BASE_URL || 'https://image.tmdb.org/t/p/w92';
+const REQUEST_TIMEOUT_MS = 10000;
 const WATCH_REGION = 'TR';
+const FALLBACK_WATCH_REGION = 'US';
 const MIN_VOTES = 200;
 const DECK_PAGES = 5;
 const PAGE_SIZE = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CINEMA_RUN_DAYS = 45;
+const NEW_FILM_DAYS = 365;
 const MAX_SEARCH_RESULTS = 4;
 const MAX_CAST = 4;
 const TMDB_LANGUAGES = {
@@ -24,10 +27,12 @@ const TMDB_LANGUAGES = {
   it: 'it-IT',
 };
 
+const languageOf = (locale) => TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr;
+
 const request = async (path, params) => {
   const { data } = await axios.get(`${BASE_URL}${path}`, {
     params: { api_key: API_KEY, ...params },
-    timeout: 10000,
+    timeout: REQUEST_TIMEOUT_MS,
   });
   return data;
 };
@@ -79,7 +84,7 @@ const cinemaFilters = () => ({
   with_release_type: '2|3',
   'release_date.gte': isoDate(CINEMA_RUN_DAYS),
   'release_date.lte': isoDate(),
-  'primary_release_date.gte': isoDate(365),
+  'primary_release_date.gte': isoDate(NEW_FILM_DAYS),
 });
 
 /** The titles to swipe. Both phones of a room get the same ones, so votes match. */
@@ -87,11 +92,10 @@ export const fetchDeck = async (mode, locale, sessionId, platforms = []) => {
   try {
     if (!API_KEY) throw new Error('EXPO_PUBLIC_TMDB_API_KEY is not set');
     const type = mode === 'tv' ? 'tv' : 'movie';
-    const language = TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr;
     const filters = mode === 'cinema' ? cinemaFilters() : homeFilters(type, platforms);
-    const fetchPage = (page, lang = language) =>
+    const fetchPage = (page, language = languageOf(locale)) =>
       request(`/discover/${type}`, {
-        language: lang,
+        language,
         page,
         sort_by: 'popularity.desc',
         ...filters,
@@ -117,7 +121,7 @@ export const searchFilms = async (query, locale) => {
   try {
     const { results } = await request('/search/movie', {
       query,
-      language: TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr,
+      language: languageOf(locale),
       include_adult: false,
     });
     return results.slice(0, MAX_SEARCH_RESULTS).map((film) => ({
@@ -132,9 +136,13 @@ export const searchFilms = async (query, locale) => {
   }
 };
 
-/** Every provider once, with those of the subscription first. Turkey, else the US. */
+/** Every provider once, with those of the subscription first. */
 const providersOf = (results) => {
-  const { flatrate = [], rent = [], buy = [] } = results?.TR || results?.US || {};
+  const {
+    flatrate = [],
+    rent = [],
+    buy = [],
+  } = results?.[WATCH_REGION] || results?.[FALLBACK_WATCH_REGION] || {};
   return [...new Set([...flatrate, ...rent, ...buy].map((provider) => provider.provider_name))];
 };
 
@@ -143,7 +151,7 @@ export const fetchFilmDetails = async (type, tmdbId, locale) => {
   if (!tmdbId) return null;
   try {
     const film = await request(`/${type}/${tmdbId}`, {
-      language: TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr,
+      language: languageOf(locale),
       append_to_response: 'credits,watch/providers',
     });
     return {
