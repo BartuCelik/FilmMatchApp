@@ -380,3 +380,32 @@ test('platforms or a country in another format are ignored', async () => {
     assert.equal(res.status, 200);
   }
 });
+
+test('one failed page of the platform does not lose the others', async () => {
+  stubCatalog(200);
+  const stubbed = globalThis.fetch;
+  globalThis.fetch = (url) =>
+    new URL(url).searchParams.get('page') === '1'
+      ? stubbed(url)
+      : new Response('', { status: 500 });
+  assert.equal((await worker.fetch(post(onNetflix), env())).status, 200);
+});
+
+test('the model is not asked when the platform has too few films', async () => {
+  stubCatalog(3);
+  let calls = 0;
+  const AI = { run: async () => (calls += 1) };
+  assert.equal((await worker.fetch(post(onNetflix), env({ AI }))).status, 502);
+  assert.equal(calls, 0);
+});
+
+test('a viewer who likes popular films gets no little known ones from the platform', async () => {
+  stubCatalog(200, [], 60);
+  const { movies } = picks(8);
+  movies.slice(0, 2).forEach((movie) => (movie.source = 'userA'));
+  const AI = { run: async () => ({ response: JSON.stringify({ movies }) }) };
+  const body = { ...onNetflix, userA: { taste: 'popular' } };
+  const { moviePool } = await (await worker.fetch(post(body), env({ AI }))).json();
+  assert.equal(moviePool.length, 6);
+  assert.ok(moviePool.every(({ source }) => source === 'common'));
+});

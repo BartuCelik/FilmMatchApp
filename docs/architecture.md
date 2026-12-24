@@ -25,7 +25,7 @@ phone A ──┐                         ┌── phone B
 - **The AI picks from a list when platforms are chosen.** The Worker first asks TMDB for about 100 films on them. Checking the AI's own ideas afterwards would leave too few films.
 - **A Worker instead of Cloud Functions.** Functions need Firebase's paid plan. Workers AI has a free daily quota, and no AI key reaches the app.
 - **The phone writes the film pool, not the Worker.** This keeps Firestore credentials out of the Worker. The cost is that a participant can write any pool into their own room.
-- **The model suggests, TMDB decides.** Every suggested film is looked up on TMDB, and films with too few votes for the chosen taste are only used when fewer than four others are left.
+- **The model suggests, TMDB decides.** Every suggested film must be in the list of the chosen platforms or, without platforms, be found on TMDB. Films with too few votes for the chosen taste are only used when fewer than four others are left.
 - **Services throw translation keys.** `AppError.code` is a key in `src/i18n/strings.js`, so screens choose the language.
 - **Dark theme only.** All colours live in `src/constants/Colors.js`; `npm run check:theme` fails on a hex or rgb colour anywhere else.
 - **Motion runs on the UI thread.** The deck and the match use Reanimated shared values, so they stay smooth while React renders. Shared springs and transitions live in `src/constants/motion.js`.

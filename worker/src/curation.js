@@ -1,7 +1,7 @@
 // Pure helpers for the AI curation pipeline (no network) so they can be unit-tested.
 
 const POOL_SIZE = 8;
-const MIN_POOL_SIZE = 4;
+export const MIN_POOL_SIZE = 4;
 const QUOTA = { userA: 2, userB: 2, common: 4 };
 // More than the quota, so the popularity filter still leaves a full pool.
 const CANDIDATES = { userA: 3, userB: 3, common: 6 };

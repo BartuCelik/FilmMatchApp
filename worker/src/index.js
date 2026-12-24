@@ -9,6 +9,7 @@ import {
   toPoolItem,
   finalizePool,
   minVotesFor,
+  MIN_POOL_SIZE,
   MIN_VOTES,
   pickAvailability,
   catalogEntry,
@@ -51,7 +52,7 @@ async function resolveOnTmdb(env, pick, language) {
 }
 
 /**
- * Films on the chosen platforms: the best known ones and some random pages, so that rooms differ.
+ * Films on the chosen platforms (`widened` if few are well known): the best known ones and some random pages, so that rooms differ.
  * The model picks from these, because few of the films it thinks of itself are on one platform.
  */
 async function fetchCatalog(env, { platforms, region }, minVotes, language) {
@@ -67,15 +68,21 @@ async function fetchCatalog(env, { platforms, region }, minVotes, language) {
     });
   let votes = minVotes;
   let first = await fetchPage(1, votes);
-  if (first.total_results < MIN_CATALOG_SIZE) {
+  const widened = first.total_results < MIN_CATALOG_SIZE;
+  if (widened) {
     votes = MIN_VOTES.arthouse;
     first = await fetchPage(1, votes);
   }
   const otherPages = shuffle(Array.from({ length: first.total_pages - 1 }, (_, i) => i + 2));
   const others = await Promise.all(
-    otherPages.slice(0, CATALOG_PAGES - 1).map((page) => fetchPage(page, votes)),
+    otherPages
+      .slice(0, CATALOG_PAGES - 1)
+      .map((page) => fetchPage(page, votes).catch(() => ({ results: [] }))),
   );
-  return [first, ...others].flatMap(({ results }) => results);
+  const films = [first, ...others].flatMap(({ results }) => results);
+  // Asking the model would only waste quota.
+  if (films.length < MIN_POOL_SIZE) throw new Error(`Only ${films.length} films on ${platforms}`);
+  return { films, widened };
 }
 
 /** One quick failure is usually a hiccup of the model; the app gives up after 60 s (#47). */
@@ -136,7 +143,9 @@ async function buildPool(env, signals, locale, availability) {
   const catalog =
     availability &&
     (await fetchCatalog(env, availability, minVotesFor('common', signals), language));
-  const request = catalog ? { ...signals, availableFilms: catalog.map(catalogEntry) } : signals;
+  const request = catalog
+    ? { ...signals, availableFilms: catalog.films.map(catalogEntry) }
+    : signals;
   const picks = await askForPicks(env, {
     messages: [
       { role: 'system', content: curatorSystem(locale) },
@@ -147,11 +156,11 @@ async function buildPool(env, signals, locale, availability) {
   });
   const found = await resolveAll(picks, async (pick) => {
     if (!catalog) return resolveOnTmdb(env, pick, language);
-    const movie = findInCatalog(catalog, pick);
+    const movie = findInCatalog(catalog.films, pick);
     return movie && toPoolItem(pick, movie);
   });
-  // The catalog is chosen by votes already.
-  const popular = catalog
+  // A widened catalog has lesser known films on purpose.
+  const popular = catalog?.widened
     ? found
     : found.filter((item) => item.voteCount >= minVotesFor(item.source, signals));
   const obscure = found.filter((item) => !popular.includes(item));
