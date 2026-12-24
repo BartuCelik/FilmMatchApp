@@ -1,4 +1,6 @@
 import axios from 'axios';
+import { ALL_TMDB_IDS } from '../constants/platforms';
+import { DEFAULT_REGION, deviceRegion } from './deviceRegion';
 import { AppError } from './errors';
 
 const API_KEY = process.env.EXPO_PUBLIC_TMDB_API_KEY;
@@ -6,8 +8,6 @@ const BASE_URL = 'https://api.themoviedb.org/3';
 const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
 const SMALL_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w92';
 const REQUEST_TIMEOUT_MS = 10000;
-const WATCH_REGION = 'TR';
-const FALLBACK_WATCH_REGION = 'US';
 const MIN_VOTES = 200;
 const DECK_PAGES = 5;
 const PAGE_SIZE = 20;
@@ -68,29 +68,40 @@ const fillOverviews = async (results, fetchEnglish) => {
 const isoDate = (daysAgo = 0) => new Date(Date.now() - daysAgo * DAY_MS).toISOString().slice(0, 10);
 
 /** Released titles that can be watched at home, on one of the platforms if any are chosen. */
-const homeFilters = (type, platforms) => ({
+const homeFilters = (type, region, platforms) => ({
   'vote_count.gte': MIN_VOTES,
-  watch_region: WATCH_REGION,
+  watch_region: region,
   with_watch_monetization_types: 'flatrate|free|ads|rent|buy',
-  ...(platforms.length > 0 ? { with_watch_providers: platforms.join('|') } : {}),
+  ...(platforms.length > 0
+    ? { with_watch_providers: platforms.map((id) => ALL_TMDB_IDS[id] ?? id).join('|') }
+    : {}),
   [type === 'tv' ? 'first_air_date.lte' : 'primary_release_date.lte']: isoDate(),
 });
 
-/** New films that opened in cinemas here lately; TMDB does not know when a run ends. */
-const cinemaFilters = () => ({
-  region: WATCH_REGION,
+/** New films that opened in the country's cinemas lately; TMDB does not know when a run ends. */
+const cinemaFilters = (region) => ({
+  region,
   with_release_type: '2|3',
   'release_date.gte': isoDate(CINEMA_RUN_DAYS),
   'release_date.lte': isoDate(),
   'primary_release_date.gte': isoDate(NEW_FILM_DAYS),
 });
 
-/** The titles to swipe. Both phones of a room get the same ones, so votes match. */
-export const fetchDeck = async (mode, locale, sessionId, platforms = []) => {
+/**
+ * The titles to swipe. Both phones of a room get the same ones, so votes match; that is why
+ * `region` is the country of the room, not of the phone.
+ */
+export const fetchDeck = async (
+  mode,
+  locale,
+  sessionId,
+  { platforms = [], region = DEFAULT_REGION } = {},
+) => {
   try {
     if (!API_KEY) throw new Error('EXPO_PUBLIC_TMDB_API_KEY is not set');
     const type = mode === 'tv' ? 'tv' : 'movie';
-    const filters = mode === 'cinema' ? cinemaFilters() : homeFilters(type, platforms);
+    const filters =
+      mode === 'cinema' ? cinemaFilters(region) : homeFilters(type, region, platforms);
     const fetchPage = (page, language = languageOf(locale)) =>
       request(`/discover/${type}`, {
         language,
@@ -134,13 +145,9 @@ export const searchFilms = async (query, locale) => {
   }
 };
 
-/** Every provider once, with those of the subscription first. */
+/** Every provider in this phone's country once, with those of the subscription first. */
 const providersOf = (results) => {
-  const {
-    flatrate = [],
-    rent = [],
-    buy = [],
-  } = results?.[WATCH_REGION] || results?.[FALLBACK_WATCH_REGION] || {};
+  const { flatrate = [], rent = [], buy = [] } = results?.[deviceRegion()] ?? {};
   return [...new Set([...flatrate, ...rent, ...buy].map((provider) => provider.provider_name))];
 };
 

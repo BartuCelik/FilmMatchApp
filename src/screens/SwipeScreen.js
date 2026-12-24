@@ -32,12 +32,13 @@ export default function SwipeScreen({ navigation }) {
   const participants = session?.participants ?? [];
 
   const { movies, loading, failed, retry } = useDeck({
-    // The room decides the mode and the platforms, so nothing is fetched before it is known.
+    // The room decides the mode, the platforms and the country, so nothing is fetched before it is known.
     ready: Boolean(session),
     sessionId,
     mode: session?.selectedMode ?? 'movie',
     locale,
     platforms: session?.platforms,
+    region: session?.region,
     moviePool: session?.moviePool,
   });
   const { matchedMovies, partnerDone, offline, newMatch, dismissNewMatch } = useMatches({

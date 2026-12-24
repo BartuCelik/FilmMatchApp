@@ -114,6 +114,18 @@ it('shares the chosen platforms between both phones', async () => {
   expect(fakeFirestore.read('sessions/room').platforms).toEqual([337]);
 });
 
+it.each([
+  ['TR', true],
+  ['DE', false],
+  [undefined, true],
+])('for a room in %s, offers the Turkish platforms: %s', async (region, offered) => {
+  await openRoom(region ? { region } : {});
+
+  expect(screen.queryByRole('checkbox', { name: 'TOD' }) !== null).toBe(offered);
+  expect(screen.getByRole('checkbox', { name: 'Netflix' })).toBeTruthy();
+  expect(screen.getByText(t.swipe_source)).toBeTruthy();
+});
+
 it('ignores a platform that arrives after the mode was chosen, so the list stays the same', async () => {
   await openRoom({ selectedMode: 'movie', platforms: [8] });
   await setSessionPlatform('room', 337, true);

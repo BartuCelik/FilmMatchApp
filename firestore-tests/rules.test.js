@@ -37,6 +37,7 @@ const newRoom = (extra = {}) => ({
   createdAt: serverTimestamp(),
   expiresAt: Timestamp.fromMillis(Date.now() + 24 * HOUR),
   avatars: { host: 'a1' },
+  region: 'TR',
   ...extra,
 });
 const seed = (extra) =>

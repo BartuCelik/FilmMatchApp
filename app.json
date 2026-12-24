@@ -30,7 +30,8 @@
           "backgroundColor": "#0D0E14",
           "imageWidth": 180
         }
-      ]
+      ],
+      "expo-localization"
     ]
   }
 }

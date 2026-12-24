@@ -353,10 +353,12 @@ it('does not count a drag of the next film for the film a failed vote returns to
 
 it('loads the list once for the platforms of the room, in any order', async () => {
   fetchDeck.mockResolvedValueOnce([heat]);
-  await openRoom({ selectedMode: 'movie', platforms: [8, 337] });
+  await openRoom({ region: 'DE', selectedMode: 'movie', platforms: [8, 337] });
   await act(async () => fakeFirestore.update('sessions/room', { platforms: [337, 8] }));
 
-  expect(fetchDeck.mock.calls).toEqual([['movie', 'tr', 'room', ['337', '8']]]);
+  expect(fetchDeck.mock.calls).toEqual([
+    ['movie', 'tr', 'room', { platforms: ['337', '8'], region: 'DE' }],
+  ]);
 });
 
 it('offers to load the films again when they could not be loaded', async () => {

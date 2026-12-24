@@ -4,13 +4,21 @@ import { Colors } from '../../constants/Colors';
 import { SCREEN_MARGIN } from '../../constants/layout';
 import { PLATFORMS } from '../../constants/platforms';
 import { useI18n } from '../../hooks/useI18n';
+import { DEFAULT_REGION } from '../../services/deviceRegion';
 import { AlertStrip } from '../common/AlertStrip';
 import { AppText } from '../common/AppText';
 import { TicketRow } from '../ticket/TicketRow';
 
 const MODES = ['ai', 'movie', 'tv', 'cinema'];
 
-export function ModeChoice({ platforms, pressedMode, error, onSelectMode, onTogglePlatform }) {
+export function ModeChoice({
+  region = DEFAULT_REGION,
+  platforms,
+  pressedMode,
+  error,
+  onSelectMode,
+  onTogglePlatform,
+}) {
   const { t } = useI18n();
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -28,23 +36,28 @@ export function ModeChoice({ platforms, pressedMode, error, onSelectMode, onTogg
         style={styles.platforms}
         contentContainerStyle={styles.platformsContent}
       >
-        {PLATFORMS.map(({ id, name }) => {
-          const chosen = platforms.includes(id);
-          return (
-            <Pressable
-              key={id}
-              style={[styles.platform, chosen && styles.platformChosen]}
-              onPress={() => onTogglePlatform(id)}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: chosen }}
-            >
-              <AppText variant="strong" style={chosen && styles.platformTextChosen}>
-                {name}
-              </AppText>
-            </Pressable>
-          );
-        })}
+        {PLATFORMS.filter((platform) => !platform.region || platform.region === region).map(
+          ({ id, name }) => {
+            const chosen = platforms.includes(id);
+            return (
+              <Pressable
+                key={id}
+                style={[styles.platform, chosen && styles.platformChosen]}
+                onPress={() => onTogglePlatform(id)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: chosen }}
+              >
+                <AppText variant="strong" style={chosen && styles.platformTextChosen}>
+                  {name}
+                </AppText>
+              </Pressable>
+            );
+          },
+        )}
       </ScrollView>
+      <AppText variant="caption" style={styles.source}>
+        {t('swipe_source')}
+      </AppText>
       {error ? <AlertStrip message={error} style={styles.error} /> : null}
 
       <View style={styles.modes}>
@@ -81,6 +94,7 @@ const styles = StyleSheet.create({
   },
   platformChosen: { backgroundColor: Colors.accent },
   platformTextChosen: { color: Colors.ink },
+  source: { marginTop: 8 },
   error: { marginTop: 16 },
   modes: { marginTop: 22, gap: 12 },
 });

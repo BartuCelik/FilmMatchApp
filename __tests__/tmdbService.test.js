@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getLocales } from 'expo-localization';
 
 jest.mock('axios', () => ({ __esModule: true, default: { get: jest.fn() } }));
 
@@ -10,6 +11,7 @@ const loadService = (apiKey = 'test-key') => {
   let service;
   jest.isolateModules(() => {
     jest.doMock('axios', () => ({ __esModule: true, default: axios }));
+    jest.doMock('expo-localization', () => ({ getLocales }));
     service = require('../src/services/tmdbService');
   });
   return service;
@@ -94,11 +96,13 @@ describe('fetchDeck', () => {
   it('filters by any of the chosen platforms', async () => {
     respondWith({ '/discover/movie': pageOf([]) });
     const { fetchDeck } = loadService();
-    await fetchDeck('movie', 'en', 'room', [8, 337]);
+    await fetchDeck('movie', 'en', 'room', { platforms: [8, 119], region: 'DE' });
     await fetchDeck('movie', 'en', 'room');
     const [chosen, none] = axios.get.mock.calls.map(([, { params }]) => params);
 
-    expect(chosen.with_watch_providers).toBe('8|337');
+    // Prime Video has two ids; which one counts depends on the country.
+    expect(chosen).toMatchObject({ with_watch_providers: '8|119|9', watch_region: 'DE' });
+    expect(none.watch_region).toBe('TR');
     expect(none).not.toHaveProperty('with_watch_providers');
   });
 
@@ -116,16 +120,16 @@ describe('fetchDeck', () => {
     }));
     const { fetchDeck } = loadService();
     for (const room of ['a', 'b', 'c', 'd', 'e']) {
-      await expect(fetchDeck('movie', 'en', room, [11])).resolves.toHaveLength(20);
+      await expect(fetchDeck('movie', 'en', room, { platforms: [11] })).resolves.toHaveLength(20);
     }
   });
 
-  it('asks for new films in Turkish cinemas, whatever the platforms', async () => {
+  it('asks for new films in the cinemas of the country, whatever the platforms', async () => {
     respondWith({ '/discover/movie': pageOf([]) });
-    await loadService().fetchDeck('cinema', 'en', 'room', [8]);
+    await loadService().fetchDeck('cinema', 'en', 'room', { platforms: [8], region: 'DE' });
     const { params } = axios.get.mock.calls[0][1];
 
-    expect(params).toMatchObject({ page: 1, region: 'TR', with_release_type: '2|3' });
+    expect(params).toMatchObject({ page: 1, region: 'DE', with_release_type: '2|3' });
     expect(params['release_date.lte']).toBe(new Date().toISOString().slice(0, 10));
     expect(params).not.toHaveProperty('with_watch_providers');
   });
@@ -242,13 +246,19 @@ describe('fetchFilmDetails', () => {
     expect(axios.get).toHaveBeenCalledTimes(1);
   });
 
-  it('falls back to US providers when Turkey has none', async () => {
+  it("shows the providers of the phone's country, and none when it has no data", async () => {
     respondWith({
       '/tv/7': { 'watch/providers': { results: { US: { flatrate: [provider('U')] } } } },
     });
 
-    const details = await loadService().fetchFilmDetails('tv', 7, 'tr');
-    expect(details).toMatchObject({ year: null, minutes: null, cast: [], providers: ['U'] });
+    const inTurkey = await loadService().fetchFilmDetails('tv', 7, 'tr');
+    expect(inTurkey).toMatchObject({ year: null, minutes: null, cast: [], providers: [] });
+
+    getLocales.mockReturnValueOnce([{ languageCode: 'tr', regionCode: 'US' }]);
+    const service = loadService();
+    await expect(service.fetchFilmDetails('tv', 7, 'tr')).resolves.toMatchObject({
+      providers: ['U'],
+    });
   });
 
   it('is null when the request fails', async () => {
