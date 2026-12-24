@@ -22,6 +22,7 @@ const navigation = { replace: jest.fn(), dispatch: jest.fn() };
 const openAs = async (uid, room) => {
   signInAs(uid);
   fakeFirestore.write('sessions/room', {
+    hostId: 'host',
     participants: ['host', 'partner'],
     sessionStatus: 'active',
     selectedMode: 'ai',
