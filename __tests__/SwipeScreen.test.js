@@ -1,4 +1,5 @@
 import React from 'react';
+import { Alert } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
@@ -7,6 +8,7 @@ import * as voteService from '../src/services/voteService';
 import { fetchDeck, fetchFilmDetails } from '../src/services/tmdbService';
 import { clearSessionParams, setSessionParams } from '../src/store/sessionStore';
 import { STRINGS } from '../src/i18n/strings';
+import { pressInAlert } from '../test-utils/alerts';
 import { signInAs } from '../test-utils/fakeAuth';
 import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
 import { renderScreen } from '../test-utils/renderScreen';
@@ -250,8 +252,23 @@ it('lists the matches at the end of the deck', async () => {
   expect(screen.getByText('Heat')).toBeTruthy();
   expect(screen.queryByText('Alien')).toBeNull();
 
+  // The partner has finished too and may still be reading the list, so the room stays.
   await fireEvent.press(screen.getByRole('button', { name: t.session_home }));
   expect(navigation.popToTop).toHaveBeenCalledTimes(1);
+  expect(fakeFirestore.read('sessions/room').sessionStatus).toBe('active');
+});
+
+it('asks before going home from the list while the partner is still swiping', async () => {
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await openRoom({ moviePool: [heat] });
+  await vote(t.swipe_like);
+  await fireEvent.press(screen.getByRole('button', { name: t.session_home }));
+  expect(navigation.popToTop).not.toHaveBeenCalled();
+
+  await pressInAlert(t.room_leave);
+
+  expect(navigation.popToTop).toHaveBeenCalledTimes(1);
+  expect(fakeFirestore.read('sessions/room').sessionStatus).toBe('completed');
 });
 
 it('opens the list from a match and leads back to the same film', async () => {

@@ -1,11 +1,14 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+import { STRINGS } from '../src/i18n/strings';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import { useLiveSession } from '../src/hooks/useLiveSession';
 import { getSessionParams, setSessionParams } from '../src/store/sessionStore';
+import { pressInAlert } from '../test-utils/alerts';
 import { signInAs } from '../test-utils/fakeAuth';
 import { fakeFirestore } from '../test-utils/fakeFirestore';
 
-const navigation = { dispatch: jest.fn() };
+const navigation = { dispatch: jest.fn(), popToTop: jest.fn() };
 
 const openRoom = async (sessionId = 'room') => {
   const view = await renderHook((props) => useLiveSession(navigation, props.sessionId), {
@@ -26,7 +29,7 @@ beforeEach(() => {
 it('follows the room with one subscription until the screen closes', async () => {
   fakeFirestore.write('sessions/room', { sessionStatus: 'active' });
   const { result, unmount } = await openRoom();
-  expect(result.current).toEqual({ session: { sessionStatus: 'active' }, loading: false });
+  expect(result.current).toMatchObject({ session: { sessionStatus: 'active' }, loading: false });
 
   await act(async () => fakeFirestore.update('sessions/room', { selectedMode: 'tv' }));
   expect(result.current.session.selectedMode).toBe('tv');
@@ -41,14 +44,14 @@ it('keeps loading, without ending the room, until the server has answered', asyn
   fakeFirestore.setOffline(true);
   const { result } = await openRoom();
 
-  expect(result.current).toEqual({ session: null, loading: true });
+  expect(result.current).toMatchObject({ session: null, loading: true });
   expect(navigation.dispatch).not.toHaveBeenCalled();
 });
 
 it('is not loading without a room', async () => {
   const { result } = await openRoom(null);
 
-  expect(result.current).toEqual({ session: null, loading: false });
+  expect(result.current).toMatchObject({ session: null, loading: false });
 });
 
 it("does not show the previous room's data after switching rooms", async () => {
@@ -57,7 +60,7 @@ it("does not show the previous room's data after switching rooms", async () => {
   await act(async () => fakeFirestore.setOffline(true));
   await rerender({ sessionId: 'other' });
 
-  expect(result.current).toEqual({ session: null, loading: true });
+  expect(result.current).toMatchObject({ session: null, loading: true });
 });
 
 it.each([
@@ -84,6 +87,20 @@ it.each([
       routes: [{ name: 'Home' }, { name: 'RoomEnded', params: { reason, isHost: true } }],
     },
   });
+});
+
+it('does not blame the partner when the question outlived its screen', async () => {
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  fakeFirestore.write('sessions/room', { participants: ['me', 'partner'] });
+  const { result } = await openRoom();
+  await act(async () => result.current.leave());
+  // The partner chose a mode meanwhile, so the next screen opened behind the question.
+  await openRoom();
+  await pressInAlert(STRINGS.tr.room_leave);
+
+  expect(fakeFirestore.read('sessions/room').isDisbanded).toBe(true);
+  expect(navigation.popToTop).toHaveBeenCalledTimes(1);
+  expect(navigation.dispatch).not.toHaveBeenCalled();
 });
 
 it('tells the guest apart from the host when the room ends', async () => {

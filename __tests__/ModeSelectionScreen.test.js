@@ -1,10 +1,11 @@
 import React from 'react';
-import { Share } from 'react-native';
+import { Alert, BackHandler, Share } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import ModeSelectionScreen from '../src/screens/ModeSelectionScreen';
 import { clearSessionParams, setSessionParams } from '../src/store/sessionStore';
 import { setSessionPlatform } from '../src/services/sessionService';
 import { STRINGS } from '../src/i18n/strings';
+import { pressInAlert } from '../test-utils/alerts';
 import { signInAs } from '../test-utils/fakeAuth';
 import { fakeFirestore } from '../test-utils/fakeFirestore';
 import { press, renderScreen } from '../test-utils/renderScreen';
@@ -149,9 +150,59 @@ it('does not move on to the films of a room that has ended', async () => {
   expect(navigation.dispatch).toHaveBeenCalledTimes(1);
 });
 
-it('has a button that says it leaves the room', async () => {
-  await openRoom();
-  await fireEvent.press(screen.getByRole('button', { name: t.room_leave }));
+describe('leaving the room', () => {
+  const leave = () => fireEvent.press(screen.getByRole('button', { name: t.room_leave }));
+  const room = () => fakeFirestore.read('sessions/room');
 
-  expect(navigation.popToTop).toHaveBeenCalledTimes(1);
+  beforeEach(() => jest.spyOn(Alert, 'alert').mockImplementation(() => {}));
+
+  it('asks first, then ends the room for both without telling this person that it ended', async () => {
+    await openRoom();
+    await leave();
+    expect(Alert.alert).toHaveBeenCalledWith(t.leave_title, t.leave_body, expect.any(Array));
+    expect(navigation.popToTop).not.toHaveBeenCalled();
+
+    await pressInAlert(t.room_leave);
+
+    expect(room()).toMatchObject({ sessionStatus: 'completed', isDisbanded: true });
+    expect(navigation.popToTop).toHaveBeenCalledTimes(1);
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('stays when the question is cancelled', async () => {
+    await openRoom();
+    await leave();
+    await pressInAlert(t.leave_cancel);
+
+    expect(room().sessionStatus).toBe('active');
+    expect(navigation.popToTop).not.toHaveBeenCalled();
+  });
+
+  it('does not ask while nobody else is in the room, but closes it', async () => {
+    await openRoom({ participants: ['host'], sessionStatus: 'waiting_for_partner' });
+    await leave();
+
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(room().sessionStatus).toBe('completed');
+    expect(navigation.popToTop).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing more when the partner has left while the question was open', async () => {
+    await openRoom();
+    await leave();
+    await act(async () => fakeFirestore.update('sessions/room', { sessionStatus: 'completed' }));
+    await pressInAlert(t.room_leave);
+
+    expect(navigation.dispatch).toHaveBeenCalledTimes(1);
+    expect(navigation.popToTop).not.toHaveBeenCalled();
+  });
+
+  it("asks when Android's back button is pressed", async () => {
+    const spy = jest.spyOn(BackHandler, 'addEventListener');
+    await openRoom();
+    const [, goBack] = spy.mock.calls.at(-1);
+    await act(async () => expect(goBack()).toBe(true));
+
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+  });
 });

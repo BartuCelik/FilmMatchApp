@@ -18,6 +18,7 @@ import { useSwiping } from '../components/swipe/useSwiping';
 import { Colors } from '../constants/Colors';
 import { SCREEN_MARGIN } from '../constants/layout';
 import { stepIn } from '../constants/motion';
+import { useBackButton } from '../hooks/useBackButton';
 import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { getCurrentUserId } from '../services/authService';
@@ -27,7 +28,7 @@ export default function SwipeScreen({ navigation }) {
   const { sessionId } = useSessionParams();
   const userId = getCurrentUserId();
   const { t, locale } = useI18n();
-  const { session, loading: loadingSession } = useLiveSession(navigation, sessionId);
+  const { session, loading: loadingSession, leave } = useLiveSession(navigation, sessionId);
   const participants = session?.participants ?? [];
 
   const { movies, loading, failed, retry } = useDeck({
@@ -61,7 +62,9 @@ export default function SwipeScreen({ navigation }) {
     setListOpen(true);
   };
 
-  const leave = () => navigation.popToTop();
+  // Once both have finished, the partner may still be reading the list.
+  const goHome = () => leave({ endRoom: !(deckDone && partnerDone) });
+  useBackButton(goHome);
   const isHost = session?.hostId === userId;
   const swiping = movies.length > 0 && !deckLeft && !listOpen;
 
@@ -78,7 +81,7 @@ export default function SwipeScreen({ navigation }) {
             movies={matchedMovies}
             partnerDone={partnerDone}
             onContinue={deckDone ? undefined : () => setListOpen(false)}
-            onLeave={leave}
+            onLeave={goHome}
           />
         </Animated.View>
       );
@@ -114,7 +117,7 @@ export default function SwipeScreen({ navigation }) {
         >
           <RoomHeader
             leavesRoom
-            onBack={leave}
+            onBack={goHome}
             title={swiping ? `${Math.min(currentIndex + 1, movies.length)} / ${movies.length}` : ''}
           >
             {session ? <People isHost={isHost} /> : null}
