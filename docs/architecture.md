@@ -16,6 +16,7 @@ phone A ──┐                         ┌── phone B
 3. "Pick for Us" first asks each person, once per phone, to let an AI service read the answers. If one declines, both move on to films or series. Then either phone may start the film generation once the server has both answers. A transaction lets only one of them claim it.
 4. Each person writes only their own vote document. A match is worked out on each phone by comparing the two.
 5. Leaving a room ends it for both, and the other phone says so. Once both have finished the deck, each just goes home, because the other may still be reading the list.
+6. A new round is a new room, so votes and answers start empty. `nextSessionId` in the old room makes the second person join the room the first one created.
 6. A room stops accepting its code after 24 hours. Firestore deletes it only if the TTL policy in `firestore.indexes.json` is deployed, which needs billing enabled.
 
 `aiStatus` moves from `idle` to `generating`, then to `ready`, `error` (retry allowed), `failed` (three attempts used) or `limit` (daily AI quota reached). A room that has been `generating` for 90 seconds counts as stalled and can be claimed again. A result is stored only if the phone still owns the generation.

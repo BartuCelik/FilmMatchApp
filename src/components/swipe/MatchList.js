@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Colors } from '../../constants/Colors';
 import { paletteOf } from '../../constants/filmPalette';
 import { useI18n } from '../../hooks/useI18n';
+import { AlertStrip } from '../common/AlertStrip';
 import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
 import { TicketPaper } from '../ticket/TicketPaper';
@@ -35,8 +36,11 @@ function MatchRow({ movie }) {
   );
 }
 
-/** The films both people want to watch. `onContinue` is left out once the deck is finished. */
-export function MatchList({ movies, partnerDone, onContinue, onLeave }) {
+/**
+ * The films both people want to watch. `onContinue` is left out once the deck is finished; another
+ * round can start when both have finished.
+ */
+export function MatchList({ movies, partnerDone, nextRound, onContinue, onLeave }) {
   const { t } = useI18n();
   return (
     <View style={styles.list}>
@@ -53,7 +57,25 @@ export function MatchList({ movies, partnerDone, onContinue, onLeave }) {
       {onContinue ? (
         <AppButton title={t('swipe_keep_swiping')} onPress={onContinue} />
       ) : (
-        <AppButton title={t('session_home')} onPress={onLeave} />
+        <View style={styles.buttons}>
+          {nextRound.error ? <AlertStrip message={t('round_failed')} /> : null}
+          {nextRound.partnerStarted ? (
+            <AppText style={styles.partnerStarted}>{t('round_partner_started')}</AppText>
+          ) : null}
+          {partnerDone ? (
+            <AppButton
+              title={t('round_new')}
+              onPress={nextRound.start}
+              loading={nextRound.starting}
+            />
+          ) : null}
+          <AppButton
+            title={t('session_home')}
+            variant={partnerDone ? 'secondary' : 'primary'}
+            onPress={onLeave}
+            disabled={nextRound.starting}
+          />
+        </View>
       )}
     </View>
   );
@@ -62,6 +84,8 @@ export function MatchList({ movies, partnerDone, onContinue, onLeave }) {
 const styles = StyleSheet.create({
   list: { flex: 1, paddingBottom: 12 },
   content: { gap: 14, paddingTop: 22, paddingBottom: 22 },
+  buttons: { gap: 10 },
+  partnerStarted: { textAlign: 'center' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

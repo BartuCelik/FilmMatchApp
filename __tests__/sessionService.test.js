@@ -6,8 +6,10 @@ import {
   joinMatchSession,
   leaveAiMode,
   setSessionSelectedMode,
+  startNextRound,
   subscribeToSession,
 } from '../src/services/sessionService';
+import { pageForRoom } from '../src/services/tmdbService';
 import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
 
 const session = (id) => fakeFirestore.read(`sessions/${id}`);
@@ -178,5 +180,56 @@ describe('choosing a mode', () => {
     await leaveAiMode('room', 'movie');
 
     expect(session('room').selectedMode).toBe('ai');
+  });
+});
+
+describe('another round', () => {
+  beforeEach(() =>
+    fakeFirestore.write('sessions/room', {
+      participants: ['host', 'partner'],
+      sessionStatus: 'active',
+      selectedMode: 'movie',
+    }),
+  );
+  const rooms = () => fakeFirestore.list('sessions').filter(({ id }) => id !== 'room');
+
+  it('brings both people to one new empty room, even when they press at once', async () => {
+    const [first, second] = await Promise.all([
+      startNextRound('room', 'partner'),
+      startNextRound('room', 'host'),
+    ]);
+
+    expect(first.sessionId).toBe(second.sessionId);
+    expect(rooms()).toHaveLength(1);
+    expect(rooms()[0]).toMatchObject({
+      participants: ['partner', 'host'],
+      sessionStatus: 'active',
+    });
+    expect(rooms()[0]).not.toHaveProperty('selectedMode');
+    expect(first.code).toBe(rooms()[0].code);
+  });
+
+  it('gets other popular films than the round before', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      fakeFirestore.update('sessions/room', { nextSessionId: null });
+      const { sessionId } = await startNextRound('room', 'host');
+      expect(pageForRoom(sessionId)).not.toBe(pageForRoom('room'));
+    }
+  });
+
+  it('creates a room when the partner has already left theirs', async () => {
+    await startNextRound('room', 'partner');
+    fakeFirestore.failNext('updateDoc', Object.assign(new Error(), { code: 'permission-denied' }));
+    const { sessionId, code } = await startNextRound('room', 'host');
+
+    expect(session('room').nextSessionId).toBe(sessionId);
+    expect(session(sessionId)).toMatchObject({ code, participants: ['host'] });
+  });
+
+  it('fails without a connection instead of waiting', async () => {
+    fakeFirestore.setOffline(true);
+
+    await expect(startNextRound('room', 'host')).rejects.toThrow('unavailable');
+    expect(rooms()).toHaveLength(0);
   });
 });

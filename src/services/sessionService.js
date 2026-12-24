@@ -17,6 +17,7 @@ import { isAiGenerationStopped, toMillis } from './curationService';
 import { deviceRegion } from './deviceRegion';
 import { AppError } from './errors';
 import { db } from './firebaseConfig';
+import { pageForRoom } from './tmdbService';
 
 /** Room lifetime: after this the code stops working and Firestore TTL deletes the room (#25). */
 export const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -53,38 +54,75 @@ const generateUniqueCode = async () => {
   throw new AppError('home_create_error');
 };
 
+const newRoom = (hostId, code) => ({
+  code,
+  hostId,
+  participants: [hostId],
+  sessionStatus: 'waiting_for_partner',
+  aiStatus: 'idle',
+  createdAt: serverTimestamp(),
+  expiresAt: Timestamp.fromMillis(Date.now() + SESSION_TTL_MS),
+  avatars: { [hostId]: AVATAR_ID },
+  // Decides which platforms and cinemas the shared list is for.
+  region: deviceRegion(),
+});
+
 export const createMatchSession = async (hostId) => {
   const sessionCode = await generateUniqueCode();
-
-  const sessionData = {
-    code: sessionCode,
-    hostId,
-    participants: [hostId],
-    sessionStatus: 'waiting_for_partner',
-    aiStatus: 'idle',
-    createdAt: serverTimestamp(),
-    expiresAt: Timestamp.fromMillis(Date.now() + SESSION_TTL_MS),
-    avatars: { [hostId]: AVATAR_ID },
-    // Decides which platforms and cinemas the shared list is for.
-    region: deviceRegion(),
-  };
-
-  const docRef = await addDoc(collection(db, 'sessions'), sessionData);
+  const docRef = await addDoc(collection(db, 'sessions'), newRoom(hostId, sessionCode));
   return { sessionId: docRef.id, sessionCode };
 };
+
+const joinRoom = (sessionId, userId) =>
+  updateDoc(doc(db, 'sessions', sessionId), {
+    participants: arrayUnion(userId),
+    sessionStatus: 'active',
+    [`avatars.${userId}`]: AVATAR_ID,
+  });
 
 export const joinMatchSession = async (userId, inputCode) => {
   const [sessionDoc] = await findWaitingSessions(inputCode);
 
   if (sessionDoc) {
-    await updateDoc(doc(db, 'sessions', sessionDoc.id), {
-      participants: arrayUnion(userId),
-      sessionStatus: 'active',
-      [`avatars.${userId}`]: AVATAR_ID,
-    });
+    await joinRoom(sessionDoc.id, userId);
     return sessionDoc.id;
   }
   throw new AppError('join_not_found');
+};
+
+/** The popular films a room gets depend on its id, so the next round gets an id with others. */
+const nextRoomRef = (sessionId) => {
+  const ref = doc(collection(db, 'sessions'));
+  return pageForRoom(ref.id) === pageForRoom(sessionId) ? nextRoomRef(sessionId) : ref;
+};
+
+/**
+ * Another round is a new room, so votes and answers start empty. Whoever asks first creates it and
+ * the other one joins it. Returns what the next screen needs; only the creator gets a code.
+ */
+export const startNextRound = async (sessionId, userId) => {
+  const code = await generateUniqueCode();
+  const ref = doc(db, 'sessions', sessionId);
+  const ownRef = nextRoomRef(sessionId);
+  let closedId = null;
+  for (;;) {
+    const nextId = await runTransaction(db, async (tx) => {
+      const { nextSessionId } = (await tx.get(ref)).data() ?? {};
+      if (nextSessionId && nextSessionId !== closedId) return nextSessionId;
+      tx.set(ownRef, newRoom(userId, code));
+      tx.update(ref, { nextSessionId: ownRef.id });
+      return ownRef.id;
+    });
+    if (nextId === ownRef.id) return { sessionId: nextId, code };
+    try {
+      await joinRoom(nextId, userId);
+      return { sessionId: nextId };
+    } catch (error) {
+      // The partner has already left the room they created, so this phone creates one instead.
+      if (error.code !== 'permission-denied') throw error;
+      closedId = nextId;
+    }
+  }
 };
 
 /** Calls onData with the room, or null once the room no longer exists. */

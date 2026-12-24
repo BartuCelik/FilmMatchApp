@@ -13,6 +13,7 @@ import { MessageCard } from '../components/swipe/MessageCard';
 import { SwipeActions } from '../components/swipe/SwipeActions';
 import { useDeck } from '../components/swipe/useDeck';
 import { useMatches } from '../components/swipe/useMatches';
+import { useNextRound } from '../components/swipe/useNextRound';
 import { useStatusToast } from '../components/swipe/useStatusToast';
 import { useSwiping } from '../components/swipe/useSwiping';
 import { Colors } from '../constants/Colors';
@@ -22,10 +23,11 @@ import { useBackButton } from '../hooks/useBackButton';
 import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { getCurrentUserId } from '../services/authService';
-import { useSessionParams } from '../store/sessionStore';
+import { getSessionParams } from '../store/sessionStore';
 
 export default function SwipeScreen({ navigation }) {
-  const { sessionId } = useSessionParams();
+  // The next round changes the room of the app while this screen is still closing.
+  const [{ sessionId }] = useState(getSessionParams);
   const userId = getCurrentUserId();
   const { t, locale } = useI18n();
   const { session, loading: loadingSession, leave } = useLiveSession(navigation, sessionId);
@@ -56,6 +58,7 @@ export default function SwipeScreen({ navigation }) {
     movies,
     onProblem: (key) => showToast(t(key)),
   });
+  const nextRound = useNextRound({ session, sessionId, userId, navigation });
   const [listOpen, setListOpen] = useState(false);
 
   const openList = () => {
@@ -81,6 +84,7 @@ export default function SwipeScreen({ navigation }) {
           <MatchList
             movies={matchedMovies}
             partnerDone={partnerDone}
+            nextRound={nextRound}
             onContinue={deckDone ? undefined : () => setListOpen(false)}
             onLeave={goHome}
           />
