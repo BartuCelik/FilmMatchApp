@@ -25,7 +25,7 @@ export function useAiGeneration({ session, sessionId, userId, locale }) {
     session?.curationResponses,
   );
   const poolEmpty = !session?.moviePool?.length;
-  const isHost = !!userId && userId === session?.participants?.[0];
+  const isHost = session?.hostId === userId;
   const stale = isAiGenerationStale(session);
   // The claim never reached the server (e.g. offline), so the room itself still says 'idle'.
   const notStarted = startFailed && aiStatus === 'idle';

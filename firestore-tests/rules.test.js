@@ -37,6 +37,7 @@ const newRoom = (extra = {}) => ({
   createdAt: serverTimestamp(),
   expiresAt: Timestamp.fromMillis(Date.now() + 24 * HOUR),
   avatars: { host: 'a1' },
+  region: 'TR',
   ...extra,
 });
 const seed = (extra) =>
@@ -122,7 +123,7 @@ for (const uid of ['host', 'guest']) {
     await assertSucceeds(updateDoc(room(uid), { selectedMode: 'ai' }));
     await assertSucceeds(
       updateDoc(room(uid), {
-        [`curationResponses.${uid}`]: { energy: 50, submittedAt: serverTimestamp() },
+        [`curationResponses.${uid}`]: { taste: 'mixed', submittedAt: serverTimestamp() },
       }),
     );
     await assertSucceeds(
@@ -149,8 +150,8 @@ for (const uid of ['host', 'guest']) {
 }
 
 test("a participant cannot write the partner's entries or fixed fields", async () => {
-  await active({ curationResponses: { host: { energy: 10 } } });
-  await assertFails(updateDoc(room('guest'), { 'curationResponses.host': { energy: 90 } }));
+  await active({ curationResponses: { host: { taste: 'popular' } } });
+  await assertFails(updateDoc(room('guest'), { 'curationResponses.host': { taste: 'arthouse' } }));
   await assertFails(updateDoc(room('guest'), { 'avatars.host': 'x' }));
   await assertFails(updateDoc(room('guest'), { aiGeneratorId: 'host' }));
   for (const change of [
@@ -193,5 +194,16 @@ test('listening to a room survives its deletion by TTL', async () => {
         reject,
       );
     }),
+  );
+});
+
+test('either participant edits the shared platforms, as a short list', async () => {
+  await active();
+  await assertSucceeds(updateDoc(room('host'), { platforms: arrayUnion(8) }));
+  await assertSucceeds(updateDoc(room('guest'), { platforms: arrayUnion(337) }));
+  await assertFails(updateDoc(room('other'), { platforms: [] }));
+  await assertFails(updateDoc(room('host'), { platforms: 'netflix' }));
+  await assertFails(
+    updateDoc(room('host'), { platforms: Array.from({ length: 21 }, (_, i) => i) }),
   );
 });

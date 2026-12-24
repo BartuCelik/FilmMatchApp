@@ -1,11 +1,19 @@
 import { collection, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from './firebaseConfig';
 
-/** Calls onVotes with { [uid]: { [movieId]: 'like' | 'dislike' } }. */
+/**
+ * Calls onVotes with { [uid]: { [movieId]: 'like' | 'dislike' } } and whether the server has
+ * confirmed them. Without a connection Firestore queues votes instead of failing (#50).
+ */
 export const subscribeToVotes = (sessionId, onVotes, onError) =>
   onSnapshot(
     collection(db, 'sessions', sessionId, 'votes'),
-    (snap) => onVotes(Object.fromEntries(snap.docs.map((d) => [d.id, d.data().votes ?? {}]))),
+    { includeMetadataChanges: true },
+    (snap) =>
+      onVotes(
+        Object.fromEntries(snap.docs.map((d) => [d.id, d.data().votes ?? {}])),
+        !snap.metadata.fromCache && !snap.metadata.hasPendingWrites,
+      ),
     onError,
   );
 

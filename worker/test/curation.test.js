@@ -1,22 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pickSignals, parsePicks, toPoolItem, finalizePool, minVotesFor } from '../src/curation.js';
+import {
+  curatorSystem,
+  pickSignals,
+  parsePicks,
+  toPoolItem,
+  finalizePool,
+  minVotesFor,
+} from '../src/curation.js';
 
 test('pickSignals clamps input and fills defaults', () => {
   assert.deepEqual(
     pickSignals({
-      vibes: ['Kahkaha', 3, 'Heyecan'],
+      vibes: ['laughter', 3, 'thrill'],
       moodText: '  gerilim  ',
       taste: 'popular',
       favoriteFilm: ' Heat ',
-      redLines: ['Korku', 3],
+      redLines: ['horror', 3],
     }),
     {
-      vibes: ['Kahkaha', 'Heyecan'],
+      vibes: ['laughter', 'thrill'],
       moodText: 'gerilim',
       taste: 'popular',
       favoriteFilm: 'Heat',
-      redLines: ['Korku'],
+      redLines: ['horror'],
       redLinesText: '',
     },
   );
@@ -31,6 +38,13 @@ test('pickSignals caps the length of each vibe and red line', () => {
   });
   assert.equal(vibes[0].length, 60);
   assert.equal(redLines[0].length, 60);
+});
+
+test('the prompt explains every answer the model receives', () => {
+  const prompt = curatorSystem('tr');
+  for (const field of Object.keys(pickSignals({}))) {
+    assert.ok(prompt.includes(`\n- ${field}: `), field);
+  }
 });
 
 test('minVotesFor uses each viewer threshold and the looser one for common picks', () => {
@@ -70,11 +84,19 @@ test('parsePicks extracts JSON from fenced text', () => {
 test('toPoolItem builds client-compatible item', () => {
   const item = toPoolItem(
     { originalTitle: 'Inception', source: 'common', reason: 'r' },
-    { id: 27205, title: 'Başlangıç', overview: 'o', poster_path: '/p.jpg', vote_average: 8.4 },
+    {
+      id: 27205,
+      title: 'Başlangıç',
+      overview: 'o',
+      poster_path: '/p.jpg',
+      vote_average: 8.4,
+      genre_ids: [878],
+    },
   );
   assert.equal(item.id, 'movie-27205');
   assert.equal(item.image, 'https://image.tmdb.org/t/p/w500/p.jpg');
   assert.equal(item.title, 'Başlangıç');
+  assert.deepEqual(item.genreIds, [878]);
 });
 
 test('parsePicks throws clear error when no JSON', () => {

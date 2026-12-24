@@ -1,89 +1,75 @@
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { AlertStrip } from '../components/common/AlertStrip';
 import { AppButton } from '../components/common/AppButton';
-import { AppText } from '../components/common/AppText';
-import { WedgeBackground } from '../components/common/WedgeBackground';
+import { AiConsent } from '../components/curation/AiConsent';
 import { FavoriteFilmStep } from '../components/curation/FavoriteFilmStep';
+import { PoolStatus } from '../components/curation/PoolStatus';
+import { ProgressBar } from '../components/curation/ProgressBar';
 import { RedLinesStep } from '../components/curation/RedLinesStep';
 import { TasteStep } from '../components/curation/TasteStep';
 import { VibeStep } from '../components/curation/VibeStep';
+import { useAiConsent } from '../components/curation/useAiConsent';
 import { useAiGeneration } from '../components/curation/useAiGeneration';
+import { useCurationAnswers } from '../components/curation/useCurationAnswers';
 import { useKeyboardScroll } from '../components/curation/useKeyboardScroll';
-import { Colors } from '../constants/Colors';
+import { People } from '../components/room/People';
+import { Room } from '../components/room/Room';
+import { RoomHeader } from '../components/room/RoomHeader';
+import { FilmPalettes } from '../constants/Colors';
+import { SCREEN_MARGIN } from '../constants/layout';
+import { stepIn, stepOut } from '../constants/motion';
+import { useBackButton } from '../hooks/useBackButton';
 import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { getCurrentUserId } from '../services/authService';
-import { updateCurationResponses } from '../services/curationService';
 import { errorKey } from '../services/errors';
-import { setSessionSelectedMode } from '../services/sessionService';
-import { setSessionParams, useSessionParams } from '../store/sessionStore';
+import { leaveAiMode } from '../services/sessionService';
+import { useSessionParams } from '../store/sessionStore';
 
 const STEPS = [VibeStep, TasteStep, FavoriteFilmStep, RedLinesStep];
 
-const EMPTY_ANSWERS = {
-  vibes: [],
-  moodText: '',
-  taste: null,
-  favoriteFilm: '',
-  redLines: [],
-  redLinesText: '',
-};
+/** Two quick presses can arrive before the next render, so this stops at the first question. */
+const previousStep = (step) => Math.max(0, step - 1);
 
-function stoppedMessageKey(aiStatus, stale) {
-  if (aiStatus === 'limit') return 'curation_quota_reached';
-  if (stale) return 'curation_stalled';
-  return aiStatus === 'failed' ? 'curation_failed_final' : 'curation_failed';
-}
-
-/** Where the room goes next: films or series once AI mode was left, 'ai' once its pool is ready. */
-function matchModeOf(session) {
+/** Where the room goes next: another mode once AI mode was left, 'ai' once its pool is ready. */
+function swipeModeOf(session) {
   if (!session || session.sessionStatus === 'completed') return null;
-  if (session.selectedMode === 'movie' || session.selectedMode === 'tv') {
-    return session.selectedMode;
-  }
+  if (session.selectedMode && session.selectedMode !== 'ai') return session.selectedMode;
   return session.aiStatus === 'ready' ? 'ai' : null;
 }
 
 export default function AiCurationQuestionsScreen({ navigation }) {
   const { t, locale } = useI18n();
-  const insets = useSafeAreaInsets();
-  const { username = '', sessionId } = useSessionParams();
+  const { sessionId } = useSessionParams();
   const userId = getCurrentUserId();
-  const { session } = useLiveSession(navigation, sessionId);
+  const { session, leave } = useLiveSession(navigation, sessionId);
   const generation = useAiGeneration({ session, sessionId, userId, locale });
+  const { consent, giveConsent } = useAiConsent();
   const { scrollViewRef, onScroll, onFieldFocus } = useKeyboardScroll();
 
   const [currentStep, setCurrentStep] = useState(0);
-  const [answers, setAnswers] = useState(EMPTY_ANSWERS);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState('');
-  const [wizardDone, setWizardDone] = useState(false);
+  const { answers, changeAnswers, submit, submitting, submitted, submitErrorKey } =
+    useCurationAnswers({ sessionId, userId });
   const [switchingMode, setSwitchingMode] = useState(false);
+  const [switchErrorKey, setSwitchErrorKey] = useState(null);
 
-  // When AI mode fails, both phones move on to films or series together (#20).
-  const matchMode = matchModeOf(session);
+  // When AI mode fails (#20) or one person declines it (#37), both phones move on together.
+  const swipeMode = swipeModeOf(session);
   useEffect(() => {
-    if (!matchMode) return;
-    setSessionParams({ mode: matchMode });
-    navigation.replace('Match');
-  }, [matchMode, navigation]);
+    if (!swipeMode) return;
+    navigation.replace('Swipe');
+  }, [swipeMode, navigation]);
 
   const switchToMode = async (mode) => {
     if (switchingMode) return;
     setSwitchingMode(true);
-    setSubmitError('');
+    setSwitchErrorKey(null);
     try {
-      await setSessionSelectedMode(sessionId, mode);
+      await leaveAiMode(sessionId, mode);
     } catch (e) {
-      setSubmitError(t(errorKey(e, 'mode_save_failed')));
+      setSwitchErrorKey(errorKey(e, 'mode_save_failed'));
     } finally {
       setSwitchingMode(false);
     }
@@ -91,221 +77,107 @@ export default function AiCurationQuestionsScreen({ navigation }) {
 
   const isLastStep = currentStep === STEPS.length - 1;
 
-  const handlePrimaryPress = async () => {
-    if (!isLastStep) {
-      setCurrentStep((s) => s + 1);
+  const handlePrimaryPress = () => {
+    if (isLastStep) {
+      submit();
       return;
     }
-    if (!sessionId || !userId) {
-      setSubmitError(t('curation_save_failed'));
-      return;
-    }
-
-    setSubmitError('');
-    setSubmitting(true);
-    try {
-      await updateCurationResponses(sessionId, userId, {
-        ...answers,
-        moodText: answers.moodText.trim(),
-        favoriteFilm: answers.favoriteFilm.trim(),
-        redLinesText: answers.redLinesText.trim(),
-      });
-      setWizardDone(true);
-    } catch (e) {
-      setSubmitError(t(errorKey(e, 'curation_save_failed')));
-    } finally {
-      setSubmitting(false);
-    }
+    setCurrentStep((s) => s + 1);
+    scrollViewRef.current?.scrollTo({ y: 0, animated: false });
   };
 
   // Someone who already answered and comes back must not answer again (#14).
-  const answered = wizardDone || Boolean(userId && session?.curationResponses?.[userId]);
+  const answered = submitted || Boolean(userId && session?.curationResponses?.[userId]);
   const primaryDisabled =
     submitting ||
-    answered ||
     (currentStep === 0 && answers.vibes.length === 0 && !answers.moodText.trim()) ||
     (currentStep === 1 && !answers.taste);
+  const isHost = session?.hostId === userId;
 
-  const partnerWaiting = answered && !generation.bothAnswered;
-  const poolGenerating = answered && generation.bothAnswered && !generation.stopped;
-  const poolFailed = answered && generation.bothAnswered && generation.stopped;
-  const waitingText = partnerWaiting
-    ? t('curation_partner_waiting')
-    : poolGenerating
-      ? t('curation_generating')
-      : '';
+  const goBack = () => {
+    if (!answered && currentStep > 0) setCurrentStep(previousStep);
+    else leave();
+  };
+  useBackButton(goBack);
+
+  if (answered) {
+    return (
+      <Room palette={FilmPalettes.scifi}>
+        <RoomHeader leavesRoom onBack={goBack}>
+          <People isHost={isHost} />
+        </RoomHeader>
+        {switchErrorKey ? <AlertStrip message={t(switchErrorKey)} style={styles.error} /> : null}
+        <Animated.View style={styles.flex} entering={stepIn}>
+          <PoolStatus
+            generation={generation}
+            isHost={isHost}
+            switchingMode={switchingMode}
+            onSwitchMode={switchToMode}
+          />
+        </Animated.View>
+      </Room>
+    );
+  }
+
+  if (!consent) {
+    return (
+      <Room>
+        <RoomHeader leavesRoom onBack={goBack} />
+        {switchErrorKey ? <AlertStrip message={t(switchErrorKey)} style={styles.error} /> : null}
+        {consent === false ? (
+          <AiConsent
+            onAccept={giveConsent}
+            switchingMode={switchingMode}
+            onSwitchMode={switchToMode}
+          />
+        ) : null}
+      </Room>
+    );
+  }
 
   const Step = STEPS[currentStep];
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.root}>
-        <WedgeBackground shape="list" />
-        <KeyboardAvoidingView
-          style={styles.keyboardAvoid}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
-        >
-          <ScrollView
-            ref={scrollViewRef}
-            contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 120 }]}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            showsVerticalScrollIndicator={false}
-            scrollEventThrottle={16}
-            onScroll={onScroll}
-          >
-            <AppText variant="kicker">{t('mode_ai_title')}</AppText>
-            <AppText variant="screenTitle" style={styles.titleHero}>
-              {t('curation_title')}
-              {username ? `, ${username}` : ''}
-            </AppText>
-
-            <View style={styles.progressTrack}>
-              <View
-                style={[
-                  styles.progressFill,
-                  { width: `${((currentStep + 1) / STEPS.length) * 100}%` },
-                ]}
-              />
-            </View>
-            <AppText variant="caption" style={styles.stepMeta}>
-              {t('curation_step')} {currentStep + 1} / {STEPS.length}
-            </AppText>
-
-            <Step
-              answers={answers}
-              onChange={(changes) => setAnswers((prev) => ({ ...prev, ...changes }))}
-              onFieldFocus={onFieldFocus}
-            />
-
-            {submitError ? (
-              <AppText variant="error" style={styles.error}>
-                {submitError}
-              </AppText>
-            ) : null}
-
-            {waitingText ? (
-              <View style={styles.banner}>
-                <ActivityIndicator color={Colors.gold} />
-                <AppText variant="bodyStrong" style={styles.bannerText}>
-                  {waitingText}
-                </AppText>
-              </View>
-            ) : null}
-
-            {poolFailed ? (
-              <>
-                <AppText variant="error" style={styles.error}>
-                  {t(stoppedMessageKey(generation.aiStatus, generation.stale))}
-                </AppText>
-                {generation.canRetry ? (
-                  <AppButton
-                    title={t('curation_retry')}
-                    onPress={generation.retry}
-                    style={styles.primaryBtn}
-                  />
-                ) : null}
-                {/* A room that never started generating cannot leave AI mode, only retry. */}
-                {generation.notStarted ? null : (
-                  <View style={styles.modeSwitchRow}>
-                    <AppButton
-                      title={t('mode_movie_title')}
-                      variant="secondary"
-                      onPress={() => switchToMode('movie')}
-                      disabled={switchingMode}
-                      style={styles.modeSwitchBtn}
-                    />
-                    <AppButton
-                      title={t('mode_tv_title')}
-                      variant="secondary"
-                      onPress={() => switchToMode('tv')}
-                      disabled={switchingMode}
-                      style={styles.modeSwitchBtn}
-                    />
-                  </View>
-                )}
-              </>
-            ) : null}
-
-            <AppButton
-              title={isLastStep ? t('curation_finish') : t('curation_next')}
-              onPress={handlePrimaryPress}
-              loading={submitting}
-              disabled={primaryDisabled}
-              style={styles.primaryBtn}
-            />
-          </ScrollView>
-        </KeyboardAvoidingView>
+    <Room>
+      <RoomHeader
+        leavesRoom={currentStep === 0}
+        onBack={goBack}
+        title={`${t('curation_step')} ${currentStep + 1} / ${STEPS.length}`}
+      />
+      <View style={styles.progress}>
+        <ProgressBar value={(currentStep + 1) / STEPS.length} />
       </View>
-    </SafeAreaView>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+        <ScrollView
+          ref={scrollViewRef}
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={onScroll}
+        >
+          <Animated.View key={currentStep} entering={stepIn} exiting={stepOut}>
+            <Step answers={answers} onChange={changeAnswers} onFieldFocus={onFieldFocus} />
+          </Animated.View>
+        </ScrollView>
+        {submitErrorKey ? <AlertStrip message={t(submitErrorKey)} style={styles.error} /> : null}
+        <AppButton
+          title={isLastStep ? t('curation_finish') : t('curation_next')}
+          onPress={handlePrimaryPress}
+          loading={submitting}
+          disabled={primaryDisabled}
+          style={styles.primary}
+        />
+      </KeyboardAvoidingView>
+    </Room>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  root: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  keyboardAvoid: {
-    flex: 1,
-  },
-  scroll: {
-    flexGrow: 1,
-    paddingHorizontal: 22,
-    paddingTop: 16,
-  },
-  titleHero: {
-    marginTop: 8,
-    letterSpacing: 0.2,
-  },
-  progressTrack: {
-    marginTop: 22,
-    height: 6,
-    borderRadius: 4,
-    backgroundColor: Colors.surface2,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 4,
-    backgroundColor: Colors.accent,
-  },
-  stepMeta: {
-    marginTop: 8,
-    color: Colors.textMuted,
-  },
-  error: {
-    marginTop: 14,
-  },
-  banner: {
-    marginTop: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: Colors.surface,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  bannerText: {
-    flex: 1,
-    color: Colors.textPrimary,
-  },
-  primaryBtn: {
-    marginTop: 22,
-  },
-  modeSwitchRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 12,
-  },
-  modeSwitchBtn: {
-    flex: 1,
-  },
+  flex: { flex: 1 },
+  progress: { paddingHorizontal: SCREEN_MARGIN, paddingTop: 2 },
+  scroll: { flexGrow: 1, paddingHorizontal: SCREEN_MARGIN, paddingTop: 26, paddingBottom: 24 },
+  error: { marginHorizontal: SCREEN_MARGIN, marginTop: 10 },
+  primary: { marginHorizontal: SCREEN_MARGIN, marginVertical: 12 },
 });

@@ -5,9 +5,9 @@ A mobile app that ends the "what should we watch?" argument. Two people join the
 ## How it works
 
 1. **Start or join a session.** No sign-up: one person creates a session and shares a 6-digit code, the other joins with it. Sessions use anonymous Firebase auth.
-2. **Pick a mode.** *Movies* or *Series* pull popular titles from TMDB. *Pick for Us* ("Bize Seç") builds a pool just for the two of you.
+2. **Pick a mode.** *Movies* or *Series* pull popular titles you can watch at home from TMDB, on the platforms you choose. *In Cinemas* lists what is showing now. *Pick for Us* ("Bize Seç") builds a pool just for the two of you.
 3. **Answer four questions** (Pick for Us). Mood, how well-known the films should be, a recent favourite and deal-breakers, set by each person separately.
-4. **Get a shared pool.** A Cloudflare Worker running Workers AI (Llama 3.3 70B) picks 8 films from both sets of answers: 2 for each person's taste and 4 on common ground. Every pick is verified against TMDB, so posters, details and streaming providers are real data.
+4. **Get a shared pool.** A Cloudflare Worker running Workers AI (Llama 3.3 70B) picks up to 8 films from both sets of answers: ideally 2 for each person's taste and 4 on common ground. Every pick is looked up on TMDB, so posters, details and streaming providers are real data.
 5. **Swipe.** Each vote is written to Firestore and both phones listen to the session in real time, so a mutual like shows up on both screens as soon as it happens.
 
 ## Tech stack
@@ -18,7 +18,7 @@ A mobile app that ends the "what should we watch?" argument. Two people join the
 | Realtime    | Firebase Firestore (`onSnapshot` listeners), Firebase Auth (anonymous) |
 | AI curation | Cloudflare Worker + Workers AI (`worker/`, free tier) |
 | Movie data  | TMDB API                                          |
-| UI          | "Kadife Perde" dark theme (burgundy, velvet red, gold; DM Serif Display headings), haptic feedback, 7 languages (TR, EN, DE, ES, FR, IT, RU) |
+| UI          | "Işıklı Bilet" (lit ticket) dark theme, Reanimated and Gesture Handler for motion, haptic feedback, 6 languages (TR, EN, DE, ES, FR, IT) |
 
 No AI key ever ships in the app. One of the two phones sends both people's answers to the Worker, which picks the films and verifies them on TMDB. The design decisions behind this are in [docs/architecture.md](docs/architecture.md).
 
@@ -26,13 +26,13 @@ No AI key ever ships in the app. One of the two phones sends both people's answe
 
 ```
 src/
-  components/   Shared UI (common/, branding/) and the parts of the swipe/ and curation/ screens
-  constants/    Colors (single source: Colors.js), fonts, avatars
+  components/   Shared UI (common/, room/, ticket/) and the parts of the home/, mode/, curation/ and swipe/ screens
+  constants/    Colours and fonts (single source: Colors.js), film palettes, motion, platforms
   context/      Language preference
   hooks/        Translations, live room data
   i18n/         Translations
   navigation/   Stack navigator
-  screens/      Home, join-by-code, mode selection, curation questions, swipe
+  screens/      Home, name, join-by-code, mode selection, curation questions, swipe, room ended
   services/     Firestore rooms, votes and AI generation; TMDB client
   store/        The room this phone is in
 worker/         Cloudflare Worker: AI curation (Workers AI + TMDB)
@@ -69,7 +69,7 @@ npx expo start
 | `npm run test:worker` | Curation worker |
 | `npm run test:rules` | Firestore rules (needs Java 21+ and `npm install` in `firestore-tests/`) |
 | `npm run lint`, `npm run format:check` | Code style |
-| `npm run check:theme` | No colours outside `Colors.js`, mode labels in all 7 languages |
+| `npm run check:theme` | No hex or rgb colours outside `Colors.js` |
 
 GitHub Actions runs all of them on every pull request.
 
@@ -81,7 +81,7 @@ Personal side project, in progress. Open work is tracked in [GitHub issues](http
 - [x] Four-question curation flow
 - [x] Worker-built shared movie pool, verified on TMDB
 - [x] Real-time swiping with mutual-like detection
-- [x] "Kadife Perde" redesign
+- [x] "Işıklı Bilet" redesign
 - [x] Match screen and list of shared likes
 - [ ] Sessions for groups larger than two
 

@@ -13,14 +13,14 @@ FilmMatch, iki kişinin birlikte izleyecekleri filmi seçmesine yardım eden bir
 | Veri | Nerede tutulur | Neden |
 |------|----------------|-------|
 | Anonim kullanıcı kimliği (rastgele bir kimlik, adınız veya e-postanız değil) | Firebase Authentication (Google) | Oturumda kimin hangi oyu verdiğini ayırt etmek |
-| Oturum bilgileri: oda kodu, katılımcıların anonim kimlikleri, seçtiğiniz avatar ve mod | Cloud Firestore (Google) | İki telefonu aynı oturumda eşzamanlı tutmak |
+| Oturum bilgileri: oda kodu, katılımcıların anonim kimlikleri, seçtiğiniz avatar ve mod, telefonunuzun ayarlarından anlaşılan ülke | Cloud Firestore (Google) | İki telefonu aynı oturumda eşzamanlı tutmak |
 | "Bize Seç" cevaplarınız: ruh hali, film zevkiniz, sevdiğiniz bir film, istemediğiniz temalar ve yazdığınız serbest metin | Cloud Firestore; öneri üretmek için Cloudflare Workers AI'a gönderilir | Size ve partnerinize film önermek |
 | Film oylarınız (beğendim / geçtim) | Cloud Firestore | Karşılıklı beğenileri bulmak |
 | Dil tercihiniz | Yalnızca cihazınızda | Uygulamayı seçtiğiniz dilde göstermek |
 
 Girdiğiniz ad yalnızca cihazınızda kullanılır, sunucularımıza gönderilmez.
 
-Uygulama film bilgileri ve afişler için TMDB'ye, öneriler için Cloudflare'e bağlanır. Bu hizmetler, her internet isteğinde olduğu gibi, IP adresinizi görebilir. Cloudflare, kötüye kullanımı önlemek için IP adresini kısa süreli istek sınırı kontrolünde kullanır.
+Uygulama film bilgileri ve afişler için TMDB'ye, öneriler için Cloudflare'e bağlanır. Sevdiğiniz film sorusunda yazdığınız metin, film aramak için TMDB'ye gönderilir. Bu hizmetler, her internet isteğinde olduğu gibi, IP adresinizi görebilir. Cloudflare, kötüye kullanımı önlemek için IP adresini kısa süreli istek sınırı kontrolünde kullanır.
 
 ### Saklama süresi
 
@@ -49,14 +49,14 @@ FilmMatch helps two people pick a film to watch together. You don't need an acco
 | Data | Where it is stored | Why |
 |------|--------------------|-----|
 | Anonymous user ID (a random ID, not your name or email) | Firebase Authentication (Google) | To tell participants' votes apart |
-| Session data: room code, participants' anonymous IDs, chosen avatar and mode | Cloud Firestore (Google) | To keep both phones in sync |
+| Session data: room code, participants' anonymous IDs, chosen avatar and mode, the country your phone's settings suggest | Cloud Firestore (Google) | To keep both phones in sync |
 | Your "Pick for Us" answers: mood, film taste, a film you love, themes to avoid and any free text you type | Cloud Firestore; sent to Cloudflare Workers AI to generate suggestions | To suggest films for you and your partner |
 | Your votes (like / pass) | Cloud Firestore | To find mutual likes |
 | Your language preference | On your device only | To show the app in your language |
 
 The name you enter is used on your device only and is never sent to our servers.
 
-The app connects to TMDB for film data and posters, and to Cloudflare for suggestions. Like any internet request, these services can see your IP address. Cloudflare uses it briefly for rate limiting to prevent abuse.
+The app connects to TMDB for film data and posters, and to Cloudflare for suggestions. The text you type for your favourite film is sent to TMDB to search for it. Like any internet request, these services can see your IP address. Cloudflare uses it briefly for rate limiting to prevent abuse.
 
 ### Retention
 

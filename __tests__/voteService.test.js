@@ -1,13 +1,6 @@
 import { saveVote, subscribeToVotes } from '../src/services/voteService';
 import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
-jest.mock('firebase/app', () => ({ initializeApp: () => ({}), getApps: () => [] }));
-jest.mock('firebase/auth', () => require('../test-utils/fakeAuth'));
-jest.mock('firebase/firestore', () => require('../test-utils/fakeFirestore'));
-
 beforeEach(() => {
   fakeFirestore.reset();
 });
@@ -37,7 +30,10 @@ it("reports everyone's votes by user and passes on a lost subscription", async (
   const onError = jest.fn();
   subscribeToVotes('room', onVotes, onError);
   await saveVote({ sessionId: 'room', userId: 'me', movieId: 'movie-1', vote: 'like' });
-  expect(onVotes).toHaveBeenLastCalledWith({ me: { 'movie-1': 'like' }, partner: {} });
+  expect(onVotes).toHaveBeenLastCalledWith({ me: { 'movie-1': 'like' }, partner: {} }, true);
+
+  fakeFirestore.setOffline(true);
+  expect(onVotes).toHaveBeenLastCalledWith(expect.anything(), false);
 
   fakeFirestore.failListeners();
   expect(onError).toHaveBeenCalledTimes(1);

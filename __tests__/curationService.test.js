@@ -7,13 +7,6 @@ import {
 } from '../src/services/curationService';
 import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
-jest.mock('firebase/app', () => ({ initializeApp: () => ({}), getApps: () => [] }));
-jest.mock('firebase/auth', () => require('../test-utils/fakeAuth'));
-jest.mock('firebase/firestore', () => require('../test-utils/fakeFirestore'));
-
 const session = (id) => fakeFirestore.read(`sessions/${id}`);
 
 beforeEach(() => {
@@ -21,17 +14,18 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
 });
 
 it("saves one person's answers without touching the other's", async () => {
   fakeFirestore.write('sessions/room', { participants: ['host', 'partner'] });
-  await updateCurationResponses('room', 'host', { energy: 10 });
-  await updateCurationResponses('room', 'partner', { energy: 90 });
+  await updateCurationResponses('room', 'host', { taste: 'popular' });
+  await updateCurationResponses('room', 'partner', { taste: 'arthouse' });
 
   expect(session('room').curationResponses).toMatchObject({
-    host: { energy: 10 },
-    partner: { energy: 90 },
+    host: { taste: 'popular' },
+    partner: { taste: 'arthouse' },
   });
 });
 
@@ -71,7 +65,7 @@ describe('generating the AI pool', () => {
       participants: ['host', 'partner'],
       selectedMode: 'ai',
       aiStatus: 'idle',
-      curationResponses: { host: { energy: 10 }, partner: { energy: 90 } },
+      curationResponses: { host: { taste: 'popular' }, partner: { taste: 'arthouse' } },
       ...overrides,
     });
   };
@@ -94,8 +88,8 @@ describe('generating the AI pool', () => {
     const [url, request] = global.fetch.mock.calls[0];
     expect(url).toBe(CURATION_URL);
     expect(JSON.parse(request.body)).toEqual({
-      userA: { energy: 10 },
-      userB: { energy: 90 },
+      userA: { taste: 'popular' },
+      userB: { taste: 'arthouse' },
       locale: 'en',
     });
     expect(session('room')).toMatchObject({ aiStatus: 'ready', moviePool: pool });
@@ -173,7 +167,7 @@ describe('generating the AI pool', () => {
   });
 
   it('waits until both answers have reached the server', async () => {
-    answeredSession({ curationResponses: { host: { energy: 10 } } });
+    answeredSession({ curationResponses: { host: { taste: 'popular' } } });
     respondWith(200, { moviePool: pool });
     await generateAiPool('room', 'host', 'tr');
 
@@ -193,7 +187,7 @@ describe('generating the AI pool', () => {
 
   it.each([
     ['the daily quota is used up', 429, { error: 'quota' }, 'limit'],
-    ['requests are rate limited', 429, { error: 'busy' }, 'error'],
+    ['requests are rate limited', 429, { error: 'rate_limited' }, 'error'],
     ['the worker fails', 500, {}, 'error'],
     ['the worker returns no films', 200, { moviePool: [] }, 'error'],
   ])('reports when %s', async (_case, status, body, aiStatus) => {
@@ -202,6 +196,23 @@ describe('generating the AI pool', () => {
     await generateAiPool('room', 'host', 'tr');
 
     expect(session('room')).toMatchObject({ aiStatus, aiAttempts: 1 });
+  });
+
+  it('gives up on a request that is not answered within a minute', async () => {
+    jest.useFakeTimers();
+    answeredSession();
+    global.fetch = jest.fn(
+      (_url, { signal }) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    generateAiPool('room', 'host', 'tr');
+    await jest.advanceTimersByTimeAsync(59_000);
+    expect(session('room').aiStatus).toBe('generating');
+
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(session('room')).toMatchObject({ aiStatus: 'error', aiAttempts: 1 });
   });
 
   it('stops offering retries after the third failure', async () => {

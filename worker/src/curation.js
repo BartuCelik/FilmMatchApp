@@ -2,9 +2,11 @@
 
 const POOL_SIZE = 8;
 const MIN_POOL_SIZE = 4;
-const CANDIDATES = 12; // ask for extras so the popularity filter still leaves a full pool
-const SOURCES = ['userA', 'userB', 'common'];
 const QUOTA = { userA: 2, userB: 2, common: 4 };
+// More than the quota, so the popularity filter still leaves a full pool.
+const CANDIDATES = { userA: 3, userB: 3, common: 6 };
+const CANDIDATE_COUNT = CANDIDATES.userA + CANDIDATES.userB + CANDIDATES.common;
+const SOURCES = Object.keys(QUOTA);
 const TASTES = ['popular', 'mixed', 'arthouse'];
 // Minimum TMDB vote_count per taste: a cheap "has anyone actually seen this?" proxy.
 const MIN_VOTES = { popular: 1500, mixed: 300, arthouse: 50 };
@@ -18,14 +20,14 @@ export const LANGUAGES = {
   es: { tmdb: 'es-ES', name: 'Spanish' },
   fr: { tmdb: 'fr-FR', name: 'French' },
   it: { tmdb: 'it-IT', name: 'Italian' },
-  ru: { tmdb: 'ru-RU', name: 'Russian' },
 };
-export const DEFAULT_LOCALE = 'tr';
+const DEFAULT_LOCALE = 'tr';
+/** Unknown and missing locales become Turkish. */
 export const resolveLocale = (locale) =>
   Object.hasOwn(LANGUAGES, locale) ? locale : DEFAULT_LOCALE;
 
 export const curatorSystem = (
-  locale = DEFAULT_LOCALE,
+  locale,
 ) => `You are the film curator of FilmMatch, an app where two people swipe on films to find one they will watch together tonight.
 
 You receive two viewers' signals:
@@ -34,15 +36,16 @@ You receive two viewers' signals:
 - taste: how well-known the films should be. "popular" = widely seen mainstream hits, "mixed" = well-known and well-liked but not the most obvious picks, "arthouse" = acclaimed festival / auteur cinema.
 - favoriteFilm: optional film they loved recently. Use it as a taste anchor; never pick that film itself.
 - redLines: themes they do not want (e.g. horror, violence, old films, long films).
+- redLinesText: optional free text about anything else they do not want. Treat it as red lines too.
 
-Pick exactly ${CANDIDATES} real feature films that exist on TMDB:
-- 3 with source "userA": lean toward viewer A's taste, still acceptable for B.
-- 3 with source "userB": lean toward viewer B's taste, still acceptable for A.
-- 6 with source "common": the overlap both are likely to enjoy.
+Pick exactly ${CANDIDATE_COUNT} real feature films that exist on TMDB:
+- ${CANDIDATES.userA} with source "userA": lean toward viewer A's taste, still acceptable for B.
+- ${CANDIDATES.userB} with source "userB": lean toward viewer B's taste, still acceptable for A.
+- ${CANDIDATES.common} with source "common": the overlap both are likely to enjoy.
 
 Red lines from either viewer are hard constraints: never pick a film that violates one. Strongly prefer films that many people have actually seen and rated well; only go obscure if a viewer's taste is "arthouse". Unless the signals ask for older films, favour films from roughly the last 30 years. Avoid repeats of the same franchise.
 
-For each film give its original title, release year, the source, and a one-sentence reason in ${LANGUAGES[resolveLocale(locale)].name} addressed to both viewers.
+For each film give its original title, release year, the source, and a one-sentence reason in ${LANGUAGES[locale].name} addressed to both viewers.
 
 Respond with JSON only, no prose or markdown, matching this shape: {"movies":[{"originalTitle":string,"year":integer,"source":"userA"|"userB"|"common","reason":string}]}.`;
 
@@ -138,6 +141,7 @@ export function toPoolItem(pick, tmdbMovie) {
     title: tmdbMovie.title || pick.originalTitle,
     overview: tmdbMovie.overview || '',
     score: tmdbMovie.vote_average ?? null,
+    genreIds: tmdbMovie.genre_ids ?? [],
     image: posterPath ? `${IMAGE_BASE_URL}${posterPath}` : null,
     source: pick.source,
     reason: pick.reason,
@@ -145,35 +149,44 @@ export function toPoolItem(pick, tmdbMovie) {
   };
 }
 
+/** The films not in `seen` yet; they are added to it. */
+const takeUnseen = (items, seen) =>
+  items.filter(({ tmdbId }) => {
+    if (seen.has(tmdbId)) return false;
+    seen.add(tmdbId);
+    return true;
+  });
+
+const shuffle = (list) => {
+  for (let i = list.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+};
+
 /**
  * Build the final pool: fill the 2/2/4 source quota from `items`, then any free slots from the
  * remaining items, then (only if still short) from `fallback` most-voted first. Shuffled at the end.
  */
 export function finalizePool(items, fallback = []) {
   const seen = new Set();
-  const fresh = (list) =>
-    list.filter((item) => !seen.has(item.tmdbId) && (seen.add(item.tmdbId), true));
-  const unique = fresh(items);
   const pool = [];
   const rest = [];
   const taken = { userA: 0, userB: 0, common: 0 };
-  for (const item of unique) {
-    if (taken[item.source] !== undefined && taken[item.source] < QUOTA[item.source]) {
+  for (const item of takeUnseen(items, seen)) {
+    if (taken[item.source] < QUOTA[item.source]) {
       taken[item.source] += 1;
       pool.push(item);
     } else rest.push(item);
   }
   pool.push(...rest.slice(0, POOL_SIZE - pool.length));
   if (pool.length < MIN_POOL_SIZE) {
-    const backup = fresh([...fallback].sort((x, y) => (y.voteCount ?? 0) - (x.voteCount ?? 0)));
-    pool.push(...backup.slice(0, MIN_POOL_SIZE - pool.length));
+    const mostVoted = [...fallback].sort((x, y) => (y.voteCount ?? 0) - (x.voteCount ?? 0));
+    pool.push(...takeUnseen(mostVoted, seen).slice(0, MIN_POOL_SIZE - pool.length));
   }
   if (pool.length < MIN_POOL_SIZE) {
     throw new Error(`Only ${pool.length} films could be matched on TMDB`);
   }
-  for (let i = pool.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  return pool;
+  return shuffle(pool);
 }

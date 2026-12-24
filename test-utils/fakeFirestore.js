@@ -19,19 +19,19 @@ export class Timestamp {
   static fromMillis(millis) {
     return new Timestamp(millis);
   }
-  static fromDate(date) {
-    return new Timestamp(date.getTime());
-  }
   toMillis() {
     return this.millis;
-  }
-  toDate() {
-    return new Date(this.millis);
   }
 }
 
 const SERVER_TIMESTAMP = Symbol('serverTimestamp');
 class ArrayUnion {
+  constructor(values) {
+    this.values = values;
+  }
+}
+
+class ArrayRemove {
   constructor(values) {
     this.values = values;
   }
@@ -52,6 +52,9 @@ const resolve = (value, previous) => {
   if (value instanceof ArrayUnion) {
     const base = Array.isArray(previous) ? previous : [];
     return [...base, ...value.values.filter((entry) => !base.includes(entry))];
+  }
+  if (value instanceof ArrayRemove) {
+    return (previous ?? []).filter((entry) => !value.values.includes(entry));
   }
   if (Array.isArray(value)) return value.map((entry) => resolve(entry));
   if (!isPlainObject(value)) return value;
@@ -103,7 +106,13 @@ const querySnapshot = ({ path, filters = [] }) => {
       }),
     )
     .map(documentSnapshot);
-  return { docs, size: docs.length, empty: docs.length === 0, forEach: (fn) => docs.forEach(fn) };
+  return {
+    docs,
+    size: docs.length,
+    empty: docs.length === 0,
+    forEach: (fn) => docs.forEach(fn),
+    metadata: { fromCache: offline, hasPendingWrites: false },
+  };
 };
 
 const snapshotOf = (target) =>
@@ -124,7 +133,6 @@ const throwIfFailing = (operation) => {
 };
 
 export const getFirestore = () => ({ type: 'firestore' });
-export const initializeFirestore = getFirestore;
 
 const joinPath = (parent, segments) =>
   [...(parent.path ? [parent.path] : []), ...segments].join('/');
@@ -148,14 +156,10 @@ export const query = (source, ...filters) => ({
 
 export const serverTimestamp = () => SERVER_TIMESTAMP;
 export const arrayUnion = (...values) => new ArrayUnion(values);
+export const arrayRemove = (...values) => new ArrayRemove(values);
 
-export const getDoc = async (ref) => {
-  throwIfFailing('getDoc');
-  return documentSnapshot(ref.path);
-};
-
-export const getDocs = async (target) => {
-  throwIfFailing('getDocs');
+export const getDocsFromServer = async (target) => {
+  if (offline) throw new Error('unavailable');
   return querySnapshot(target);
 };
 
@@ -202,7 +206,8 @@ export const runTransaction = (_db, body) => {
 /** Like the SDK, accepts an options object before the callbacks. */
 export const onSnapshot = (target, ...args) => {
   const [onNext, onError] = args.filter((arg) => typeof arg === 'function');
-  const listener = { target, onNext, onError };
+  const includeMetadataChanges = args[0].includeMetadataChanges === true;
+  const listener = { target, onNext, onError, includeMetadataChanges };
   listeners.add(listener);
   Promise.resolve().then(() => {
     if (listeners.has(listener)) onNext(snapshotOf(target));
@@ -237,10 +242,15 @@ export const fakeFirestore = {
   failNext(operation, error = new Error('permission-denied')) {
     pendingFailures.push({ operation, error });
   },
-  /** Snapshots now come from the cache, as on a phone without a connection. */
+  /**
+   * Snapshots now come from the cache, as on a phone without a connection. Only the metadata
+   * changes, so like the SDK this tells only the listeners that asked for metadata changes.
+   */
   setOffline(value) {
     offline = value;
-    [...listeners].forEach((listener) => listener.onNext(snapshotOf(listener.target)));
+    [...listeners]
+      .filter((listener) => listener.includeMetadataChanges)
+      .forEach((listener) => listener.onNext(snapshotOf(listener.target)));
   },
   /** Ends every subscription with an error, as Firestore does when access is lost. */
   failListeners(error = new Error('permission-denied')) {

@@ -1,19 +1,14 @@
+import { getLocales } from 'expo-localization';
 import {
   SESSION_TTL_MS,
   createMatchSession,
   disbandSession,
   joinMatchSession,
+  leaveAiMode,
   setSessionSelectedMode,
   subscribeToSession,
 } from '../src/services/sessionService';
 import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
-
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
-jest.mock('firebase/app', () => ({ initializeApp: () => ({}), getApps: () => [] }));
-jest.mock('firebase/auth', () => require('../test-utils/fakeAuth'));
-jest.mock('firebase/firestore', () => require('../test-utils/fakeFirestore'));
 
 const session = (id) => fakeFirestore.read(`sessions/${id}`);
 
@@ -27,7 +22,7 @@ afterEach(() => {
 
 describe('creating a room', () => {
   it('stores a waiting room with the host as its only participant', async () => {
-    const { sessionId, sessionCode } = await createMatchSession('host', 'popcorn');
+    const { sessionId, sessionCode } = await createMatchSession('host');
 
     expect(sessionCode).toMatch(/^\d{6}$/);
     expect(session(sessionId)).toMatchObject({
@@ -36,13 +31,20 @@ describe('creating a room', () => {
       participants: ['host'],
       sessionStatus: 'waiting_for_partner',
       aiStatus: 'idle',
-      avatars: { host: 'popcorn' },
+      avatars: { host: 'film' },
     });
+  });
+
+  it("remembers the country of the host's phone for the shared list", async () => {
+    getLocales.mockReturnValueOnce([{ languageCode: 'en', regionCode: 'DE' }]);
+    const { sessionId } = await createMatchSession('host');
+
+    expect(session(sessionId).region).toBe('DE');
   });
 
   it('expires the room 24 hours after it was created', async () => {
     jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
-    const { sessionId } = await createMatchSession('host', 'popcorn');
+    const { sessionId } = await createMatchSession('host');
 
     expect(SESSION_TTL_MS).toBe(24 * 60 * 60 * 1000);
     expect(session(sessionId).expiresAt.toMillis()).toBe(1_000_000 + SESSION_TTL_MS);
@@ -50,8 +52,8 @@ describe('creating a room', () => {
 
   it('picks another code when a waiting room already uses the first one', async () => {
     jest.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValueOnce(0).mockReturnValue(0.5);
-    const first = await createMatchSession('host-1', 'star');
-    const second = await createMatchSession('host-2', 'moon');
+    const first = await createMatchSession('host-1');
+    const second = await createMatchSession('host-2');
 
     expect(first.sessionCode).toBe('100000');
     expect(second.sessionCode).toBe('550000');
@@ -59,9 +61,9 @@ describe('creating a room', () => {
 
   it('gives up with an error when every generated code is taken', async () => {
     jest.spyOn(Math, 'random').mockReturnValue(0);
-    await createMatchSession('host-1', 'star');
+    await createMatchSession('host-1');
 
-    await expect(createMatchSession('host-2', 'moon')).rejects.toMatchObject({
+    await expect(createMatchSession('host-2')).rejects.toMatchObject({
       code: 'home_create_error',
     });
     expect(fakeFirestore.list('sessions')).toHaveLength(1);
@@ -70,39 +72,39 @@ describe('creating a room', () => {
 
 describe('joining a room', () => {
   it('adds the partner and activates the room', async () => {
-    const { sessionId, sessionCode } = await createMatchSession('host', 'popcorn');
+    const { sessionId, sessionCode } = await createMatchSession('host');
 
-    await expect(joinMatchSession('partner', sessionCode, 'moon')).resolves.toBe(sessionId);
+    await expect(joinMatchSession('partner', sessionCode)).resolves.toBe(sessionId);
     expect(session(sessionId)).toMatchObject({
       participants: ['host', 'partner'],
       sessionStatus: 'active',
-      avatars: { host: 'popcorn', partner: 'moon' },
+      avatars: { host: 'film', partner: 'film' },
     });
   });
 
   it('rejects an unknown code', async () => {
-    await expect(joinMatchSession('partner', '999999', 'moon')).rejects.toMatchObject({
+    await expect(joinMatchSession('partner', '999999')).rejects.toMatchObject({
       code: 'join_not_found',
     });
   });
 
   it('rejects a third person once the room is full', async () => {
-    const { sessionId, sessionCode } = await createMatchSession('host', 'popcorn');
-    await joinMatchSession('partner', sessionCode, 'moon');
+    const { sessionId, sessionCode } = await createMatchSession('host');
+    await joinMatchSession('partner', sessionCode);
 
-    await expect(joinMatchSession('stranger', sessionCode, 'star')).rejects.toMatchObject({
+    await expect(joinMatchSession('stranger', sessionCode)).rejects.toMatchObject({
       code: 'join_not_found',
     });
     expect(session(sessionId).participants).toEqual(['host', 'partner']);
   });
 
   it('rejects an expired room that has not been deleted yet', async () => {
-    const { sessionId, sessionCode } = await createMatchSession('host', 'popcorn');
+    const { sessionId, sessionCode } = await createMatchSession('host');
     fakeFirestore.update(`sessions/${sessionId}`, {
       expiresAt: Timestamp.fromMillis(Date.now() - 1),
     });
 
-    await expect(joinMatchSession('partner', sessionCode, 'moon')).rejects.toMatchObject({
+    await expect(joinMatchSession('partner', sessionCode)).rejects.toMatchObject({
       code: 'join_not_found',
     });
   });
@@ -110,7 +112,7 @@ describe('joining a room', () => {
 
 describe('session updates', () => {
   it('notifies subscribers of changes and reports a deleted room as null', async () => {
-    const { sessionId } = await createMatchSession('host', 'popcorn');
+    const { sessionId } = await createMatchSession('host');
     const onChange = jest.fn();
     const unsubscribe = subscribeToSession(sessionId, onChange);
     await setSessionSelectedMode(sessionId, 'tv');
@@ -136,7 +138,7 @@ describe('session updates', () => {
   });
 
   it('marks a disbanded room as completed', async () => {
-    const { sessionId } = await createMatchSession('host', 'popcorn');
+    const { sessionId } = await createMatchSession('host');
     await disbandSession(sessionId);
 
     expect(session(sessionId)).toMatchObject({ isDisbanded: true, sessionStatus: 'completed' });
@@ -157,16 +159,23 @@ describe('choosing a mode', () => {
     expect(session('room').selectedMode).toBe('ai');
   });
 
-  it.each(['error', 'failed', 'limit'])('can leave AI mode after "%s"', async (aiStatus) => {
+  it.each(['idle', 'error', 'failed', 'limit'])('can leave AI mode when "%s"', async (aiStatus) => {
     room({ selectedMode: 'ai', aiStatus });
-    await setSessionSelectedMode('room', 'movie');
+    await leaveAiMode('room', 'movie');
 
     expect(session('room').selectedMode).toBe('movie');
   });
 
+  it('does not change a mode that was chosen after AI mode was left', async () => {
+    room({ selectedMode: 'tv', aiStatus: 'idle' });
+    await leaveAiMode('room', 'movie');
+
+    expect(session('room').selectedMode).toBe('tv');
+  });
+
   it('cannot leave AI mode while films are being generated', async () => {
     room({ selectedMode: 'ai', aiStatus: 'generating', aiStartedAt: Timestamp.now() });
-    await setSessionSelectedMode('room', 'movie');
+    await leaveAiMode('room', 'movie');
 
     expect(session('room').selectedMode).toBe('ai');
   });
