@@ -61,7 +61,7 @@ it('is not loading without a room', async () => {
 it("does not show the previous room's data after switching rooms", async () => {
   fakeFirestore.write('sessions/room', { code: '1' });
   const { result, rerender } = await openRoom();
-  fakeFirestore.setOffline(true);
+  await act(async () => fakeFirestore.setOffline(true));
   await rerender({ sessionId: 'other' });
 
   expect(result.current).toEqual({ session: null, loading: true });
