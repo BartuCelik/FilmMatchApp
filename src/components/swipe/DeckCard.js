@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useEffectEvent, useRef } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -24,6 +24,12 @@ const MIN_LEAVE_SPEED = 500;
 /** The next card has come up most of the way once the top one is dragged this far. */
 const RISE_DISTANCE = 190;
 const RISE = 0.8;
+/** The card follows only part of a finger's way up or down. */
+const VERTICAL_DRAG = 0.4;
+/** Each card further back lies this much higher and smaller, until it is no longer visible. */
+const STACK_STEP = 30;
+const STACK_SHRINK = 0.05;
+const VISIBLE_DEPTH = 2.6;
 
 const tear = { duration: 420, easing: Easing.bezier(0.3, 0.1, 0.6, 1) };
 
@@ -102,7 +108,7 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
       if (leaving.get()) return;
       const nextX = startX.get() + e.translationX;
       x.set(nextX);
-      y.set(startY.get() + e.translationY * 0.4);
+      y.set(startY.get() + e.translationY * VERTICAL_DRAG);
       drag.set(nextX);
       depth.set(position + Math.min(1, Math.abs(nextX) / RISE_DISTANCE) * RISE);
     },
@@ -128,14 +134,15 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
   });
 
   // A vote by button sends the card away; a vote that could not be saved brings it back.
+  const followExit = useEffectEvent(() => {
+    if (exit) leave(exit, 0);
+    else settle(0);
+  });
   const previousExit = useRef(exit);
   useEffect(() => {
     if (exit === previousExit.current) return;
     previousExit.current = exit;
-    if (exit) leave(exit, 0);
-    else settle(0);
-    // Only a change of `exit` moves the card; the two functions only use shared values.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    followExit();
   }, [exit]);
 
   const cardStyle = useAnimatedStyle(() => {
@@ -143,12 +150,12 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
     const distance = Math.abs(x.get());
     const degrees = Math.min(distance, 130) * 0.04 + Math.max(0, distance - 130) * 0.012;
     return {
-      opacity: distance >= hiddenX ? 0 : Math.min(1, Math.max(0, 2.6 - behind)),
+      opacity: distance >= hiddenX ? 0 : Math.min(1, Math.max(0, VISIBLE_DEPTH - behind)),
       transform: [
         { translateX: x.get() },
-        { translateY: y.get() - behind * 30 },
+        { translateY: y.get() - behind * STACK_STEP },
         { rotate: `${Math.sign(x.get()) * side.get() * degrees}deg` },
-        { scale: 1 - behind * 0.05 },
+        { scale: 1 - behind * STACK_SHRINK },
       ],
     };
   });
