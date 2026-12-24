@@ -26,12 +26,12 @@ afterEach(() => {
 
 it("saves one person's answers without touching the other's", async () => {
   fakeFirestore.write('sessions/room', { participants: ['host', 'partner'] });
-  await updateCurationResponses('room', 'host', { energy: 10 });
-  await updateCurationResponses('room', 'partner', { energy: 90 });
+  await updateCurationResponses('room', 'host', { taste: 'popular' });
+  await updateCurationResponses('room', 'partner', { taste: 'arthouse' });
 
   expect(session('room').curationResponses).toMatchObject({
-    host: { energy: 10 },
-    partner: { energy: 90 },
+    host: { taste: 'popular' },
+    partner: { taste: 'arthouse' },
   });
 });
 
@@ -71,7 +71,7 @@ describe('generating the AI pool', () => {
       participants: ['host', 'partner'],
       selectedMode: 'ai',
       aiStatus: 'idle',
-      curationResponses: { host: { energy: 10 }, partner: { energy: 90 } },
+      curationResponses: { host: { taste: 'popular' }, partner: { taste: 'arthouse' } },
       ...overrides,
     });
   };
@@ -94,8 +94,8 @@ describe('generating the AI pool', () => {
     const [url, request] = global.fetch.mock.calls[0];
     expect(url).toBe(CURATION_URL);
     expect(JSON.parse(request.body)).toEqual({
-      userA: { energy: 10 },
-      userB: { energy: 90 },
+      userA: { taste: 'popular' },
+      userB: { taste: 'arthouse' },
       locale: 'en',
     });
     expect(session('room')).toMatchObject({ aiStatus: 'ready', moviePool: pool });
@@ -173,7 +173,7 @@ describe('generating the AI pool', () => {
   });
 
   it('waits until both answers have reached the server', async () => {
-    answeredSession({ curationResponses: { host: { energy: 10 } } });
+    answeredSession({ curationResponses: { host: { taste: 'popular' } } });
     respondWith(200, { moviePool: pool });
     await generateAiPool('room', 'host', 'tr');
 
@@ -193,7 +193,7 @@ describe('generating the AI pool', () => {
 
   it.each([
     ['the daily quota is used up', 429, { error: 'quota' }, 'limit'],
-    ['requests are rate limited', 429, { error: 'busy' }, 'error'],
+    ['requests are rate limited', 429, { error: 'rate_limited' }, 'error'],
     ['the worker fails', 500, {}, 'error'],
     ['the worker returns no films', 200, { moviePool: [] }, 'error'],
   ])('reports when %s', async (_case, status, body, aiStatus) => {
