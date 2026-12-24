@@ -151,3 +151,31 @@ it('says so when the platforms could not be saved', async () => {
 
   expect(screen.getByText(t.mode_platforms_failed)).toBeTruthy();
 });
+
+it('says so when the mode could not be saved, and lets the user choose again', async () => {
+  await openRoom();
+  fakeFirestore.failNext('runTransaction');
+  await press(t.mode_movie_title);
+
+  expect(screen.getByText(t.mode_save_failed)).toBeTruthy();
+  expect(screen.queryByRole('button', { selected: true })).toBeNull();
+  expect(navigation.replace).not.toHaveBeenCalled();
+
+  await press(t.mode_movie_title);
+  expect(storedMode()).toBe('movie');
+  expect(screen.queryByText(t.mode_save_failed)).toBeNull();
+});
+
+it('does not move on to the films of a room that has ended', async () => {
+  await openRoom({ sessionStatus: 'completed', selectedMode: 'movie' });
+
+  expect(navigation.replace).not.toHaveBeenCalled();
+  expect(navigation.dispatch).toHaveBeenCalledTimes(1);
+});
+
+it('has a button that says it leaves the room', async () => {
+  await openRoom();
+  await fireEvent.press(screen.getByRole('button', { name: t.room_leave }));
+
+  expect(navigation.popToTop).toHaveBeenCalledTimes(1);
+});
