@@ -20,7 +20,12 @@ jest.mock('../src/services/tmdbService', () => ({
   fetchFilmDetails: jest.fn(async () => null),
 }));
 
-const navigation = { popToTop: jest.fn(), dispatch: jest.fn(), replace: jest.fn() };
+const navigation = {
+  popToTop: jest.fn(),
+  dispatch: jest.fn(),
+  replace: jest.fn(),
+  isFocused: jest.fn(() => true),
+};
 const t = STRINGS.tr;
 const heat = { id: 'heat', title: 'Heat', overview: 'A heist.' };
 const alien = { id: 'alien', title: 'Alien', overview: 'A ship.' };
@@ -287,6 +292,17 @@ describe('another round', () => {
     await press(t.round_new);
 
     expect(fakeFirestore.read(`sessions/${sessionId}`).participants).toEqual(['partner', 'me']);
+  });
+
+  it('is closed again when this person went home while it was starting', async () => {
+    await finishDeck({ heat: 'like' });
+    navigation.isFocused.mockReturnValueOnce(false);
+    await press(t.round_new);
+
+    const { nextSessionId } = fakeFirestore.read('sessions/room');
+    expect(fakeFirestore.read(`sessions/${nextSessionId}`).sessionStatus).toBe('completed');
+    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(getSessionParams()).not.toMatchObject({ sessionId: nextSessionId });
   });
 
   it('can be tried again when it could not be started', async () => {

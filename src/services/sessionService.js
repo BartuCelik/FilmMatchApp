@@ -90,7 +90,7 @@ export const joinMatchSession = async (userId, inputCode) => {
   throw new AppError('join_not_found');
 };
 
-/** The popular films a room gets depend on its id, so the next round gets an id with others. */
+/** The popular films and series a room gets depend on its id, so the next round gets an id with others. */
 const nextRoomRef = (sessionId) => {
   const ref = doc(collection(db, 'sessions'));
   return pageForRoom(ref.id) === pageForRoom(sessionId) ? nextRoomRef(sessionId) : ref;

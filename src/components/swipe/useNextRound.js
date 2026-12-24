@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { startNextRound } from '../../services/sessionService';
+import { disbandSession, startNextRound } from '../../services/sessionService';
 import { setSessionParams } from '../../store/sessionStore';
 
 /** Takes this phone to the room of the next round; the partner follows with the same button. */
@@ -11,7 +11,13 @@ export function useNextRound({ session, sessionId, userId, navigation }) {
     setError(false);
     setStarting(true);
     try {
-      setSessionParams(await startNextRound(sessionId, userId));
+      const next = await startNextRound(sessionId, userId);
+      if (!navigation.isFocused()) {
+        // The person went home meanwhile, so the partner must not wait for them there.
+        disbandSession(next.sessionId).catch(() => {});
+        return;
+      }
+      setSessionParams(next);
       navigation.replace('ModeSelection');
     } catch {
       setError(true);
