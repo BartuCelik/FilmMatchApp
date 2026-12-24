@@ -25,6 +25,7 @@ phone A ──┐                         ┌── phone B
 
 - **The AI picks from a list when platforms are chosen.** The Worker first asks TMDB for about 100 films on them. Checking the AI's own ideas afterwards would leave too few films.
 - **A Worker instead of Cloud Functions.** Functions need Firebase's paid plan. Workers AI has a free daily quota, and no AI key reaches the app.
+- **A daily cap of our own on AI calls.** The Worker's address is open to anyone, and on a paid Cloudflare plan every call past the free quota costs money. A Durable Object counts the calls of all users and stops at 60 per UTC day (`worker/src/dailyLimit.js`). If the counter fails, the AI is not called.
 - **The phone writes the film pool, not the Worker.** This keeps Firestore credentials out of the Worker. The cost is that a participant can write any pool into their own room.
 - **The model suggests, TMDB decides.** Every suggested film must be in the list of the chosen platforms or, without platforms, be found on TMDB. Films with too few votes for the chosen taste are only used when fewer than four others are left.
 - **Services throw translation keys.** `AppError.code` is a key in `src/i18n/strings.js`, so screens choose the language.
@@ -36,5 +37,6 @@ phone A ──┐                         ┌── phone B
 ## Known limits
 
 - Any signed-in user can list rooms that are still waiting for a partner. Moving the join step to a server would close this.
+- Someone who calls the Worker directly can use up the day's AI calls for everyone. The app then offers Movies and Series.
 - Detecting a stalled generation relies on the phone's clock.
 - If the connection drops while a finished pool is being saved, the pool is lost and has to be generated again.
