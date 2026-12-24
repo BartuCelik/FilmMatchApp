@@ -10,4 +10,5 @@ jest.mock('firebase/auth', () => require('./test-utils/fakeAuth'));
 jest.mock('firebase/firestore', () => require('./test-utils/fakeFirestore'));
 jest.mock('expo-localization', () => ({
   getLocales: jest.fn(() => [{ languageCode: 'tr', regionCode: 'TR' }]),
+  getCalendars: jest.fn(() => [{ timeZone: null }]),
 }));

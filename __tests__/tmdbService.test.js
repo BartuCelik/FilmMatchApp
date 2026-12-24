@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { getLocales } from 'expo-localization';
+import { getCalendars, getLocales } from 'expo-localization';
 
 jest.mock('axios', () => ({ __esModule: true, default: { get: jest.fn() } }));
 
@@ -11,7 +11,7 @@ const loadService = (apiKey = 'test-key') => {
   let service;
   jest.isolateModules(() => {
     jest.doMock('axios', () => ({ __esModule: true, default: axios }));
-    jest.doMock('expo-localization', () => ({ getLocales }));
+    jest.doMock('expo-localization', () => ({ getCalendars, getLocales }));
     service = require('../src/services/tmdbService');
   });
   return service;
