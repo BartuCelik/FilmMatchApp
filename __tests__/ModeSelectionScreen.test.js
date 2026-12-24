@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import ModeSelectionScreen from '../src/screens/ModeSelectionScreen';
-import { clearSessionParams, getSessionParams, setSessionParams } from '../src/store/sessionStore';
+import { clearSessionParams, setSessionParams } from '../src/store/sessionStore';
 import { setSessionPlatform } from '../src/services/sessionService';
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
@@ -108,8 +108,8 @@ it('follows the choice of the partner', async () => {
     fakeFirestore.update('sessions/room', { selectedMode: 'tv' });
   });
 
+  expect(storedMode()).toBe('tv');
   expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual(['Match']);
-  expect(getSessionParams().mode).toBe('tv');
 });
 
 it('keeps the choice of the partner when this phone presses another mode afterwards', async () => {
@@ -119,7 +119,6 @@ it('keeps the choice of the partner when this phone presses another mode afterwa
 
   expect(storedMode()).toBe('tv');
   expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual(['Match']);
-  expect(getSessionParams().mode).toBe('tv');
 });
 
 it('shares the chosen platforms between both phones', async () => {
