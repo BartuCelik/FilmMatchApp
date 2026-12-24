@@ -6,9 +6,9 @@ import { Colors } from '../../constants/Colors';
 import { useI18n } from '../../hooks/useI18n';
 import { AppText } from '../common/AppText';
 import { TicketPaper } from '../ticket/TicketPaper';
+import { cardStyles, STUB_HEIGHT } from './cardStyles';
 import { Poster } from './Poster';
 
-export const STUB_HEIGHT = 138;
 const INSET = 12;
 
 /** Poster above the perforation, title on the stub; `stubStyle` tears the stub off. */
@@ -25,7 +25,7 @@ export function CardFront({ movie, meta, paper, width, height, stubStyle, onPres
     >
       <TicketPaper width={width} height={posterPart} color={paper} tornBottom />
       <Poster movie={movie} style={[styles.poster, { height: posterPart - 2 * INSET }]} />
-      <View style={[styles.flip, { backgroundColor: paper }]}>
+      <View style={[cardStyles.flip, { backgroundColor: paper }]}>
         <Ionicons name="sync" size={22} color={Colors.ink} />
       </View>
       <Animated.View style={[styles.stub, { top: posterPart }, stubStyle]}>
@@ -49,16 +49,6 @@ export function CardFront({ movie, meta, paper, width, height, stubStyle, onPres
 
 const styles = StyleSheet.create({
   poster: { position: 'absolute', left: INSET, right: INSET, top: INSET, borderRadius: 7 },
-  flip: {
-    position: 'absolute',
-    right: 20,
-    top: 20,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   stub: {
     position: 'absolute',
     left: 0,

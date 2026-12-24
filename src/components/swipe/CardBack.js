@@ -6,7 +6,7 @@ import { Colors } from '../../constants/Colors';
 import { useI18n } from '../../hooks/useI18n';
 import { AppText } from '../common/AppText';
 import { TicketPaper } from '../ticket/TicketPaper';
-import { STUB_HEIGHT } from './CardFront';
+import { cardStyles, STUB_HEIGHT } from './cardStyles';
 
 const MAX_PROVIDERS = 3;
 
@@ -71,7 +71,7 @@ export function CardBack({ movie, details, paper, width, height, ownSource, onPr
         </Pressable>
       </ScrollView>
       <Pressable
-        style={styles.flip}
+        style={[cardStyles.flip, styles.flip]}
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={t('swipe_flip')}
@@ -121,17 +121,7 @@ const styles = StyleSheet.create({
   section: { marginTop: 18 },
   heading: { color: Colors.ink, fontSize: 23, lineHeight: 27 },
   text: { marginTop: 2, color: Colors.ink },
-  flip: {
-    position: 'absolute',
-    right: 20,
-    top: 20,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.ink,
-  },
+  flip: { backgroundColor: Colors.ink },
   stub: { position: 'absolute', left: 24, right: 24, height: STUB_HEIGHT, paddingTop: 14 },
   providers: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   provider: {
