@@ -110,7 +110,7 @@ export const STRINGS = {
     swipe_keep_swiping: 'Devam et',
     swipe_results_title: 'Bu akşamın listesi',
     swipe_results_empty:
-      'Bu turda ortak bir film çıkmadı. Yeni bir oda kurup farklı bir tür deneyebilirsiniz.',
+      'Bu turda ortak bir film çıkmadı. Yeni bir turda farklı bir şey deneyebilirsiniz.',
     swipe_partner_still: 'Partnerin hâlâ kaydırıyor, liste güncellenebilir.',
     swipe_story: 'Konu',
     swipe_source: 'Kaynak: JustWatch',
@@ -241,7 +241,7 @@ export const STRINGS = {
     swipe_keep_swiping: 'Keep going',
     swipe_results_title: "Tonight's list",
     swipe_results_empty:
-      'No film you both like this round. Create a new room and try something different.',
+      'No film you both like this round. Start a new round and try something different.',
     swipe_partner_still: 'Your partner is still swiping, this list may grow.',
     swipe_story: 'Story',
     swipe_source: 'Source: JustWatch',
@@ -377,7 +377,7 @@ export const STRINGS = {
     swipe_keep_swiping: 'Weiter',
     swipe_results_title: 'Die Liste für heute Abend',
     swipe_results_empty:
-      'Diesmal war kein gemeinsamer Film dabei. Erstellt einen neuen Raum und probiert etwas anderes.',
+      'Diesmal war kein gemeinsamer Film dabei. Startet eine neue Runde und probiert etwas anderes.',
     swipe_partner_still: 'Dein Partner swipt noch, die Liste kann wachsen.',
     swipe_story: 'Handlung',
     swipe_source: 'Quelle: JustWatch',
@@ -511,7 +511,8 @@ export const STRINGS = {
     swipe_match_title: 'Coincidís en la misma película',
     swipe_keep_swiping: 'Seguir',
     swipe_results_title: 'La lista de esta noche',
-    swipe_results_empty: 'Esta vez no habéis coincidido. Cread otra sala y probad algo diferente.',
+    swipe_results_empty:
+      'Esta vez no habéis coincidido. Empezad otra ronda y probad algo diferente.',
     swipe_partner_still: 'Tu pareja sigue deslizando, la lista puede crecer.',
     swipe_story: 'Argumento',
     swipe_source: 'Fuente: JustWatch',
@@ -643,7 +644,7 @@ export const STRINGS = {
     swipe_keep_swiping: 'Continuer',
     swipe_results_title: 'La liste de ce soir',
     swipe_results_empty:
-      'Aucun film en commun cette fois. Créez une nouvelle salle et essayez autre chose.',
+      'Aucun film en commun cette fois. Lancez une nouvelle partie et essayez autre chose.',
     swipe_partner_still: 'Ton partenaire swipe encore, la liste peut s’allonger.',
     swipe_story: 'Histoire',
     swipe_source: 'Source : JustWatch',
@@ -776,7 +777,7 @@ export const STRINGS = {
     swipe_keep_swiping: 'Continua',
     swipe_results_title: 'La lista di stasera',
     swipe_results_empty:
-      'Nessun film in comune questa volta. Create una nuova stanza e provate altro.',
+      'Nessun film in comune questa volta. Iniziate un nuovo giro e provate altro.',
     swipe_partner_still: 'Il tuo partner sta ancora scorrendo, la lista può crescere.',
     swipe_story: 'Trama',
     swipe_source: 'Fonte: JustWatch',

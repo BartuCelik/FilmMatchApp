@@ -279,8 +279,11 @@ describe('another round', () => {
 
   it('says when the partner has started one, and joins it', async () => {
     await finishDeck({ heat: 'like' });
-    const { sessionId } = await startNextRound('room', 'partner');
-    await screen.findByText(t.round_partner_started);
+    let sessionId;
+    await act(async () => {
+      ({ sessionId } = await startNextRound('room', 'partner'));
+    });
+    expect(screen.getByText(t.round_partner_started)).toBeTruthy();
     await press(t.round_new);
 
     expect(fakeFirestore.read(`sessions/${sessionId}`).participants).toEqual(['partner', 'me']);
