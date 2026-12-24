@@ -115,7 +115,7 @@ it('shows an error and stays when the code is wrong', async () => {
   await joinWith(sessionCode === '111111' ? '222222' : '111111');
 
   expect(screen.getByText(t.join_not_found)).toBeTruthy();
-  expect(navigation.navigate).not.toHaveBeenCalled();
+  expect(navigation.reset).not.toHaveBeenCalled();
   expect(fakeFirestore.read(`sessions/${sessionId}`).participants).toEqual(['host']);
 });
 
