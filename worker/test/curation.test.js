@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pickSignals, parsePicks, toPoolItem, finalizePool, minVotesFor } from '../src/curation.js';
+import {
+  curatorSystem,
+  pickSignals,
+  parsePicks,
+  toPoolItem,
+  finalizePool,
+  minVotesFor,
+} from '../src/curation.js';
 
 test('pickSignals clamps input and fills defaults', () => {
   assert.deepEqual(
@@ -31,6 +38,13 @@ test('pickSignals caps the length of each vibe and red line', () => {
   });
   assert.equal(vibes[0].length, 60);
   assert.equal(redLines[0].length, 60);
+});
+
+test('the prompt explains every answer the model receives', () => {
+  const prompt = curatorSystem('tr');
+  for (const field of Object.keys(pickSignals({}))) {
+    assert.ok(prompt.includes(`\n- ${field}: `), field);
+  }
 });
 
 test('minVotesFor uses each viewer threshold and the looser one for common picks', () => {

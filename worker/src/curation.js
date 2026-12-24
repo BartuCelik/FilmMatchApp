@@ -36,6 +36,7 @@ You receive two viewers' signals:
 - taste: how well-known the films should be. "popular" = widely seen mainstream hits, "mixed" = well-known and well-liked but not the most obvious picks, "arthouse" = acclaimed festival / auteur cinema.
 - favoriteFilm: optional film they loved recently. Use it as a taste anchor; never pick that film itself.
 - redLines: themes they do not want (e.g. horror, violence, old films, long films).
+- redLinesText: optional free text about anything else they do not want. Treat it as red lines too.
 
 Pick exactly ${CANDIDATE_COUNT} real feature films that exist on TMDB:
 - ${CANDIDATES.userA} with source "userA": lean toward viewer A's taste, still acceptable for B.
