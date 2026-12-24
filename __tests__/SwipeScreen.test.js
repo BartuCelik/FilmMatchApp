@@ -6,19 +6,26 @@ import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
 import SwipeScreen from '../src/screens/SwipeScreen';
 import * as voteService from '../src/services/voteService';
 import { fetchDeck, fetchFilmDetails } from '../src/services/tmdbService';
-import { clearSessionParams, setSessionParams } from '../src/store/sessionStore';
+import { startNextRound } from '../src/services/sessionService';
+import { clearSessionParams, getSessionParams, setSessionParams } from '../src/store/sessionStore';
 import { STRINGS } from '../src/i18n/strings';
 import { pressInAlert } from '../test-utils/alerts';
 import { signInAs } from '../test-utils/fakeAuth';
 import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
-import { renderScreen } from '../test-utils/renderScreen';
+import { press, renderScreen } from '../test-utils/renderScreen';
 
 jest.mock('../src/services/tmdbService', () => ({
+  ...jest.requireActual('../src/services/tmdbService'),
   fetchDeck: jest.fn(async () => []),
   fetchFilmDetails: jest.fn(async () => null),
 }));
 
-const navigation = { popToTop: jest.fn(), dispatch: jest.fn() };
+const navigation = {
+  popToTop: jest.fn(),
+  dispatch: jest.fn(),
+  replace: jest.fn(),
+  isFocused: jest.fn(() => true),
+};
 const t = STRINGS.tr;
 const heat = { id: 'heat', title: 'Heat', overview: 'A heist.' };
 const alien = { id: 'alien', title: 'Alien', overview: 'A ship.' };
@@ -256,6 +263,64 @@ it('lists the matches at the end of the deck', async () => {
   await fireEvent.press(screen.getByRole('button', { name: t.session_home }));
   expect(navigation.popToTop).toHaveBeenCalledTimes(1);
   expect(fakeFirestore.read('sessions/room').sessionStatus).toBe('active');
+});
+
+describe('another round', () => {
+  const finishDeck = async (partnerVotes) => {
+    fakeFirestore.write('sessions/room/votes/partner', { votes: partnerVotes });
+    await openRoom({ moviePool: [heat] });
+    await vote(t.swipe_dislike);
+  };
+
+  it('starts in a new room, where the partner can follow', async () => {
+    await finishDeck({ heat: 'like' });
+    await press(t.round_new);
+
+    const { nextSessionId } = fakeFirestore.read('sessions/room');
+    expect(getSessionParams()).toMatchObject({ sessionId: nextSessionId });
+    expect(navigation.replace).toHaveBeenCalledWith('ModeSelection');
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('says when the partner has started one, and joins it', async () => {
+    await finishDeck({ heat: 'like' });
+    let sessionId;
+    await act(async () => {
+      ({ sessionId } = await startNextRound('room', 'partner'));
+    });
+    expect(screen.getByText(t.round_partner_started)).toBeTruthy();
+    await press(t.round_new);
+
+    expect(fakeFirestore.read(`sessions/${sessionId}`).participants).toEqual(['partner', 'me']);
+  });
+
+  it('is closed again when this person went home while it was starting', async () => {
+    await finishDeck({ heat: 'like' });
+    navigation.isFocused.mockReturnValueOnce(false);
+    await press(t.round_new);
+
+    const { nextSessionId } = fakeFirestore.read('sessions/room');
+    expect(fakeFirestore.read(`sessions/${nextSessionId}`).sessionStatus).toBe('completed');
+    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(getSessionParams()).not.toMatchObject({ sessionId: nextSessionId });
+  });
+
+  it('can be tried again when it could not be started', async () => {
+    await finishDeck({ heat: 'like' });
+    fakeFirestore.failNext('runTransaction');
+    await press(t.round_new);
+    expect(screen.getByText(t.round_failed)).toBeTruthy();
+    expect(navigation.replace).not.toHaveBeenCalled();
+
+    await press(t.round_new);
+    expect(navigation.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not offered while the partner is still swiping', async () => {
+    await finishDeck({});
+
+    expect(screen.queryByRole('button', { name: t.round_new })).toBeNull();
+  });
 });
 
 it('asks before going home from the list while the partner is still swiping', async () => {

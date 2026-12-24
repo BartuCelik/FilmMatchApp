@@ -192,9 +192,10 @@ export const runTransaction = (_db, body) => {
     const writes = [];
     const result = await body({
       get: async (ref) => documentSnapshot(ref.path),
-      update: (ref, changes) => writes.push({ ref, changes }),
+      set: (ref, data) => writes.push({ ref, write: () => documents.set(ref.path, resolve(data)) }),
+      update: (ref, changes) => writes.push({ ref, write: () => applyUpdate(ref.path, changes) }),
     });
-    writes.forEach(({ ref, changes }) => applyUpdate(ref.path, changes));
+    writes.forEach(({ write }) => write());
     writes.forEach(({ ref }) => emit(ref.path));
     return result;
   };

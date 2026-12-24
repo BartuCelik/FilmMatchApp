@@ -51,7 +51,7 @@ const toItem = (item, type) => {
 };
 
 /** Rooms differ in which page of the most popular titles they get; both phones get the same one. */
-const pageForRoom = (sessionId) =>
+export const pageForRoom = (sessionId) =>
   1 + ([...sessionId].reduce((sum, char) => sum + char.charCodeAt(0), 0) % DECK_PAGES);
 
 /** TMDB leaves the description empty when it has none in the language asked for (#49). */

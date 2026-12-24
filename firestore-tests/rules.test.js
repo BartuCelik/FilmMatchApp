@@ -197,6 +197,13 @@ test('listening to a room survives its deletion by TTL', async () => {
   );
 });
 
+test('either participant links the room of the next round', async () => {
+  await active();
+  await assertSucceeds(updateDoc(room('guest'), { nextSessionId: 'next' }));
+  await assertFails(updateDoc(room('other'), { nextSessionId: 'mine' }));
+  await assertFails(updateDoc(room('host'), { nextSessionId: 1 }));
+});
+
 test('either participant edits the shared platforms, as a short list', async () => {
   await active();
   await assertSucceeds(updateDoc(room('host'), { platforms: arrayUnion(8) }));
