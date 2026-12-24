@@ -108,6 +108,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 
@@ -350,7 +351,7 @@ it('does not count a drag of the next film for the film a failed vote returns to
 });
 
 it('loads the list once for the platforms of the room, in any order', async () => {
-  fetchDeck.mockResolvedValue([heat]);
+  fetchDeck.mockResolvedValueOnce([heat]);
   await openRoom({ selectedMode: 'movie', platforms: [8, 337] });
   await act(async () => fakeFirestore.update('sessions/room', { platforms: [337, 8] }));
 
