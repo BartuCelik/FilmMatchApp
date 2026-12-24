@@ -63,6 +63,14 @@ it('says so when the room could not be created', async () => {
   expect(navigation.replace).not.toHaveBeenCalled();
 });
 
+it('says so instead of waiting for ever when a room is created offline', async () => {
+  fakeFirestore.setOffline(true);
+  await enterName('create');
+
+  expect(screen.getByText(t.home_create_error)).toBeTruthy();
+  expect(fakeFirestore.list('sessions')).toEqual([]);
+});
+
 it('goes on to the code without creating a room', async () => {
   await enterName('join');
 
@@ -93,6 +101,16 @@ it('shows an error and stays when the code is wrong', async () => {
   expect(screen.getByText(t.join_not_found)).toBeTruthy();
   expect(navigation.reset).not.toHaveBeenCalled();
   expect(fakeFirestore.read(`sessions/${sessionId}`).participants).toEqual(['host']);
+});
+
+it('blames the connection, not the code, when joining offline', async () => {
+  const { sessionCode } = await createMatchSession('host');
+  fakeFirestore.setOffline(true);
+
+  await joinWith(sessionCode);
+
+  expect(screen.getByText(t.join_error)).toBeTruthy();
+  expect(navigation.reset).not.toHaveBeenCalled();
 });
 
 it('opens the number keyboard for the room code and accepts a pasted code with a space', async () => {

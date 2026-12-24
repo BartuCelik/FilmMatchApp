@@ -158,8 +158,8 @@ export const serverTimestamp = () => SERVER_TIMESTAMP;
 export const arrayUnion = (...values) => new ArrayUnion(values);
 export const arrayRemove = (...values) => new ArrayRemove(values);
 
-export const getDocs = async (target) => {
-  throwIfFailing('getDocs');
+export const getDocsFromServer = async (target) => {
+  if (offline) throw new Error('unavailable');
   return querySnapshot(target);
 };
 

@@ -9,7 +9,7 @@ import {
   serverTimestamp,
   query,
   where,
-  getDocs,
+  getDocsFromServer,
   runTransaction,
   Timestamp,
 } from 'firebase/firestore';
@@ -30,14 +30,17 @@ const isExpired = (session) => {
   return expiresAt != null && expiresAt <= Date.now();
 };
 
-/** Expired rooms stay visible until TTL deletes them, so they are skipped here. */
+/**
+ * Expired rooms stay visible until TTL deletes them, so they are skipped here.
+ * Fails without a connection; the cache would answer that there is no such room.
+ */
 const findWaitingSessions = async (code) => {
   const q = query(
     collection(db, 'sessions'),
     where('code', '==', code),
     where('sessionStatus', '==', 'waiting_for_partner'),
   );
-  const snap = await getDocs(q);
+  const snap = await getDocsFromServer(q);
   return snap.docs.filter((d) => !isExpired(d.data()));
 };
 
