@@ -244,3 +244,65 @@ test('a film without a description in the user language gets the English one', a
     assert.equal(film.overview, film.tmdbId === 1 ? '' : 'English en-US');
   }
 });
+
+test('a film is returned in the shape the app stores', async () => {
+  const full = {
+    id: 1,
+    title: 'Büyük Hesaplaşma',
+    overview: 'Plot',
+    poster_path: null,
+    backdrop_path: '/b.jpg',
+    vote_average: 8.2,
+    vote_count: 5000,
+    genre_ids: [80],
+  };
+  stubTmdb((q) =>
+    q === 'Film 0' ? full : { ...full, id: 1 + Number(q.split(' ')[1]), poster_path: '/p.jpg' },
+  );
+  const res = await worker.fetch(post(valid), env());
+  const { moviePool } = await res.json();
+  assert.deepEqual(
+    moviePool.find((film) => film.tmdbId === 1),
+    {
+      id: 'movie-1',
+      tmdbId: 1,
+      type: 'movie',
+      title: 'Büyük Hesaplaşma',
+      overview: 'Plot',
+      score: 8.2,
+      genreIds: [80],
+      image: 'https://image.tmdb.org/t/p/w500/b.jpg',
+      source: 'common',
+      reason: 'r',
+    },
+  );
+});
+
+test('a film is found without its year when the model got the year wrong', async () => {
+  globalThis.fetch = async (url) => {
+    const { searchParams } = new URL(url);
+    const q = searchParams.get('query');
+    if (q === 'Film 0' && searchParams.has('year')) return Response.json({ results: [] });
+    return Response.json({
+      results: [{ id: 1 + Number(q.split(' ')[1]), title: q, overview: 'Plot', vote_count: 5000 }],
+    });
+  };
+  const res = await worker.fetch(post(valid), env());
+  const { moviePool } = await res.json();
+  assert.ok(moviePool.some((film) => film.title === 'Film 0'));
+});
+
+test('a failure of the model after more than 20 seconds is not retried', async (t) => {
+  let now = 0;
+  t.mock.method(Date, 'now', () => now);
+  let calls = 0;
+  const AI = {
+    run: async () => {
+      calls += 1;
+      now += 20001;
+      throw new Error('boom');
+    },
+  };
+  assert.equal((await worker.fetch(post(valid), env({ AI }))).status, 502);
+  assert.equal(calls, 1);
+});
