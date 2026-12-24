@@ -86,7 +86,7 @@ it('offers a retry when the generation could not be started', async () => {
   generateAiPool.mockRejectedValue(new Error('offline'));
   await openAs('host', { curationResponses: { host: answer, partner: answer } });
 
-  await waitFor(() => expect(screen.getByText(STRINGS.tr.curation_retry)).toBeTruthy());
+  await waitFor(() => expect(screen.getByText(STRINGS.tr.common_retry)).toBeTruthy());
 });
 
 it.each([
@@ -100,7 +100,7 @@ it.each([
   });
 
   expect(generateAiPool).toHaveBeenCalledTimes(times);
-  expect(screen.getByText(STRINGS.tr.curation_retry)).toBeTruthy();
+  expect(screen.getByText(STRINGS.tr.common_retry)).toBeTruthy();
 });
 
 it('moves on to films when the partner leaves AI mode', async () => {
@@ -151,7 +151,7 @@ it('offers only choices that work after a failed generation', async () => {
   const t = STRINGS.tr;
 
   expect(screen.getByText(t.curation_failed)).toBeTruthy();
-  expect(screen.getByText(t.curation_retry)).toBeTruthy();
+  expect(screen.getByText(t.common_retry)).toBeTruthy();
   expect(screen.queryByText(t.curation_next)).toBeNull();
   expect(screen.queryByText(t.curation_finish)).toBeNull();
 });
@@ -163,7 +163,7 @@ it('starts the generation again when asked to after a failure', async () => {
   });
   expect(generateAiPool).not.toHaveBeenCalled();
 
-  await press(STRINGS.tr.curation_retry);
+  await press(STRINGS.tr.common_retry);
 
   expect(generateAiPool.mock.calls).toEqual([['room', 'host', 'tr']]);
 });
@@ -172,10 +172,10 @@ it('stops offering a retry once a generation that could not start is under way',
   generateAiPool.mockRejectedValueOnce(new Error('offline'));
   await openAs('host', { curationResponses: { host: answer, partner: answer } });
 
-  await press(STRINGS.tr.curation_retry);
+  await press(STRINGS.tr.common_retry);
 
   expect(generateAiPool).toHaveBeenCalledTimes(2);
-  expect(screen.queryByText(STRINGS.tr.curation_retry)).toBeNull();
+  expect(screen.queryByText(STRINGS.tr.common_retry)).toBeNull();
 });
 
 it.each(['movie', 'tv'])('can move on to %s after a failed generation', async (mode) => {
@@ -213,12 +213,12 @@ it('offers a retry when a generation stalls while the screen is open', async () 
     curationResponses: { host: answer, partner: answer },
   });
   await act(async () => jest.advanceTimersByTime(AI_STALE_MS));
-  expect(screen.queryByText(STRINGS.tr.curation_retry)).toBeNull();
+  expect(screen.queryByText(STRINGS.tr.common_retry)).toBeNull();
 
   await act(async () => jest.advanceTimersByTime(1000));
 
   expect(screen.getByText(STRINGS.tr.curation_stalled)).toBeTruthy();
-  expect(screen.getByText(STRINGS.tr.curation_retry)).toBeTruthy();
+  expect(screen.getByText(STRINGS.tr.common_retry)).toBeTruthy();
 });
 
 it('goes on only once a question is answered, and stores typed answers without outer spaces', async () => {

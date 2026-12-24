@@ -95,7 +95,7 @@ export function PoolStatus({ generation, isHost, switchingMode, onSwitchMode }) 
       </AppText>
       <View style={styles.buttons}>
         {generation.canRetry ? (
-          <AppButton title={t('curation_retry')} onPress={generation.retry} />
+          <AppButton title={t('common_retry')} onPress={generation.retry} />
         ) : null}
         {/* A room that never started generating cannot leave AI mode, only retry. */}
         {generation.notStarted ? null : (
