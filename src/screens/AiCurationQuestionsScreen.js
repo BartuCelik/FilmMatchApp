@@ -28,7 +28,7 @@ import { useSessionParams } from '../store/sessionStore';
 const STEPS = [VibeStep, TasteStep, FavoriteFilmStep, RedLinesStep];
 
 /** Where the room goes next: another mode once AI mode was left, 'ai' once its pool is ready. */
-function matchModeOf(session) {
+function swipeModeOf(session) {
   if (!session || session.sessionStatus === 'completed') return null;
   if (session.selectedMode && session.selectedMode !== 'ai') return session.selectedMode;
   return session.aiStatus === 'ready' ? 'ai' : null;
@@ -49,11 +49,11 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   const [switchErrorKey, setSwitchErrorKey] = useState(null);
 
   // When AI mode fails, both phones move on to films or series together (#20).
-  const matchMode = matchModeOf(session);
+  const swipeMode = swipeModeOf(session);
   useEffect(() => {
-    if (!matchMode) return;
+    if (!swipeMode) return;
     navigation.replace('Swipe');
-  }, [matchMode, navigation]);
+  }, [swipeMode, navigation]);
 
   const switchToMode = async (mode) => {
     if (switchingMode) return;
