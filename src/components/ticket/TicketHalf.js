@@ -12,7 +12,7 @@ const POSTER_BOTTOM = 72;
  * One person's half of a ticket. With a `poster` the two halves show one picture between them;
  * without a `color` only the dotted outline of a missing half is drawn.
  */
-export function TicketHalf({ side, width, height, color, label, poster, fontSize = 38, style }) {
+export function TicketHalf({ side, width, height, color, label, poster, fontSize, style }) {
   const clipId = `half-${useId()}`;
   const path = halfTicketPath({ width, height, side, radius: 14, holes: Boolean(color) });
   return (
