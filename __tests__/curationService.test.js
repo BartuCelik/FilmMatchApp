@@ -21,6 +21,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
 });
 
@@ -202,6 +203,23 @@ describe('generating the AI pool', () => {
     await generateAiPool('room', 'host', 'tr');
 
     expect(session('room')).toMatchObject({ aiStatus, aiAttempts: 1 });
+  });
+
+  it('gives up on a request that is not answered within a minute', async () => {
+    jest.useFakeTimers();
+    answeredSession();
+    global.fetch = jest.fn(
+      (_url, { signal }) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    generateAiPool('room', 'host', 'tr');
+    await jest.advanceTimersByTimeAsync(59_000);
+    expect(session('room').aiStatus).toBe('generating');
+
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(session('room')).toMatchObject({ aiStatus: 'error', aiAttempts: 1 });
   });
 
   it('stops offering retries after the third failure', async () => {

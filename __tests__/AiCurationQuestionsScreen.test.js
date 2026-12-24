@@ -21,6 +21,8 @@ jest.mock('../src/services/curationService', () => ({
   generateAiPool: jest.fn(),
 }));
 
+jest.mock('../src/services/tmdbService', () => ({ searchFilms: jest.fn(async () => []) }));
+
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
@@ -68,6 +70,11 @@ const answerIn = async (locale, { redLines = [] } = {}) => {
   return fakeFirestore.read('sessions/room').curationResponses?.host;
 };
 
+const nextButton = () => screen.getByRole('button', { name: STRINGS.tr.curation_next });
+// The name of a chosen ticket also holds the glyph of its check mark.
+const choice = (title) => screen.getByRole('checkbox', { name: new RegExp(title) });
+const type = (label, text) => fireEvent.changeText(screen.getByLabelText(label), text);
+
 beforeEach(async () => {
   fakeFirestore.reset();
   await AsyncStorage.clear();
@@ -75,6 +82,10 @@ beforeEach(async () => {
   setSessionParams({ sessionId: 'room' });
   jest.clearAllMocks();
   generateAiPool.mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 it('lets the partner start the generation when the host has left', async () => {
@@ -165,4 +176,144 @@ it('offers only choices that work after a failed generation', async () => {
   expect(screen.getByText(t.curation_retry)).toBeTruthy();
   expect(screen.queryByText(t.curation_next)).toBeNull();
   expect(screen.queryByText(t.curation_finish)).toBeNull();
+});
+
+it('starts the generation again when asked to after a failure', async () => {
+  await openAs('host', {
+    aiStatus: 'error',
+    curationResponses: { host: answer, partner: answer },
+  });
+  expect(generateAiPool).not.toHaveBeenCalled();
+
+  await press(STRINGS.tr.curation_retry);
+
+  expect(generateAiPool.mock.calls).toEqual([['room', 'host', 'tr']]);
+});
+
+it('stops offering a retry once a generation that could not start is under way', async () => {
+  generateAiPool.mockRejectedValueOnce(new Error('offline'));
+  await openAs('host', { curationResponses: { host: answer, partner: answer } });
+
+  await press(STRINGS.tr.curation_retry);
+
+  expect(generateAiPool).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText(STRINGS.tr.curation_retry)).toBeNull();
+});
+
+it.each(['movie', 'tv'])('can move on to %s after a failed generation', async (mode) => {
+  await openAs('host', {
+    aiStatus: 'failed',
+    curationResponses: { host: answer, partner: answer },
+  });
+
+  await press(STRINGS.tr[`mode_${mode}_title`]);
+
+  expect(fakeFirestore.read('sessions/room').selectedMode).toBe(mode);
+  expect(navigation.replace).toHaveBeenCalledTimes(1);
+});
+
+it('says so when the other mode could not be saved, and lets the user try again', async () => {
+  await openAs('host', {
+    aiStatus: 'failed',
+    curationResponses: { host: answer, partner: answer },
+  });
+  fakeFirestore.failNext('runTransaction');
+  await press(STRINGS.tr.mode_movie_title);
+
+  expect(screen.getByText(STRINGS.tr.mode_save_failed)).toBeTruthy();
+  expect(navigation.replace).not.toHaveBeenCalled();
+
+  await press(STRINGS.tr.mode_movie_title);
+  expect(fakeFirestore.read('sessions/room').selectedMode).toBe('movie');
+});
+
+it('offers a retry when a generation stalls while the screen is open', async () => {
+  jest.useFakeTimers();
+  await openAs('partner', {
+    aiStatus: 'generating',
+    aiStartedAt: Timestamp.now(),
+    curationResponses: { host: answer, partner: answer },
+  });
+  await act(async () => jest.advanceTimersByTime(AI_STALE_MS));
+  expect(screen.queryByText(STRINGS.tr.curation_retry)).toBeNull();
+
+  await act(async () => jest.advanceTimersByTime(1000));
+
+  expect(screen.getByText(STRINGS.tr.curation_stalled)).toBeTruthy();
+  expect(screen.getByText(STRINGS.tr.curation_retry)).toBeTruthy();
+});
+
+it('goes on only once a question is answered, and stores typed answers without outer spaces', async () => {
+  const t = STRINGS.tr;
+  await openAs('host');
+  expect(nextButton()).toBeDisabled();
+  await type(t.curation_mood_label, '   ');
+  expect(nextButton()).toBeDisabled();
+  await type(t.curation_mood_label, ' uzay ');
+  await press(t.curation_next);
+
+  expect(nextButton()).toBeDisabled();
+  await press(t.curation_taste_mixed);
+  await press(t.curation_next);
+
+  await type(t.curation_favorite_question, ' Heat ');
+  await press(t.curation_next);
+  await type(t.curation_red_note_label, ' savaş ');
+  await press(t.curation_finish);
+
+  expect(fakeFirestore.read('sessions/room').curationResponses.host).toMatchObject({
+    vibes: [],
+    moodText: 'uzay',
+    taste: 'mixed',
+    favoriteFilm: 'Heat',
+    redLines: [],
+    redLinesText: 'savaş',
+  });
+});
+
+it('replaces the oldest of two vibes, and lets a vibe be taken back', async () => {
+  const t = STRINGS.tr;
+  await openAs('host');
+  await press(t.curation_vibe_laughter);
+  await press(t.curation_vibe_cry);
+  await press(t.curation_vibe_romance);
+
+  expect(choice(t.curation_vibe_laughter)).not.toBeChecked();
+  expect(choice(t.curation_vibe_cry)).toBeChecked();
+  expect(choice(t.curation_vibe_romance)).toBeChecked();
+
+  await press(t.curation_vibe_cry);
+  expect(choice(t.curation_vibe_cry)).not.toBeChecked();
+});
+
+it('keeps the answers when going back a question', async () => {
+  const t = STRINGS.tr;
+  await openAs('host');
+  await press(t.curation_vibe_laughter);
+  await press(t.curation_next);
+  await fireEvent.press(screen.getByRole('button', { name: t.home_back }));
+
+  expect(choice(t.curation_vibe_laughter)).toBeChecked();
+});
+
+it('keeps the answers when they could not be saved, so they can be sent again', async () => {
+  const t = STRINGS.tr;
+  fakeFirestore.failNext('updateDoc');
+  expect(await answerIn('tr', { redLines: ['curation_red_horror'] })).toBeUndefined();
+
+  expect(screen.getByText(t.curation_save_failed)).toBeTruthy();
+  expect(choice(t.curation_red_horror)).toBeChecked();
+
+  await press(t.curation_finish);
+  expect(fakeFirestore.read('sessions/room').curationResponses.host).toMatchObject({
+    vibes: ['laughter', 'a good cry'],
+    redLines: ['horror'],
+  });
+});
+
+it('does not move on to the films of a room that has ended', async () => {
+  await openAs('host', { sessionStatus: 'completed', selectedMode: 'movie' });
+
+  expect(navigation.replace).not.toHaveBeenCalled();
+  expect(navigation.dispatch).toHaveBeenCalledTimes(1);
 });
