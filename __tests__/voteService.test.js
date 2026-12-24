@@ -1,4 +1,4 @@
-import { saveVote, subscribeToVotes } from '../src/services/voteService';
+import { saveSignOfLife, saveVote, subscribeToVotes } from '../src/services/voteService';
 import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
 
 beforeEach(() => {
@@ -18,6 +18,13 @@ it('adds a vote without losing the earlier ones', async () => {
   });
 });
 
+it('keeps the votes when only a sign of life is sent', async () => {
+  await saveVote({ sessionId: 'room', userId: 'me', movieId: 'movie-1', vote: 'like' });
+  await saveSignOfLife({ sessionId: 'room', userId: 'me' });
+
+  expect(fakeFirestore.read('sessions/room/votes/me').votes).toEqual({ 'movie-1': 'like' });
+});
+
 it('saves a vote in a room without an expiry', async () => {
   await saveVote({ sessionId: 'room', userId: 'me', movieId: 'movie-1', vote: 'like' });
 
@@ -30,10 +37,13 @@ it("reports everyone's votes by user and passes on a lost subscription", async (
   const onError = jest.fn();
   subscribeToVotes('room', onVotes, onError);
   await saveVote({ sessionId: 'room', userId: 'me', movieId: 'movie-1', vote: 'like' });
-  expect(onVotes).toHaveBeenLastCalledWith({ me: { 'movie-1': 'like' }, partner: {} }, true);
+  expect(onVotes).toHaveBeenLastCalledWith({ me: { 'movie-1': 'like' }, partner: {} }, true, {
+    me: expect.any(Number),
+    partner: null,
+  });
 
   fakeFirestore.setOffline(true);
-  expect(onVotes).toHaveBeenLastCalledWith(expect.anything(), false);
+  expect(onVotes).toHaveBeenLastCalledWith(expect.anything(), false, expect.anything());
 
   fakeFirestore.failListeners();
   expect(onError).toHaveBeenCalledTimes(1);

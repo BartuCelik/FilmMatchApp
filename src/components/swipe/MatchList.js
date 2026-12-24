@@ -40,7 +40,7 @@ function MatchRow({ movie }) {
  * The films both people want to watch. `onContinue` is left out once the deck is finished; another
  * round can start when both have finished.
  */
-export function MatchList({ movies, partnerDone, nextRound, onContinue, onLeave }) {
+export function MatchList({ movies, partnerDone, partnerAway, nextRound, onContinue, onLeave }) {
   const { t } = useI18n();
   return (
     <View style={styles.list}>
@@ -49,7 +49,7 @@ export function MatchList({ movies, partnerDone, nextRound, onContinue, onLeave 
           {t('swipe_results_title')}
         </AppText>
         {movies.length === 0 && partnerDone ? <AppText>{t('swipe_results_empty')}</AppText> : null}
-        {!partnerDone ? <AppText>{t('swipe_partner_still')}</AppText> : null}
+        {!partnerDone && !partnerAway ? <AppText>{t('swipe_partner_still')}</AppText> : null}
         {movies.map((movie) => (
           <MatchRow key={movie.id} movie={movie} />
         ))}
