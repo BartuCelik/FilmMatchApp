@@ -1,54 +1,41 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { Alert } from 'react-native';
 import { CommonActions } from '@react-navigation/native';
 import { subscribeToSession } from '../services/sessionService';
 import { clearSessionParams } from '../store/sessionStore';
-import { useI18n } from './useI18n';
 
-/** Live room data. When the room ends or disappears, tells the user once and returns to Home. */
+/** Live room data. When the room ends or disappears, moves once to the screen that says so. */
 export function useLiveSession(navigation, sessionId) {
-  const { t } = useI18n();
   const [snapshot, setSnapshot] = useState(null);
 
-  // Reads the current language without resubscribing when it changes.
-  const leaveRoom = useEffectEvent((bodyKey) => {
-    Alert.alert(
-      t('session_ended_title'),
-      t(bodyKey),
-      [
-        {
-          text: t('common_ok'),
-          onPress: () => {
-            clearSessionParams();
-            navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'Home' }] }));
-          },
-        },
-      ],
-      { cancelable: false },
+  const leaveRoom = useEffectEvent((reason) => {
+    clearSessionParams();
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 1,
+        routes: [{ name: 'Home' }, { name: 'RoomEnded', params: { reason } }],
+      }),
     );
   });
 
   useEffect(() => {
     if (!sessionId) return undefined;
     let ended = false;
-    const end = (bodyKey) => {
+    const end = (reason) => {
       if (ended) return;
       ended = true;
-      leaveRoom(bodyKey);
+      leaveRoom(reason);
     };
     return subscribeToSession(
       sessionId,
       (session) => {
         if (ended) return;
         setSnapshot({ sessionId, session });
-        if (!session) end('session_missing_body');
-        else if (session.isDisbanded || session.sessionStatus === 'completed') {
-          end('session_ended_body');
-        }
+        if (!session) end('missing');
+        else if (session.isDisbanded || session.sessionStatus === 'completed') end('ended');
       },
       () => {
         setSnapshot({ sessionId, session: null });
-        end('session_missing_body');
+        end('missing');
       },
     );
   }, [sessionId]);

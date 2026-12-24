@@ -34,7 +34,14 @@ afterAll(() => {
 });
 
 describe('fetchDeck', () => {
-  const heat = { id: 1, title: 'Heat', vote_average: 8.2, overview: 'LA', poster_path: '/h.jpg' };
+  const heat = {
+    id: 1,
+    title: 'Heat',
+    vote_average: 8.2,
+    overview: 'LA',
+    poster_path: '/h.jpg',
+    genre_ids: [80],
+  };
 
   it('returns films in the shape the cards use', async () => {
     respondWith({ '/discover/movie': { results: [heat] } });
@@ -47,6 +54,7 @@ describe('fetchDeck', () => {
         title: 'Heat',
         score: 8.2,
         overview: 'LA',
+        genreIds: [80],
         image: 'https://image.tmdb.org/t/p/w500/h.jpg',
       },
     ]);
@@ -181,45 +189,6 @@ describe('fetchDeck', () => {
   });
 });
 
-describe('fetchWatchProviders', () => {
-  const provider = (id) => ({ provider_id: id, provider_name: `P${id}`, logo_path: `/${id}.png` });
-
-  it('lists each provider with a logo once', async () => {
-    respondWith({
-      '/movie/7/watch/providers': {
-        results: {
-          TR: {
-            flatrate: [provider(1)],
-            rent: [provider(1), provider(2)],
-            buy: [{ provider_id: 3 }],
-          },
-        },
-      },
-    });
-
-    await expect(loadService().fetchWatchProviders('movie', 7)).resolves.toEqual([
-      { id: 1, name: 'P1', logo: 'https://image.tmdb.org/t/p/w92/1.png' },
-      { id: 2, name: 'P2', logo: 'https://image.tmdb.org/t/p/w92/2.png' },
-    ]);
-  });
-
-  it('falls back to US providers when Turkey has none', async () => {
-    respondWith({ '/tv/7/watch/providers': { results: { US: { flatrate: [provider(9)] } } } });
-    const providers = await loadService().fetchWatchProviders('tv', 7);
-
-    expect(providers.map(({ name }) => name)).toEqual(['P9']);
-  });
-
-  it('is empty when the request fails or nothing is listed', async () => {
-    const { fetchWatchProviders } = loadService();
-    axios.get.mockRejectedValueOnce(new Error('timeout'));
-    await expect(fetchWatchProviders('movie', 7)).resolves.toEqual([]);
-
-    respondWith({ '/movie/7/watch/providers': { results: {} } });
-    await expect(fetchWatchProviders('movie', 7)).resolves.toEqual([]);
-  });
-});
-
 describe('searchFilms', () => {
   it('returns the best matches with both titles and the year', async () => {
     const found = {
@@ -249,15 +218,42 @@ describe('searchFilms', () => {
   });
 });
 
-describe('fetchCast', () => {
-  it('names the leading actors', async () => {
-    const cast = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) => ({ name }));
-    respondWith({ '/tv/7/credits': { cast } });
-    await expect(loadService().fetchCast('tv', 7)).resolves.toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+describe('fetchFilmDetails', () => {
+  const provider = (name) => ({ provider_name: name });
+  const heat = {
+    release_date: '1995-12-15',
+    genres: [{ name: 'Suç' }, { name: 'Dram' }],
+    runtime: 170,
+    credits: { cast: ['A', 'B', 'C', 'D', 'E'].map((name) => ({ name })) },
+    'watch/providers': {
+      results: { TR: { rent: [provider('B'), provider('C')], flatrate: [provider('B')] } },
+    },
+  };
+
+  it('reads everything the ticket shows with one request', async () => {
+    respondWith({ '/movie/7': heat });
+
+    await expect(loadService().fetchFilmDetails('movie', 7, 'tr')).resolves.toEqual({
+      year: '1995',
+      genre: 'Suç',
+      minutes: 170,
+      cast: ['A', 'B', 'C', 'D'],
+      providers: ['B', 'C'],
+    });
+    expect(axios.get).toHaveBeenCalledTimes(1);
   });
 
-  it('is empty when the request fails', async () => {
-    respondWith({ '/movie/7/credits': new Error('timeout') });
-    await expect(loadService().fetchCast('movie', 7)).resolves.toEqual([]);
+  it('falls back to US providers when Turkey has none', async () => {
+    respondWith({
+      '/tv/7': { 'watch/providers': { results: { US: { flatrate: [provider('U')] } } } },
+    });
+
+    const details = await loadService().fetchFilmDetails('tv', 7, 'tr');
+    expect(details).toMatchObject({ year: null, minutes: null, cast: [], providers: ['U'] });
+  });
+
+  it('is null when the request fails', async () => {
+    respondWith({ '/movie/7': new Error('timeout') });
+    await expect(loadService().fetchFilmDetails('movie', 7, 'tr')).resolves.toBeNull();
   });
 });

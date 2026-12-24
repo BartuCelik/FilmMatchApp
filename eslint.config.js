@@ -8,7 +8,7 @@ module.exports = defineConfig([
   expoConfig,
   prettierConfig,
   {
-    files: ['__tests__/**', 'test-utils/**'],
+    files: ['__tests__/**', 'test-utils/**', 'jest.setup.js'],
     languageOptions: { globals: globals.jest },
   },
   {

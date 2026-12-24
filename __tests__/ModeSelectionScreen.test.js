@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Share } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
@@ -21,11 +21,12 @@ const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
-const navigation = { replace: jest.fn(), navigate: jest.fn(), dispatch: jest.fn() };
+const navigation = { replace: jest.fn(), popToTop: jest.fn(), dispatch: jest.fn() };
 const t = STRINGS.tr;
 
 const openRoom = async (room) => {
   fakeFirestore.write('sessions/room', {
+    hostId: 'host',
     participants: ['host', 'partner'],
     sessionStatus: 'active',
     aiStatus: 'idle',
@@ -60,16 +61,29 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-it('blocks the mode buttons until a partner joins', async () => {
+it('shows the code to send until a partner joins, then the modes', async () => {
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({});
   await openRoom({ participants: ['host'], sessionStatus: 'waiting_for_partner' });
-  await press(t.mode_movie_title);
-  expect(storedMode()).toBeUndefined();
+  expect(screen.getByText('123 456')).toBeTruthy();
+  expect(screen.queryByText(t.mode_movie_title)).toBeNull();
+  await press(t.wait_share);
+  expect(share.mock.calls[0][0].message).toContain('123456');
 
   await act(async () => {
     fakeFirestore.update('sessions/room', { participants: ['host', 'partner'] });
   });
   await press(t.mode_movie_title);
   expect(storedMode()).toBe('movie');
+});
+
+it.each([
+  ['host', `${t.person_you}, ${t.person_partner}`],
+  ['partner', `${t.person_partner}, ${t.person_you}`],
+])('shows the host first, seen from the phone of the %s', async (uid, label) => {
+  signInAs(uid);
+  await openRoom();
+
+  expect(screen.getByLabelText(label)).toBeTruthy();
 });
 
 it.each([
@@ -106,25 +120,6 @@ it('keeps the choice of the partner when this phone presses another mode afterwa
   expect(storedMode()).toBe('tv');
   expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual(['Match']);
   expect(getSessionParams().mode).toBe('tv');
-});
-
-it('leads back home when the session has ended', async () => {
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  await openRoom();
-  expect(alert).not.toHaveBeenCalled();
-
-  await act(async () => {
-    fakeFirestore.update('sessions/room', { isDisbanded: true, sessionStatus: 'completed' });
-  });
-  const [confirm] = alert.mock.calls[0][2];
-  await act(async () => confirm.onPress());
-
-  expect(navigation.dispatch).toHaveBeenCalledWith(
-    expect.objectContaining({
-      type: 'RESET',
-      payload: expect.objectContaining({ index: 0, routes: [{ name: 'Home' }] }),
-    }),
-  );
 });
 
 it('shares the chosen platforms between both phones', async () => {

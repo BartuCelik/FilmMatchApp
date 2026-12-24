@@ -1,10 +1,10 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AVATAR_CHOICES } from '../src/constants/avatars';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import HomeScreen from '../src/screens/HomeScreen';
 import JoinRoomCodeScreen from '../src/screens/JoinRoomCodeScreen';
+import NameScreen from '../src/screens/NameScreen';
 import { clearSessionParams, getSessionParams } from '../src/store/sessionStore';
 import { createMatchSession } from '../src/services/sessionService';
 import { STRINGS } from '../src/i18n/strings';
@@ -22,9 +22,8 @@ const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
-const navigation = { navigate: jest.fn(), goBack: jest.fn() };
+const navigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
 const t = STRINGS.tr;
-const [avatar] = AVATAR_CHOICES;
 
 const open = async (element) => {
   await render(
@@ -42,12 +41,7 @@ const press = async (title) => {
 
 const joinWith = async (code) => {
   signInAs('partner');
-  await open(
-    <JoinRoomCodeScreen
-      navigation={navigation}
-      route={{ params: { username: 'Ada', avatarId: avatar.id } }}
-    />,
-  );
+  await open(<JoinRoomCodeScreen navigation={navigation} />);
   await fireEvent.changeText(screen.getByLabelText(t.join_subtitle), code);
   await press(t.join_confirm);
 };
@@ -59,21 +53,49 @@ beforeEach(() => {
   signInAs(null);
 });
 
-it('creates a room from Home and moves to the mode selection', async () => {
+it.each([
+  [t.home_create_room, 'create'],
+  [t.home_join_room, 'join'],
+])('asks for the name after "%s"', async (button, next) => {
   await open(<HomeScreen navigation={navigation} />);
-  await fireEvent.changeText(screen.getByPlaceholderText(t.home_name_placeholder), 'Ada');
-  await press(avatar.emoji);
+  await press(button);
+
+  expect(navigation.navigate).toHaveBeenCalledWith('Name', { next });
+});
+
+const enterName = async (next) => {
+  await open(<NameScreen navigation={navigation} route={{ params: { next } }} />);
+  await fireEvent.changeText(screen.getByLabelText(t.name_label), ' Ada ');
   await press(t.home_continue);
-  await press(t.home_create_room);
+};
+
+it('creates a room and keeps the name on this phone', async () => {
+  await enterName('create');
 
   const [room] = fakeFirestore.list('sessions');
   expect(room).toMatchObject({ participants: ['me'], sessionStatus: 'waiting_for_partner' });
-  expect(getSessionParams()).toMatchObject({ sessionId: room.id, code: room.code });
-  expect(navigation.navigate.mock.calls.map(([name]) => name)).toEqual(['ModeSelection']);
+  expect(JSON.stringify(room)).not.toContain('Ada');
+  expect(getSessionParams()).toEqual({ username: 'Ada', sessionId: room.id, code: room.code });
+  expect(navigation.replace.mock.calls).toEqual([['ModeSelection']]);
+});
+
+it('says so when the room could not be created', async () => {
+  fakeFirestore.failNext('addDoc');
+  await enterName('create');
+
+  expect(screen.getByText(t.home_create_error)).toBeTruthy();
+  expect(navigation.replace).not.toHaveBeenCalled();
+});
+
+it('goes on to the code without creating a room', async () => {
+  await enterName('join');
+
+  expect(navigation.navigate.mock.calls).toEqual([['JoinRoomCode']]);
+  expect(fakeFirestore.list('sessions')).toEqual([]);
 });
 
 it('joins the room with its code and moves to the mode selection', async () => {
-  const { sessionId, sessionCode } = await createMatchSession('host', avatar.id);
+  const { sessionId, sessionCode } = await createMatchSession('host');
 
   await joinWith(sessionCode);
 
@@ -86,7 +108,7 @@ it('joins the room with its code and moves to the mode selection', async () => {
 });
 
 it('shows an error and stays when the code is wrong', async () => {
-  const { sessionId, sessionCode } = await createMatchSession('host', avatar.id);
+  const { sessionId, sessionCode } = await createMatchSession('host');
 
   await joinWith(sessionCode === '111111' ? '222222' : '111111');
 

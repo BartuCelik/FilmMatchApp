@@ -1,75 +1,141 @@
-import React, { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Colors, Fonts } from '../../constants/Colors';
+import React from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
+import { Ionicons } from '@expo/vector-icons';
+import { Colors } from '../../constants/Colors';
 import { useI18n } from '../../hooks/useI18n';
-import { fetchCast } from '../../services/tmdbService';
+import { AppText } from '../common/AppText';
+import { TicketPaper } from '../ticket/TicketPaper';
+import { STUB_HEIGHT } from './CardFront';
 
-/** The other side of the film card: story, cast and where to watch. */
-export function CardBack({ movie, providers, onPress }) {
+const MAX_PROVIDERS = 3;
+
+/** Why this film is in the pool of "choose for us"; films of the other modes have no source. */
+function sourceKey(source, ownSource) {
+  if (source === 'common') return 'swipe_tag_common';
+  if (source === 'userA' || source === 'userB') {
+    return source === ownSource ? 'swipe_tag_mine' : 'swipe_tag_partner';
+  }
+  return null;
+}
+
+function Section({ title, children }) {
+  return (
+    <View style={styles.section}>
+      <AppText variant="ticket" style={styles.heading}>
+        {title}
+      </AppText>
+      {children}
+    </View>
+  );
+}
+
+/** The other side of the ticket: story and cast, and where to watch on the stub. */
+export function CardBack({ movie, details, paper, width, height, ownSource, onPress }) {
   const { t } = useI18n();
-  const [cast, setCast] = useState([]);
-  const { type = 'movie', tmdbId } = movie;
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchCast(type, tmdbId).then((names) => {
-      if (!cancelled) setCast(names);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [type, tmdbId]);
+  const tearY = height - STUB_HEIGHT;
+  const { meta, cast, providers } = details;
+  const tag = sourceKey(movie.source, ownSource);
+  const line = [meta, movie.score > 0 && `★ ${movie.score.toFixed(1)}`].filter(Boolean);
+  const more = providers.length - MAX_PROVIDERS;
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+    <View style={StyleSheet.absoluteFill}>
+      <TicketPaper width={width} height={height} color={paper} notchY={tearY} tearY={tearY} />
+      <ScrollView style={{ height: tearY - 4, flexGrow: 0 }} showsVerticalScrollIndicator={false}>
+        <Pressable
+          style={[styles.content, { minHeight: tearY - 4 }]}
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityHint={t('swipe_flip_back_hint')}
+        >
+          <AppText variant="ticket" style={styles.title}>
+            {movie.title}
+          </AppText>
+          <AppText variant="strong" style={styles.line}>
+            {line.join(' · ')}
+          </AppText>
+          {movie.reason ? (
+            <Section title={tag ? t(tag) : ''}>
+              <AppText style={styles.text}>{movie.reason}</AppText>
+            </Section>
+          ) : null}
+          <Section title={t('swipe_story')}>
+            <AppText style={styles.text}>{movie.overview || t('swipe_no_overview')}</AppText>
+          </Section>
+          {cast.length > 0 ? (
+            <Section title={t('swipe_cast')}>
+              <AppText style={styles.text}>{cast.join('\n')}</AppText>
+            </Section>
+          ) : null}
+        </Pressable>
+      </ScrollView>
       <Pressable
-        style={styles.content}
+        style={[styles.flip]}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityHint={t('swipe_flip_back_hint')}
+        accessibilityLabel={t('swipe_flip')}
       >
-        <Text style={styles.title}>{movie.title}</Text>
-        {movie.reason ? <Text style={styles.reason}>{movie.reason}</Text> : null}
-        <Text style={styles.body}>{movie.overview || t('swipe_no_overview')}</Text>
-
-        {cast.length > 0 ? (
-          <>
-            <Text style={styles.heading}>{t('swipe_cast')}</Text>
-            <Text style={styles.body}>{cast.join(', ')}</Text>
-          </>
-        ) : null}
-
+        <Ionicons name="sync" size={22} color={Colors.text} />
+      </Pressable>
+      <View style={[styles.stub, { top: tearY }]}>
         {providers.length > 0 ? (
           <>
-            <Text style={styles.heading}>{t('swipe_providers')}</Text>
+            <AppText variant="ticket" style={styles.heading}>
+              {t('swipe_providers')}
+            </AppText>
             <View style={styles.providers}>
-              {providers.map((provider) => (
-                <View key={provider.id} style={styles.provider}>
-                  <Image source={{ uri: provider.logo }} style={styles.logo} />
-                  <Text style={styles.providerName}>{provider.name}</Text>
+              {providers.slice(0, MAX_PROVIDERS).map((name) => (
+                <View key={name} style={styles.provider}>
+                  <AppText variant="strong" style={styles.providerName} numberOfLines={1}>
+                    {name}
+                  </AppText>
                 </View>
               ))}
+              {more > 0 ? (
+                <AppText variant="strong" style={styles.text}>
+                  +{more}
+                </AppText>
+              ) : null}
             </View>
             {/* TMDB requires naming JustWatch wherever its provider data is shown (#38). */}
-            <Text style={styles.source}>JustWatch</Text>
+            <AppText variant="caption" style={styles.source}>
+              {t('swipe_source')}
+            </AppText>
           </>
         ) : null}
-      </Pressable>
-    </ScrollView>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
-  scrollContent: { flexGrow: 1 },
-  content: { flexGrow: 1, padding: 20 },
-  title: { color: Colors.textPrimary, fontSize: 26, fontFamily: Fonts.display },
-  reason: { color: Colors.gold, fontSize: 15, lineHeight: 21, marginTop: 8 },
-  heading: { color: Colors.textPrimary, fontSize: 14, fontWeight: '700', marginTop: 18 },
-  body: { color: Colors.textSecondary, fontSize: 15, lineHeight: 22, marginTop: 8 },
-  providers: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
-  provider: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  logo: { width: 26, height: 26, borderRadius: 6 },
-  providerName: { color: Colors.textSecondary, fontSize: 13 },
-  source: { color: Colors.textSubtle, fontSize: 11, marginTop: 10 },
+  content: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 16 },
+  title: { color: Colors.ink, paddingRight: 56 },
+  line: { marginTop: 6, color: Colors.ink },
+  section: { marginTop: 18 },
+  heading: { color: Colors.ink, fontSize: 23, lineHeight: 27 },
+  text: { marginTop: 2, color: Colors.ink },
+  flip: {
+    position: 'absolute',
+    right: 20,
+    top: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.ink,
+  },
+  stub: { position: 'absolute', left: 24, right: 24, height: STUB_HEIGHT, paddingTop: 14 },
+  providers: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+  provider: {
+    flexShrink: 1,
+    borderRadius: 17,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    backgroundColor: Colors.ink,
+  },
+  providerName: { fontSize: 15 },
+  source: { marginTop: 8, color: Colors.ink },
 });

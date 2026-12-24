@@ -21,7 +21,7 @@ export function LegalFooter({ style }) {
       <Pressable
         onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})}
         accessibilityRole="link"
-        hitSlop={8}
+        hitSlop={12}
       >
         <AppText variant="caption" style={styles.link}>
           {t('legal_privacy_policy')}
@@ -32,20 +32,7 @@ export function LegalFooter({ style }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    marginTop: 28,
-    alignItems: 'center',
-    gap: 6,
-  },
-  notice: {
-    fontSize: 11,
-    fontWeight: '500',
-    textAlign: 'center',
-    color: Colors.textMuted,
-  },
-  link: {
-    fontSize: 12,
-    color: Colors.gold,
-    textDecorationLine: 'underline',
-  },
+  wrap: { alignItems: 'center', gap: 4 },
+  notice: { textAlign: 'center', color: Colors.placeholder },
+  link: { textDecorationLine: 'underline' },
 });

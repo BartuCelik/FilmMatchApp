@@ -19,7 +19,8 @@ export function useKeyboardScroll() {
 
         const keyboardHeight = keyboardHeightRef.current > 0 ? keyboardHeightRef.current : 300;
         const visibleBottom = Dimensions.get('window').height - keyboardHeight - 8;
-        const marginAboveKeyboard = 12;
+        // The button below the questions stays above the keyboard too.
+        const marginAboveKeyboard = 96;
 
         field.measureInWindow((_x, y, _width, height) => {
           const overflow = y + height - (visibleBottom - marginAboveKeyboard);

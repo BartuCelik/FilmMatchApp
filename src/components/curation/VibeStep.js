@@ -1,24 +1,27 @@
 import React, { useRef } from 'react';
-import { StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { AppText } from '../common/AppText';
+import { TicketRow } from '../ticket/TicketRow';
 import { Colors } from '../../constants/Colors';
 import { useI18n } from '../../hooks/useI18n';
+import { useSessionParams } from '../../store/sessionStore';
 import { curationStyles } from './curationStyles';
 
 const MAX_VIBES = 2;
 // `signal` is what the AI receives: the wording of the Worker prompt, whatever the app language.
 const VIBES = [
-  { signal: 'laughter', emoji: '😂', labelKey: 'curation_vibe_laughter' },
-  { signal: 'heartwarming', emoji: '🫶', labelKey: 'curation_vibe_heartwarming' },
-  { signal: 'thrill', emoji: '😱', labelKey: 'curation_vibe_thrill' },
-  { signal: 'mind-bending', emoji: '🤯', labelKey: 'curation_vibe_mind_bending' },
-  { signal: 'romance', emoji: '💘', labelKey: 'curation_vibe_romance' },
-  { signal: 'a good cry', emoji: '😢', labelKey: 'curation_vibe_cry' },
-  { signal: 'switching off', emoji: '🛋️', labelKey: 'curation_vibe_switch_off' },
+  { signal: 'laughter', labelKey: 'curation_vibe_laughter' },
+  { signal: 'heartwarming', labelKey: 'curation_vibe_heartwarming' },
+  { signal: 'thrill', labelKey: 'curation_vibe_thrill' },
+  { signal: 'mind-bending', labelKey: 'curation_vibe_mind_bending' },
+  { signal: 'romance', labelKey: 'curation_vibe_romance' },
+  { signal: 'a good cry', labelKey: 'curation_vibe_cry' },
+  { signal: 'switching off', labelKey: 'curation_vibe_switch_off' },
 ];
 
 export function VibeStep({ answers, onChange, onFieldFocus }) {
   const { t } = useI18n();
+  const { username } = useSessionParams();
   const inputRef = useRef(null);
   const { vibes, moodText } = answers;
 
@@ -31,79 +34,42 @@ export function VibeStep({ answers, onChange, onFieldFocus }) {
     });
 
   return (
-    <View style={curationStyles.card}>
-      <AppText variant="section">{t('curation_vibe_question')}</AppText>
-      <AppText variant="body" style={curationStyles.cardSubtitle}>
-        {t('curation_vibe_hint')}
+    <View>
+      {username ? (
+        <AppText variant="strong" style={{ color: Colors.personA }}>
+          {t('curation_title')}, {username}
+        </AppText>
+      ) : null}
+      <AppText variant="question" accessibilityRole="header">
+        {t('curation_vibe_question')}
       </AppText>
-      <View style={styles.row}>
-        {VIBES.map(({ signal, emoji, labelKey }) => {
-          const active = vibes.includes(signal);
-          return (
-            <TouchableOpacity
-              key={signal}
-              style={[styles.chip, active && curationStyles.optionActive]}
-              onPress={() => toggle(signal)}
-              activeOpacity={0.85}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: active }}
-            >
-              <AppText variant="body" style={curationStyles.optionEmoji}>
-                {emoji}
-              </AppText>
-              <AppText
-                variant="caption"
-                style={[
-                  curationStyles.optionLabel,
-                  styles.label,
-                  active && curationStyles.optionLabelActive,
-                ]}
-              >
-                {t(labelKey)}
-              </AppText>
-            </TouchableOpacity>
-          );
-        })}
+      <AppText style={curationStyles.hint}>{t('curation_vibe_hint')}</AppText>
+      <View style={curationStyles.grid}>
+        {VIBES.map(({ signal, labelKey }) => (
+          <TicketRow
+            key={signal}
+            title={t(labelKey)}
+            role="checkbox"
+            selected={vibes.includes(signal)}
+            onPress={() => toggle(signal)}
+            style={curationStyles.gridItem}
+          />
+        ))}
       </View>
-      <AppText variant="caption" style={curationStyles.fieldLabel}>
+      <AppText variant="strong" style={curationStyles.fieldLabel}>
         {t('curation_mood_label')}
       </AppText>
       <TextInput
         ref={inputRef}
-        style={curationStyles.textArea}
+        style={[curationStyles.field, curationStyles.textArea]}
         placeholder={t('curation_mood_placeholder')}
-        placeholderTextColor={Colors.textSubtle}
+        placeholderTextColor={Colors.placeholder}
+        accessibilityLabel={t('curation_mood_label')}
         value={moodText}
         onChangeText={(text) => onChange({ moodText: text })}
         onFocus={() => onFieldFocus(inputRef)}
         multiline
-        textAlignVertical="top"
       />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginTop: 16,
-  },
-  chip: {
-    width: '30%',
-    minWidth: 96,
-    flexGrow: 1,
-    backgroundColor: Colors.surface2,
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  // Some translations need two lines.
-  label: {
-    textAlign: 'center',
-  },
-});
