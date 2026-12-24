@@ -3,6 +3,7 @@ import {
   createMatchSession,
   disbandSession,
   joinMatchSession,
+  leaveAiMode,
   setSessionSelectedMode,
   subscribeToSession,
 } from '../src/services/sessionService';
@@ -150,16 +151,23 @@ describe('choosing a mode', () => {
     expect(session('room').selectedMode).toBe('ai');
   });
 
-  it.each(['error', 'failed', 'limit'])('can leave AI mode after "%s"', async (aiStatus) => {
+  it.each(['idle', 'error', 'failed', 'limit'])('can leave AI mode when "%s"', async (aiStatus) => {
     room({ selectedMode: 'ai', aiStatus });
-    await setSessionSelectedMode('room', 'movie');
+    await leaveAiMode('room', 'movie');
 
     expect(session('room').selectedMode).toBe('movie');
   });
 
+  it('does not change a mode that was chosen after AI mode was left', async () => {
+    room({ selectedMode: 'tv', aiStatus: 'idle' });
+    await leaveAiMode('room', 'movie');
+
+    expect(session('room').selectedMode).toBe('tv');
+  });
+
   it('cannot leave AI mode while films are being generated', async () => {
     room({ selectedMode: 'ai', aiStatus: 'generating', aiStartedAt: Timestamp.now() });
-    await setSessionSelectedMode('room', 'movie');
+    await leaveAiMode('room', 'movie');
 
     expect(session('room').selectedMode).toBe('ai');
   });

@@ -15,6 +15,7 @@ import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
 import { TornTicket } from '../room/TornTicket';
 import { FilmTicket } from '../ticket/FilmTicket';
+import { OtherModes } from './OtherModes';
 
 const POOL_SIZE = 8;
 const BAR_MS = 320;
@@ -97,20 +98,9 @@ export function PoolStatus({ generation, isHost, switchingMode, onSwitchMode }) 
         {generation.canRetry ? (
           <AppButton title={t('common_retry')} onPress={generation.retry} />
         ) : null}
-        {/* A room that never started generating cannot leave AI mode, only retry. */}
+        {/* It could not start for lack of a connection, and changing the mode needs one too. */}
         {generation.notStarted ? null : (
-          <View style={styles.modes}>
-            {['movie', 'tv'].map((mode) => (
-              <AppButton
-                key={mode}
-                title={t(`mode_${mode}_title`)}
-                variant="secondary"
-                onPress={() => onSwitchMode(mode)}
-                disabled={switchingMode}
-                style={styles.mode}
-              />
-            ))}
-          </View>
+          <OtherModes disabled={switchingMode} onSwitchMode={onSwitchMode} />
         )}
       </View>
     </ScrollView>
@@ -137,6 +127,4 @@ const styles = StyleSheet.create({
   bars: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 34 },
   bar: { width: 28, height: 8, borderRadius: 4, backgroundColor: Colors.accent },
   buttons: { marginTop: 30, gap: 10 },
-  modes: { flexDirection: 'row', gap: 10 },
-  mode: { flex: 1 },
 });

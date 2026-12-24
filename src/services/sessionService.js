@@ -97,20 +97,28 @@ export const subscribeToSession = (sessionId, onData, onError) =>
     onError,
   );
 
-/**
- * The first choice wins, so both phones always end up in the same mode.
- * AI mode can only be left once its generation has stopped (#20).
- */
-export const setSessionSelectedMode = (sessionId, selectedMode) => {
+const changeMode = (sessionId, selectedMode, isAllowed) => {
   const ref = doc(db, 'sessions', sessionId);
   return runTransaction(db, async (tx) => {
     const data = (await tx.get(ref)).data();
     if (!data) throw new Error('Session not found');
-    const canLeaveAi = data.selectedMode === 'ai' && isAiGenerationStopped(data);
-    if (data.selectedMode && !canLeaveAi) return;
-    tx.update(ref, { selectedMode });
+    if (isAllowed(data)) tx.update(ref, { selectedMode });
   });
 };
+
+/** The first choice wins, so both phones always end up in the same mode. */
+export const setSessionSelectedMode = (sessionId, mode) =>
+  changeMode(sessionId, mode, (session) => !session.selectedMode);
+
+/** AI mode can be left before the films are generated (#37) or once that has stopped (#20). */
+export const leaveAiMode = (sessionId, mode) =>
+  changeMode(
+    sessionId,
+    mode,
+    (session) =>
+      session.selectedMode === 'ai' &&
+      (session.aiStatus === 'idle' || isAiGenerationStopped(session)),
+  );
 
 /**
  * Both people edit one shared choice of platforms (TMDB provider ids). Once a mode is chosen the
