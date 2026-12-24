@@ -70,11 +70,19 @@ test('parsePicks extracts JSON from fenced text', () => {
 test('toPoolItem builds client-compatible item', () => {
   const item = toPoolItem(
     { originalTitle: 'Inception', source: 'common', reason: 'r' },
-    { id: 27205, title: 'Başlangıç', overview: 'o', poster_path: '/p.jpg', vote_average: 8.4 },
+    {
+      id: 27205,
+      title: 'Başlangıç',
+      overview: 'o',
+      poster_path: '/p.jpg',
+      vote_average: 8.4,
+      genre_ids: [878],
+    },
   );
   assert.equal(item.id, 'movie-27205');
   assert.equal(item.image, 'https://image.tmdb.org/t/p/w500/p.jpg');
   assert.equal(item.title, 'Başlangıç');
+  assert.deepEqual(item.genreIds, [878]);
 });
 
 test('parsePicks throws clear error when no JSON', () => {
