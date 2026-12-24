@@ -111,6 +111,8 @@ const styles = StyleSheet.create({
   ticket: { height: TICKET_HEIGHT, marginTop: 28, paddingHorizontal: 24, paddingTop: 24 },
   onTicket: { color: Colors.ink },
   name: {
+    // On the web a text field would otherwise lie behind the paper.
+    position: 'relative',
     height: NAME_LINE_HEIGHT,
     marginTop: 4,
     padding: 0,
