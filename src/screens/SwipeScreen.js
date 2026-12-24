@@ -14,6 +14,7 @@ import { SwipeActions } from '../components/swipe/SwipeActions';
 import { useDeck } from '../components/swipe/useDeck';
 import { useMatches } from '../components/swipe/useMatches';
 import { useNextRound } from '../components/swipe/useNextRound';
+import { usePartnerAway } from '../components/swipe/usePartnerAway';
 import { useStatusToast } from '../components/swipe/useStatusToast';
 import { useSwiping } from '../components/swipe/useSwiping';
 import { Colors } from '../constants/Colors';
@@ -43,11 +44,19 @@ export default function SwipeScreen({ navigation }) {
     region: session?.region,
     moviePool: session?.moviePool,
   });
-  const { matchedMovies, partnerDone, offline, newMatch, dismissNewMatch } = useMatches({
+  const { matchedMovies, partnerDone, partnerSeenAt, synced, offline, newMatch, dismissNewMatch } =
+    useMatches({
+      sessionId,
+      userId,
+      partnerId: participants.find((uid) => uid !== userId),
+      movies,
+    });
+  const partnerAway = usePartnerAway({
     sessionId,
     userId,
-    partnerId: participants.find((uid) => uid !== userId),
-    movies,
+    expiresAt: session?.expiresAt,
+    partnerSeenAt,
+    synced,
   });
   const [toastText, showToast] = useStatusToast();
 
@@ -71,6 +80,10 @@ export default function SwipeScreen({ navigation }) {
   useBackButton(goHome);
   const isHost = session?.hostId === userId;
   const swiping = movies.length > 0 && !deckLeft && !listOpen;
+
+  // Whoever has finished the list may leave, so that is no problem.
+  const partnerMissing = partnerAway && !partnerDone ? 'swipe_partner_away' : null;
+  const connectionProblem = offline ? 'swipe_offline' : partnerMissing;
 
   const renderContent = () => {
     if (loadingSession || loading) {
@@ -128,7 +141,9 @@ export default function SwipeScreen({ navigation }) {
             {session ? <People isHost={isHost} /> : null}
           </RoomHeader>
           <View style={styles.content}>
-            {offline ? <AlertStrip message={t('swipe_offline')} style={styles.offline} /> : null}
+            {connectionProblem ? (
+              <AlertStrip message={t(connectionProblem)} style={styles.offline} />
+            ) : null}
             {renderContent()}
             {toastText ? <AlertStrip message={toastText} style={styles.toast} /> : null}
           </View>

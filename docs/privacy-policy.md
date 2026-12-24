@@ -51,7 +51,7 @@ FilmMatch helps two people pick a film to watch together. You don't need an acco
 | Anonymous user ID (a random ID, not your name or email) | Firebase Authentication (Google) | To tell participants' votes apart |
 | Session data: room code, participants' anonymous IDs, chosen avatar, mode and platforms, the country your phone's settings suggest | Cloud Firestore (Google) | To keep both phones in sync |
 | Your "Pick for Us" answers: mood, film taste, a film you love, themes to avoid and any free text you type | Cloud Firestore; sent to Cloudflare Workers AI to generate suggestions | To suggest films for you and your partner |
-| Your votes (like / pass) | Cloud Firestore | To find mutual likes |
+| Your votes (like / pass) and when your phone last showed the film list | Cloud Firestore | To find mutual likes, and to tell your partner when you cannot be reached |
 | Your language preference | On your device only | To show the app in your language |
 
 The name you enter is used on your device only and is never sent to our servers.

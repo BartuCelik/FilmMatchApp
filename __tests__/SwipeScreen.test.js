@@ -471,6 +471,55 @@ it('says that the connection is lost until it is back', async () => {
   expect(screen.queryByText(t.swipe_offline)).toBeNull();
 });
 
+describe('a partner who goes quiet', () => {
+  const pass = (ms) => act(async () => jest.advanceTimersByTime(ms));
+  const partnerGivesSign = (votes = {}) =>
+    act(async () =>
+      fakeFirestore.write('sessions/room/votes/partner', { votes, updatedAt: Timestamp.now() }),
+    );
+
+  it('is reported after three missed signs of life, until the next one', async () => {
+    await openRoom();
+    await pass(60000);
+    await partnerGivesSign();
+    await pass(89000);
+    expect(screen.queryByText(t.swipe_partner_away)).toBeNull();
+    await pass(1000);
+    expect(screen.getByText(t.swipe_partner_away)).toBeTruthy();
+
+    await partnerGivesSign();
+    expect(screen.queryByText(t.swipe_partner_away)).toBeNull();
+  });
+
+  it('is not reported when they have finished the list', async () => {
+    await openRoom();
+    await partnerGivesSign({ heat: 'like', alien: 'like' });
+    await pass(120000);
+    expect(screen.queryByText(t.swipe_partner_away)).toBeNull();
+  });
+
+  it('is not blamed for a connection lost on this phone', async () => {
+    await openRoom();
+    await act(async () => fakeFirestore.setOffline(true));
+    await pass(120000);
+    await act(async () => fakeFirestore.setOffline(false));
+    expect(screen.queryByText(t.swipe_partner_away)).toBeNull();
+  });
+
+  it('hears from this phone while it is on the screen', async () => {
+    await openRoom();
+    await pass(30000);
+    const first = fakeFirestore.read('sessions/room/votes/me').updatedAt.toMillis();
+    await pass(30000);
+    const second = fakeFirestore.read('sessions/room/votes/me').updatedAt.toMillis();
+    expect(second - first).toBe(30000);
+
+    await screen.unmount();
+    await pass(30000);
+    expect(fakeFirestore.read('sessions/room/votes/me').updatedAt.toMillis()).toBe(second);
+  });
+});
+
 it('ignores a tap on the buttons of a match before they are shown', async () => {
   fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like' } });
   await openRoom();
