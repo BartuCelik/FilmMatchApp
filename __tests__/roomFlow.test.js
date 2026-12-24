@@ -1,4 +1,5 @@
 import React from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
@@ -46,7 +47,8 @@ const joinWith = async (code) => {
   await press(t.join_confirm);
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  await AsyncStorage.clear();
   fakeFirestore.reset();
   jest.clearAllMocks();
   clearSessionParams();
@@ -125,4 +127,16 @@ it('opens the number keyboard for the room code and accepts a pasted code with a
   const input = screen.getByLabelText(t.join_subtitle);
   expect(input.props).toMatchObject({ autoFocus: true, keyboardType: 'number-pad' });
   expect(input.props.value).toBe('123456');
+});
+
+it('changes the language and remembers it the next time the app opens', async () => {
+  await open(<HomeScreen navigation={navigation} />);
+  await press('TR');
+  await press('DE');
+  expect(screen.getByText(STRINGS.de.home_create_room)).toBeTruthy();
+  expect(screen.queryByText('FR')).toBeNull();
+
+  await screen.unmount();
+  await open(<HomeScreen navigation={navigation} />);
+  expect(screen.getByText(STRINGS.de.home_create_room)).toBeTruthy();
 });
