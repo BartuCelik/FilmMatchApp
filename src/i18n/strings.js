@@ -45,7 +45,6 @@ export const STRINGS = {
     curation_failed:
       'Öneriler hazırlanamadı. Tekrar deneyebilir ya da Filmler veya Diziler moduna geçebilirsiniz.',
     curation_failed_final: 'Öneriler hazırlanamadı. Filmler ya da Diziler modunu deneyebilirsiniz.',
-    curation_retry: 'Tekrar dene',
     curation_save_failed: 'Kayıt başarısız.',
     curation_title: 'Hadi seçelim',
     curation_step: 'Soru',
@@ -163,7 +162,6 @@ export const STRINGS = {
       'The connection dropped while preparing suggestions. Try again or switch to Movies or Series.',
     curation_failed: "Couldn't prepare suggestions. Try again or switch to Movies or Series.",
     curation_failed_final: "Couldn't prepare suggestions. Try Movies or Series.",
-    curation_retry: 'Try again',
     curation_save_failed: "Couldn't save.",
     curation_title: "Let's pick",
     curation_step: 'Question',
@@ -285,7 +283,6 @@ export const STRINGS = {
     curation_failed:
       'Vorschläge konnten nicht erstellt werden. Versucht es erneut oder wechselt zu Filme oder Serien.',
     curation_failed_final: 'Vorschläge konnten nicht erstellt werden. Probiert Filme oder Serien.',
-    curation_retry: 'Erneut versuchen',
     curation_save_failed: 'Speichern fehlgeschlagen.',
     curation_title: 'Lass uns wählen',
     curation_step: 'Frage',
@@ -409,7 +406,6 @@ export const STRINGS = {
     curation_failed:
       'No se pudieron preparar las sugerencias. Volved a intentarlo o cambiad a Películas o Series.',
     curation_failed_final: 'No se pudieron preparar las sugerencias. Probad Películas o Series.',
-    curation_retry: 'Reintentar',
     curation_save_failed: 'No se pudo guardar.',
     curation_title: 'Vamos a elegir',
     curation_step: 'Pregunta',
@@ -527,7 +523,6 @@ export const STRINGS = {
       'La connexion a été interrompue pendant la préparation. Réessaie ou passe à Films ou Séries.',
     curation_failed: 'Impossible de préparer les suggestions. Réessaie ou passe à Films ou Séries.',
     curation_failed_final: 'Impossible de préparer les suggestions. Essaie Films ou Séries.',
-    curation_retry: 'Réessayer',
     curation_save_failed: "Échec de l'enregistrement.",
     curation_title: 'Choisissons',
     curation_step: 'Question',
@@ -648,7 +643,6 @@ export const STRINGS = {
       'La connessione si è interrotta durante la preparazione. Riprovate o passate a Film o Serie.',
     curation_failed: 'Impossibile preparare i suggerimenti. Riprovate o passate a Film o Serie.',
     curation_failed_final: 'Impossibile preparare i suggerimenti. Provate Film o Serie.',
-    curation_retry: 'Riprova',
     curation_save_failed: 'Salvataggio non riuscito.',
     curation_title: 'Scegliamo',
     curation_step: 'Domanda',

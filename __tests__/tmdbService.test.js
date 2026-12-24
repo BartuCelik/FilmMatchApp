@@ -15,7 +15,7 @@ const loadService = (apiKey = 'test-key') => {
   return service;
 };
 
-/** Answers each TMDB path (e.g. '/tv/popular'); an Error is thrown, an unknown path fails. */
+/** Answers each TMDB path (e.g. '/discover/tv'); an Error is thrown, an unknown path fails. */
 const respondWith = (responses) =>
   axios.get.mockImplementation(async (url) => {
     const path = Object.keys(responses).find((key) => url.endsWith(key));
@@ -34,6 +34,7 @@ afterAll(() => {
 });
 
 describe('fetchDeck', () => {
+  const pageOf = (results) => ({ total_results: 1000, results });
   const heat = {
     id: 1,
     title: 'Heat',
@@ -44,7 +45,7 @@ describe('fetchDeck', () => {
   };
 
   it('returns films in the shape the cards use', async () => {
-    respondWith({ '/discover/movie': { results: [heat] } });
+    respondWith({ '/discover/movie': pageOf([heat]) });
 
     await expect(loadService().fetchDeck('movie', 'en', 'room')).resolves.toEqual([
       {
@@ -64,7 +65,7 @@ describe('fetchDeck', () => {
     ['movie', 'primary_release_date.lte'],
     ['tv', 'first_air_date.lte'],
   ])('asks only for released %s titles that can be watched at home', async (mode, dateFilter) => {
-    respondWith({ [`/discover/${mode}`]: { results: [] } });
+    respondWith({ [`/discover/${mode}`]: pageOf([]) });
     await loadService().fetchDeck(mode, 'en', 'room');
 
     expect(axios.get.mock.calls[0][1].params).toMatchObject({
@@ -75,7 +76,7 @@ describe('fetchDeck', () => {
   });
 
   it('gives both phones of a room the same page, and other rooms other pages', async () => {
-    respondWith({ '/discover/movie': { results: [] } });
+    respondWith({ '/discover/movie': pageOf([]) });
     const { fetchDeck } = loadService();
     for (const [locale, room] of [
       ['tr', 'a'],
@@ -91,7 +92,7 @@ describe('fetchDeck', () => {
   });
 
   it('filters by any of the chosen platforms', async () => {
-    respondWith({ '/discover/movie': { results: [] } });
+    respondWith({ '/discover/movie': pageOf([]) });
     const { fetchDeck } = loadService();
     await fetchDeck('movie', 'en', 'room', [8, 337]);
     await fetchDeck('movie', 'en', 'room');
@@ -120,7 +121,7 @@ describe('fetchDeck', () => {
   });
 
   it('asks for new films in Turkish cinemas, whatever the platforms', async () => {
-    respondWith({ '/discover/movie': { results: [] } });
+    respondWith({ '/discover/movie': pageOf([]) });
     await loadService().fetchDeck('cinema', 'en', 'room', [8]);
     const { params } = axios.get.mock.calls[0][1];
 
@@ -131,12 +132,10 @@ describe('fetchDeck', () => {
 
   it('uses the English description when there is none in the chosen language', async () => {
     axios.get.mockImplementation(async (_url, { params }) => ({
-      data: {
-        results: [
-          { id: 1, name: 'Dark', overview: params.language === 'en-US' ? 'English' : '' },
-          { id: 2, name: 'Lost', overview: params.language },
-        ],
-      },
+      data: pageOf([
+        { id: 1, name: 'Dark', overview: params.language === 'en-US' ? 'English' : '' },
+        { id: 2, name: 'Lost', overview: params.language },
+      ]),
     }));
     const deck = await loadService().fetchDeck('tv', 'tr', 'room');
 
@@ -145,7 +144,7 @@ describe('fetchDeck', () => {
 
   it('still returns the titles when the English descriptions cannot be loaded', async () => {
     axios.get
-      .mockResolvedValueOnce({ data: { results: [{ id: 1, name: 'Dark', overview: '' }] } })
+      .mockResolvedValueOnce({ data: pageOf([{ id: 1, name: 'Dark', overview: '' }]) })
       .mockRejectedValueOnce(new Error('timeout'));
     const [series] = await loadService().fetchDeck('tv', 'tr', 'room');
 
@@ -153,7 +152,7 @@ describe('fetchDeck', () => {
   });
 
   it('has no image for a title without a poster', async () => {
-    respondWith({ '/discover/movie': { results: [{ ...heat, poster_path: null }] } });
+    respondWith({ '/discover/movie': pageOf([{ ...heat, poster_path: null }]) });
     const [film] = await loadService().fetchDeck('movie', 'en', 'room');
 
     expect(film.image).toBeNull();
@@ -164,7 +163,7 @@ describe('fetchDeck', () => {
     ['fr', 'fr-FR'],
     ['xx', 'tr-TR'],
   ])('requests TMDB content for locale %s in %s', async (locale, language) => {
-    respondWith({ '/discover/movie': { results: [] } });
+    respondWith({ '/discover/movie': pageOf([]) });
     await loadService().fetchDeck('movie', locale, 'room');
 
     expect(axios.get.mock.calls[0][1].params).toMatchObject({ language });

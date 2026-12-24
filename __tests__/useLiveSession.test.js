@@ -5,13 +5,6 @@ import { getSessionParams, setSessionParams } from '../src/store/sessionStore';
 import { signInAs } from '../test-utils/fakeAuth';
 import { fakeFirestore } from '../test-utils/fakeFirestore';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
-jest.mock('firebase/app', () => ({ initializeApp: () => ({}), getApps: () => [] }));
-jest.mock('firebase/auth', () => require('../test-utils/fakeAuth'));
-jest.mock('firebase/firestore', () => require('../test-utils/fakeFirestore'));
-
 const navigation = { dispatch: jest.fn() };
 
 const openRoom = async (sessionId = 'room') => {
@@ -61,7 +54,7 @@ it('is not loading without a room', async () => {
 it("does not show the previous room's data after switching rooms", async () => {
   fakeFirestore.write('sessions/room', { code: '1' });
   const { result, rerender } = await openRoom();
-  fakeFirestore.setOffline(true);
+  await act(async () => fakeFirestore.setOffline(true));
   await rerender({ sessionId: 'other' });
 
   expect(result.current).toEqual({ session: null, loading: true });

@@ -8,13 +8,6 @@ import {
 } from '../src/services/sessionService';
 import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
-jest.mock('firebase/app', () => ({ initializeApp: () => ({}), getApps: () => [] }));
-jest.mock('firebase/auth', () => require('../test-utils/fakeAuth'));
-jest.mock('firebase/firestore', () => require('../test-utils/fakeFirestore'));
-
 const session = (id) => fakeFirestore.read(`sessions/${id}`);
 
 beforeEach(() => {

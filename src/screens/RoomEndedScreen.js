@@ -5,6 +5,7 @@ import { AppText } from '../components/common/AppText';
 import { Room } from '../components/room/Room';
 import { TornTicket } from '../components/room/TornTicket';
 import { FilmPalettes } from '../constants/Colors';
+import { SCREEN_MARGIN } from '../constants/layout';
 import { useI18n } from '../hooks/useI18n';
 
 /** The partner left ('ended') or the room was deleted ('missing'). Home lies below it. */
@@ -36,7 +37,7 @@ export default function RoomEndedScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 80, paddingBottom: 12 },
+  content: { flexGrow: 1, paddingHorizontal: SCREEN_MARGIN, paddingTop: 80, paddingBottom: 12 },
   title: { marginTop: 40, textAlign: 'center' },
   text: { marginTop: 14, marginHorizontal: 20, textAlign: 'center' },
   buttons: { marginTop: 'auto', paddingTop: 24, gap: 10 },

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import { SCREEN_MARGIN } from '../../constants/layout';
 import { useI18n } from '../../hooks/useI18n';
 import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
@@ -28,7 +29,7 @@ export function WaitingForPartner({ code }) {
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 22, paddingBottom: 16 },
+  content: { flexGrow: 1, paddingHorizontal: SCREEN_MARGIN, paddingTop: 22, paddingBottom: 16 },
   ticket: { marginTop: 34 },
   code: { alignItems: 'center', marginTop: 34 },
   digits: { fontSize: 88, lineHeight: 94, letterSpacing: 3 },

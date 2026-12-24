@@ -14,21 +14,25 @@ const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 
 const RETRY_WINDOW_MS = 20000;
 
-const isQuotaError = (error) => /4006|neuron|quota/i.test(String(error?.message ?? error));
+const messageOf = (error) => String(error?.message ?? error);
+
+const isQuotaError = (error) => /4006|neuron|quota/i.test(messageOf(error));
+
+const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
 
 const json = (body, status = 200) => Response.json(body, { status });
 
+async function getFromTmdb(env, path, params) {
+  const query = new URLSearchParams({ api_key: env.TMDB_API_KEY, ...params });
+  const res = await fetch(`https://api.themoviedb.org/3${path}?${query}`);
+  if (!res.ok) throw new Error(`TMDB request failed: ${res.status}`);
+  return res.json();
+}
+
 async function searchTmdb(env, title, year, language) {
-  const params = new URLSearchParams({
-    api_key: env.TMDB_API_KEY,
-    query: title,
-    language,
-    include_adult: 'false',
-  });
-  if (year) params.set('year', String(year));
-  const res = await fetch(`https://api.themoviedb.org/3/search/movie?${params}`);
-  if (!res.ok) throw new Error(`TMDB search failed: ${res.status}`);
-  return (await res.json()).results?.[0] ?? null;
+  const params = { query: title, language, include_adult: 'false' };
+  if (year) params.year = String(year);
+  return (await getFromTmdb(env, '/search/movie', params)).results?.[0] ?? null;
 }
 
 async function resolveOnTmdb(env, pick, language) {
@@ -53,7 +57,7 @@ async function askForPicks(env, input) {
     return await ask();
   } catch (error) {
     if (isQuotaError(error) || Date.now() - startedAt > RETRY_WINDOW_MS) throw error;
-    console.warn('retrying the model:', String(error?.message ?? error).slice(0, 200));
+    console.warn('retrying the model:', messageOf(error).slice(0, 200));
     return ask();
   }
 }
@@ -61,13 +65,52 @@ async function askForPicks(env, input) {
 /** Fills in the English description where TMDB has none in the user's language (#49). */
 async function withOverview(env, item) {
   if (item.overview) return item;
-  const params = new URLSearchParams({ api_key: env.TMDB_API_KEY, language: 'en-US' });
   try {
-    const res = await fetch(`https://api.themoviedb.org/3/movie/${item.tmdbId}?${params}`);
-    return res.ok ? { ...item, overview: (await res.json()).overview || '' } : item;
+    const { overview } = await getFromTmdb(env, `/movie/${item.tmdbId}`, { language: 'en-US' });
+    return { ...item, overview: overview || '' };
   } catch {
     return item;
   }
+}
+
+/** The suggested films that exist on TMDB; one failed lookup does not lose the others. */
+async function resolveAllOnTmdb(env, picks, language) {
+  let tmdbError = null;
+  const resolved = await Promise.all(
+    picks.map((pick) =>
+      resolveOnTmdb(env, pick, language).catch((error) => {
+        tmdbError ??= messageOf(error);
+        return null;
+      }),
+    ),
+  );
+  const found = resolved.filter(Boolean);
+  if (found.length < picks.length) {
+    const titles = picks.map((pick) => pick.originalTitle).join(' | ');
+    console.warn(
+      `tmdb matched ${found.length}/${picks.length}`,
+      tmdbError ?? '',
+      titles.slice(0, 300),
+    );
+  }
+  return found;
+}
+
+async function buildPool(env, signals, locale) {
+  const picks = await askForPicks(env, {
+    messages: [
+      { role: 'system', content: curatorSystem(locale) },
+      { role: 'user', content: JSON.stringify(signals) },
+    ],
+    response_format: { type: 'json_schema', json_schema: POOL_SCHEMA },
+    max_tokens: 2000,
+  });
+  const found = await resolveAllOnTmdb(env, picks, LANGUAGES[locale].tmdb);
+  const popular = found.filter((item) => item.voteCount >= minVotesFor(item.source, signals));
+  const obscure = found.filter((item) => !popular.includes(item));
+  if (obscure.length) console.log(`dropped ${obscure.length} low-vote films`);
+  const pool = finalizePool(popular, obscure).map(({ voteCount, ...item }) => item);
+  return Promise.all(pool.map((item) => withOverview(env, item)));
 }
 
 export default {
@@ -80,8 +123,7 @@ export default {
     } catch {
       return json({ error: 'invalid JSON' }, 400);
     }
-    const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
-    if (!isObj(body) || !isObj(body.userA) || !isObj(body.userB)) {
+    if (!isObject(body) || !isObject(body.userA) || !isObject(body.userB)) {
       return json({ error: 'userA and userB required' }, 400);
     }
 
@@ -90,48 +132,13 @@ export default {
         key: request.headers.get('CF-Connecting-IP') ?? 'unknown',
       });
       if (!success) return json({ error: 'rate_limited' }, 429);
-      // Optional; unknown or missing locale falls back to Turkish.
-      const locale = resolveLocale(body.locale);
       const signals = { userA: pickSignals(body.userA), userB: pickSignals(body.userB) };
-      const picks = await askForPicks(env, {
-        messages: [
-          { role: 'system', content: curatorSystem(locale) },
-          { role: 'user', content: JSON.stringify(signals) },
-        ],
-        response_format: { type: 'json_schema', json_schema: POOL_SCHEMA },
-        max_tokens: 2000,
-      });
-      let tmdbError = null;
-      const resolved = await Promise.all(
-        picks.map((p) =>
-          resolveOnTmdb(env, p, LANGUAGES[locale].tmdb).catch((e) => {
-            tmdbError ??= String(e?.message ?? e);
-            return null;
-          }),
-        ),
-      );
-      const found = resolved.filter(Boolean);
-      const popular = found.filter((item) => item.voteCount >= minVotesFor(item.source, signals));
-      const obscure = found.filter((item) => !popular.includes(item));
-      if (obscure.length) console.log(`dropped ${obscure.length} low-vote films`);
-      const matched = found.length;
-      if (matched < picks.length) {
-        console.warn(
-          `tmdb matched ${matched}/${picks.length}`,
-          tmdbError ?? '',
-          picks
-            .map((p) => p.originalTitle)
-            .join(' | ')
-            .slice(0, 300),
-        );
-      }
-      const pool = finalizePool(popular, obscure).map(({ voteCount, ...item }) => item);
-      return json({ moviePool: await Promise.all(pool.map((item) => withOverview(env, item))) });
+      return json({ moviePool: await buildPool(env, signals, resolveLocale(body.locale)) });
     } catch (error) {
-      const message = String(error?.message ?? error);
-      console.error('curate failed:', message.slice(0, 200));
-      const quota = isQuotaError(error);
-      return json({ error: quota ? 'quota' : 'curation failed' }, quota ? 429 : 502);
+      console.error('curate failed:', messageOf(error).slice(0, 200));
+      return isQuotaError(error)
+        ? json({ error: 'quota' }, 429)
+        : json({ error: 'curation failed' }, 502);
     }
   },
 };

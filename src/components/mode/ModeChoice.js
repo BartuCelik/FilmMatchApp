@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Colors } from '../../constants/Colors';
+import { SCREEN_MARGIN } from '../../constants/layout';
 import { PLATFORMS } from '../../constants/platforms';
 import { useI18n } from '../../hooks/useI18n';
 import { AlertStrip } from '../common/AlertStrip';
@@ -65,12 +66,12 @@ export function ModeChoice({ platforms, pressedMode, error, onSelectMode, onTogg
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 22, paddingTop: 16, paddingBottom: 16 },
+  content: { paddingHorizontal: SCREEN_MARGIN, paddingTop: 16, paddingBottom: 16 },
   hint: { marginTop: 10 },
   platformsTitle: { marginTop: 22 },
   // The row reaches both edges of the screen, so the last chip is visibly cut off.
-  platforms: { marginTop: 10, marginHorizontal: -22 },
-  platformsContent: { paddingHorizontal: 22, gap: 8 },
+  platforms: { marginTop: 10, marginHorizontal: -SCREEN_MARGIN },
+  platformsContent: { paddingHorizontal: SCREEN_MARGIN, gap: 8 },
   platform: {
     minHeight: 44,
     paddingHorizontal: 18,
@@ -78,7 +79,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: Colors.glass,
   },
-  platformChosen: { backgroundColor: Colors.personA },
+  platformChosen: { backgroundColor: Colors.accent },
   platformTextChosen: { color: Colors.ink },
   error: { marginTop: 16 },
   modes: { marginTop: 22, gap: 12 },

@@ -1,4 +1,4 @@
-export const NOTCH = 12;
+const NOTCH = 12;
 const HOLE = 5;
 const HOLE_STEP = 16;
 
@@ -25,7 +25,7 @@ export function ticketPath({ width: w, height: h, radius = 16, notchY, tornTop, 
 }
 
 /** Half of a ticket torn down the middle: round outer corners, half holes along the torn edge. */
-export function halfTicketPath({ width: w, height: h, side, radius: r = 16, holes = true }) {
+export function halfTicketPath({ width: w, height: h, side, radius: r, holes }) {
   const left = side === 'left';
   const x = (value) => (left ? value : w - value);
   const outwards = left ? 1 : 0;

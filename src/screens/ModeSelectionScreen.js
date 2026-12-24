@@ -12,7 +12,7 @@ import { useLiveSession } from '../hooks/useLiveSession';
 import { getCurrentUserId } from '../services/authService';
 import { errorKey } from '../services/errors';
 import { setSessionPlatform, setSessionSelectedMode } from '../services/sessionService';
-import { setSessionParams, useSessionParams } from '../store/sessionStore';
+import { useSessionParams } from '../store/sessionStore';
 
 export default function ModeSelectionScreen({ navigation }) {
   const { t } = useI18n();
@@ -28,8 +28,7 @@ export default function ModeSelectionScreen({ navigation }) {
 
   useEffect(() => {
     if (!selectedMode) return;
-    setSessionParams({ mode: selectedMode });
-    navigation.replace(selectedMode === 'ai' ? 'AiCurationQuestions' : 'Match');
+    navigation.replace(selectedMode === 'ai' ? 'AiCurationQuestions' : 'Swipe');
   }, [selectedMode, navigation]);
 
   const selectMode = async (mode) => {
@@ -55,7 +54,7 @@ export default function ModeSelectionScreen({ navigation }) {
   const step = isPartnerReady ? 'choose' : 'wait';
   return (
     <Room>
-      <RoomHeader icon="close" backLabel={t('room_leave')} onBack={() => navigation.popToTop()}>
+      <RoomHeader leavesRoom onBack={() => navigation.popToTop()}>
         {isPartnerReady ? <People isHost={session.hostId === getCurrentUserId()} /> : null}
       </RoomHeader>
       {session ? (

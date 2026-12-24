@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useRef } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -14,6 +14,7 @@ import { paletteOf } from '../../constants/filmPalette';
 import { Springs } from '../../constants/motion';
 import { CardBack } from './CardBack';
 import { CardFront } from './CardFront';
+import { useCardFlip } from './useCardFlip';
 import { useFilmDetails } from './useFilmDetails';
 
 /** How far a card has to travel, counting the speed it is let go with, to be a vote. */
@@ -23,6 +24,12 @@ const MIN_LEAVE_SPEED = 500;
 /** The next card has come up most of the way once the top one is dragged this far. */
 const RISE_DISTANCE = 190;
 const RISE = 0.8;
+/** The card follows only part of a finger's way up or down. */
+const VERTICAL_DRAG = 0.4;
+/** Each card further back lies this much higher and smaller, until it is no longer visible. */
+const STACK_STEP = 30;
+const STACK_SHRINK = 0.05;
+const VISIBLE_DEPTH = 2.6;
 
 const tear = { duration: 420, easing: Easing.bezier(0.3, 0.1, 0.6, 1) };
 
@@ -40,9 +47,7 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
   const goneX = hiddenX + 80;
   const { paper } = paletteOf(movie);
   const details = useFilmDetails(movie);
-  const [flipped, setFlipped] = useState(false);
-  // The back is drawn from the first turn on, so it does not vanish halfway through turning back.
-  const [backDrawn, setBackDrawn] = useState(false);
+  const { flipped, backDrawn, flip, turnStyle, frontStyle, backStyle } = useCardFlip();
 
   // Coming back from the list, a card that has left must not fly off again.
   const x = useSharedValue(exit ? goneX : 0);
@@ -54,7 +59,6 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
   const held = useSharedValue(false);
   const leaving = useSharedValue(Boolean(exit));
   const torn = useSharedValue(0);
-  const turn = useSharedValue(0);
 
   const leave = (direction, speed) => {
     'worklet';
@@ -104,7 +108,7 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
       if (leaving.get()) return;
       const nextX = startX.get() + e.translationX;
       x.set(nextX);
-      y.set(startY.get() + e.translationY * 0.4);
+      y.set(startY.get() + e.translationY * VERTICAL_DRAG);
       drag.set(nextX);
       depth.set(position + Math.min(1, Math.abs(nextX) / RISE_DISTANCE) * RISE);
     },
@@ -130,46 +134,31 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
   });
 
   // A vote by button sends the card away; a vote that could not be saved brings it back.
+  const followExit = useEffectEvent(() => {
+    if (exit) leave(exit, 0);
+    else settle(0);
+  });
   const previousExit = useRef(exit);
   useEffect(() => {
     if (exit === previousExit.current) return;
     previousExit.current = exit;
-    if (exit) leave(exit, 0);
-    else settle(0);
-    // Only a change of `exit` moves the card; the two functions only use shared values.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    followExit();
   }, [exit]);
-
-  const flip = () => {
-    turn.set(withSpring(flipped ? 0 : 180, Springs.flip));
-    setBackDrawn(true);
-    setFlipped(!flipped);
-  };
 
   const cardStyle = useAnimatedStyle(() => {
     const behind = Math.max(0, position - depth.get());
     const distance = Math.abs(x.get());
     const degrees = Math.min(distance, 130) * 0.04 + Math.max(0, distance - 130) * 0.012;
     return {
-      opacity: distance >= hiddenX ? 0 : Math.min(1, Math.max(0, 2.6 - behind)),
+      opacity: distance >= hiddenX ? 0 : Math.min(1, Math.max(0, VISIBLE_DEPTH - behind)),
       transform: [
         { translateX: x.get() },
-        { translateY: y.get() - behind * 30 },
+        { translateY: y.get() - behind * STACK_STEP },
         { rotate: `${Math.sign(x.get()) * side.get() * degrees}deg` },
-        { scale: 1 - behind * 0.05 },
+        { scale: 1 - behind * STACK_SHRINK },
       ],
     };
   });
-  const turnStyle = useAnimatedStyle(() => ({
-    transform: [
-      { perspective: 1300 },
-      { scale: 1 - 0.06 * Math.sin((turn.get() * Math.PI) / 180) },
-      { rotateY: `${turn.get()}deg` },
-    ],
-  }));
-  // Faces swap while the card is edge-on; Android does not hide back faces reliably.
-  const frontStyle = useAnimatedStyle(() => ({ opacity: turn.get() < 90 ? 1 : 0 }));
-  const backStyle = useAnimatedStyle(() => ({ opacity: turn.get() < 90 ? 0 : 1 }));
   const stubStyle = useAnimatedStyle(() => ({
     transform: [
       { translateX: -60 * torn.get() },

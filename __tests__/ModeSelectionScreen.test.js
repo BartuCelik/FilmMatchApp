@@ -1,26 +1,14 @@
 import React from 'react';
 import { Share } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import ModeSelectionScreen from '../src/screens/ModeSelectionScreen';
-import { clearSessionParams, getSessionParams, setSessionParams } from '../src/store/sessionStore';
+import { clearSessionParams, setSessionParams } from '../src/store/sessionStore';
 import { setSessionPlatform } from '../src/services/sessionService';
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
 import { fakeFirestore } from '../test-utils/fakeFirestore';
+import { press, renderScreen } from '../test-utils/renderScreen';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
-jest.mock('firebase/app', () => ({ initializeApp: () => ({}), getApps: () => [] }));
-jest.mock('firebase/auth', () => require('../test-utils/fakeAuth'));
-jest.mock('firebase/firestore', () => require('../test-utils/fakeFirestore'));
-
-const metrics = {
-  frame: { x: 0, y: 0, width: 390, height: 844 },
-  insets: { top: 47, left: 0, right: 0, bottom: 34 },
-};
 const navigation = { replace: jest.fn(), popToTop: jest.fn(), dispatch: jest.fn() };
 const t = STRINGS.tr;
 
@@ -32,19 +20,7 @@ const openRoom = async (room) => {
     aiStatus: 'idle',
     ...room,
   });
-  await render(
-    <SafeAreaProvider initialMetrics={metrics}>
-      <AppPreferencesProvider>
-        <ModeSelectionScreen navigation={navigation} />
-      </AppPreferencesProvider>
-    </SafeAreaProvider>,
-  );
-  await act(async () => {});
-};
-
-const press = async (title) => {
-  await fireEvent.press(screen.getByText(title));
-  await act(async () => {});
+  await renderScreen(<ModeSelectionScreen navigation={navigation} />);
 };
 
 const storedMode = () => fakeFirestore.read('sessions/room').selectedMode;
@@ -88,9 +64,9 @@ it.each([
 
 it.each([
   ['ai', t.mode_ai_title, 'AiCurationQuestions'],
-  ['movie', t.mode_movie_title, 'Match'],
-  ['tv', t.mode_tv_title, 'Match'],
-  ['cinema', t.mode_cinema_title, 'Match'],
+  ['movie', t.mode_movie_title, 'Swipe'],
+  ['tv', t.mode_tv_title, 'Swipe'],
+  ['cinema', t.mode_cinema_title, 'Swipe'],
 ])('stores the chosen mode %s and moves on', async (mode, title, target) => {
   await openRoom();
   expect(navigation.replace).not.toHaveBeenCalled();
@@ -108,8 +84,8 @@ it('follows the choice of the partner', async () => {
     fakeFirestore.update('sessions/room', { selectedMode: 'tv' });
   });
 
-  expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual(['Match']);
-  expect(getSessionParams().mode).toBe('tv');
+  expect(storedMode()).toBe('tv');
+  expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual(['Swipe']);
 });
 
 it('keeps the choice of the partner when this phone presses another mode afterwards', async () => {
@@ -118,8 +94,7 @@ it('keeps the choice of the partner when this phone presses another mode afterwa
   await press(t.mode_ai_title);
 
   expect(storedMode()).toBe('tv');
-  expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual(['Match']);
-  expect(getSessionParams().mode).toBe('tv');
+  expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual(['Swipe']);
 });
 
 it('shares the chosen platforms between both phones', async () => {
@@ -151,4 +126,32 @@ it('says so when the platforms could not be saved', async () => {
   await press('Netflix');
 
   expect(screen.getByText(t.mode_platforms_failed)).toBeTruthy();
+});
+
+it('says so when the mode could not be saved, and lets the user choose again', async () => {
+  await openRoom();
+  fakeFirestore.failNext('runTransaction');
+  await press(t.mode_movie_title);
+
+  expect(screen.getByText(t.mode_save_failed)).toBeTruthy();
+  expect(screen.queryByRole('button', { selected: true })).toBeNull();
+  expect(navigation.replace).not.toHaveBeenCalled();
+
+  await press(t.mode_movie_title);
+  expect(storedMode()).toBe('movie');
+  expect(screen.queryByText(t.mode_save_failed)).toBeNull();
+});
+
+it('does not move on to the films of a room that has ended', async () => {
+  await openRoom({ sessionStatus: 'completed', selectedMode: 'movie' });
+
+  expect(navigation.replace).not.toHaveBeenCalled();
+  expect(navigation.dispatch).toHaveBeenCalledTimes(1);
+});
+
+it('has a button that says it leaves the room', async () => {
+  await openRoom();
+  await fireEvent.press(screen.getByRole('button', { name: t.room_leave }));
+
+  expect(navigation.popToTop).toHaveBeenCalledTimes(1);
 });

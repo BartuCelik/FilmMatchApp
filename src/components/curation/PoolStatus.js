@@ -9,6 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Colors, FilmPalettes } from '../../constants/Colors';
+import { SCREEN_MARGIN } from '../../constants/layout';
 import { useI18n } from '../../hooks/useI18n';
 import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
@@ -94,7 +95,7 @@ export function PoolStatus({ generation, isHost, switchingMode, onSwitchMode }) 
       </AppText>
       <View style={styles.buttons}>
         {generation.canRetry ? (
-          <AppButton title={t('curation_retry')} onPress={generation.retry} />
+          <AppButton title={t('common_retry')} onPress={generation.retry} />
         ) : null}
         {/* A room that never started generating cannot leave AI mode, only retry. */}
         {generation.notStarted ? null : (
@@ -117,7 +118,12 @@ export function PoolStatus({ generation, isHost, switchingMode, onSwitchMode }) 
 }
 
 const styles = StyleSheet.create({
-  center: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 22, paddingBottom: 40 },
+  center: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: SCREEN_MARGIN,
+    paddingBottom: 40,
+  },
   title: { marginTop: 40, textAlign: 'center' },
   text: { marginTop: 14, marginHorizontal: 16, textAlign: 'center' },
   fan: { height: 262, alignItems: 'center' },
@@ -129,7 +135,7 @@ const styles = StyleSheet.create({
   fanRight: { position: 'absolute', top: 14, transform: [{ translateX: 52 }, { rotate: '10deg' }] },
   fanTop: { transform: [{ rotate: '-1deg' }] },
   bars: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 34 },
-  bar: { width: 28, height: 8, borderRadius: 4, backgroundColor: Colors.personA },
+  bar: { width: 28, height: 8, borderRadius: 4, backgroundColor: Colors.accent },
   buttons: { marginTop: 30, gap: 10 },
   modes: { flexDirection: 'row', gap: 10 },
   mode: { flex: 1 },

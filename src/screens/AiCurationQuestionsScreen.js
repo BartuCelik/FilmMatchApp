@@ -10,33 +10,25 @@ import { RedLinesStep } from '../components/curation/RedLinesStep';
 import { TasteStep } from '../components/curation/TasteStep';
 import { VibeStep } from '../components/curation/VibeStep';
 import { useAiGeneration } from '../components/curation/useAiGeneration';
+import { useCurationAnswers } from '../components/curation/useCurationAnswers';
 import { useKeyboardScroll } from '../components/curation/useKeyboardScroll';
 import { People } from '../components/room/People';
 import { Room } from '../components/room/Room';
 import { RoomHeader } from '../components/room/RoomHeader';
 import { FilmPalettes } from '../constants/Colors';
+import { SCREEN_MARGIN } from '../constants/layout';
 import { stepIn, stepOut } from '../constants/motion';
 import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { getCurrentUserId } from '../services/authService';
-import { updateCurationResponses } from '../services/curationService';
 import { errorKey } from '../services/errors';
 import { setSessionSelectedMode } from '../services/sessionService';
-import { setSessionParams, useSessionParams } from '../store/sessionStore';
+import { useSessionParams } from '../store/sessionStore';
 
 const STEPS = [VibeStep, TasteStep, FavoriteFilmStep, RedLinesStep];
 
-const EMPTY_ANSWERS = {
-  vibes: [],
-  moodText: '',
-  taste: null,
-  favoriteFilm: '',
-  redLines: [],
-  redLinesText: '',
-};
-
 /** Where the room goes next: another mode once AI mode was left, 'ai' once its pool is ready. */
-function matchModeOf(session) {
+function swipeModeOf(session) {
   if (!session || session.sessionStatus === 'completed') return null;
   if (session.selectedMode && session.selectedMode !== 'ai') return session.selectedMode;
   return session.aiStatus === 'ready' ? 'ai' : null;
@@ -51,28 +43,26 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   const { scrollViewRef, onScroll, onFieldFocus } = useKeyboardScroll();
 
   const [currentStep, setCurrentStep] = useState(0);
-  const [answers, setAnswers] = useState(EMPTY_ANSWERS);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [wizardDone, setWizardDone] = useState(false);
+  const { answers, changeAnswers, submit, submitting, submitted, submitErrorKey } =
+    useCurationAnswers({ sessionId, userId });
   const [switchingMode, setSwitchingMode] = useState(false);
+  const [switchErrorKey, setSwitchErrorKey] = useState(null);
 
   // When AI mode fails, both phones move on to films or series together (#20).
-  const matchMode = matchModeOf(session);
+  const swipeMode = swipeModeOf(session);
   useEffect(() => {
-    if (!matchMode) return;
-    setSessionParams({ mode: matchMode });
-    navigation.replace('Match');
-  }, [matchMode, navigation]);
+    if (!swipeMode) return;
+    navigation.replace('Swipe');
+  }, [swipeMode, navigation]);
 
   const switchToMode = async (mode) => {
     if (switchingMode) return;
     setSwitchingMode(true);
-    setError('');
+    setSwitchErrorKey(null);
     try {
       await setSessionSelectedMode(sessionId, mode);
     } catch (e) {
-      setError(t(errorKey(e, 'mode_save_failed')));
+      setSwitchErrorKey(errorKey(e, 'mode_save_failed'));
     } finally {
       setSwitchingMode(false);
     }
@@ -80,50 +70,30 @@ export default function AiCurationQuestionsScreen({ navigation }) {
 
   const isLastStep = currentStep === STEPS.length - 1;
 
-  const handlePrimaryPress = async () => {
-    if (!isLastStep) {
-      setCurrentStep((s) => s + 1);
-      scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+  const handlePrimaryPress = () => {
+    if (isLastStep) {
+      submit();
       return;
     }
-    if (!sessionId || !userId) {
-      setError(t('curation_save_failed'));
-      return;
-    }
-
-    setError('');
-    setSubmitting(true);
-    try {
-      await updateCurationResponses(sessionId, userId, {
-        ...answers,
-        moodText: answers.moodText.trim(),
-        favoriteFilm: answers.favoriteFilm.trim(),
-        redLinesText: answers.redLinesText.trim(),
-      });
-      setWizardDone(true);
-    } catch (e) {
-      setError(t(errorKey(e, 'curation_save_failed')));
-    } finally {
-      setSubmitting(false);
-    }
+    setCurrentStep((s) => s + 1);
+    scrollViewRef.current?.scrollTo({ y: 0, animated: false });
   };
 
   // Someone who already answered and comes back must not answer again (#14).
-  const answered = wizardDone || Boolean(userId && session?.curationResponses?.[userId]);
+  const answered = submitted || Boolean(userId && session?.curationResponses?.[userId]);
   const primaryDisabled =
     submitting ||
     (currentStep === 0 && answers.vibes.length === 0 && !answers.moodText.trim()) ||
     (currentStep === 1 && !answers.taste);
   const isHost = session?.hostId === userId;
-  const errorStrip = error ? <AlertStrip message={error} style={styles.error} /> : null;
 
   if (answered) {
     return (
       <Room palette={FilmPalettes.scifi}>
-        <RoomHeader icon="close" backLabel={t('room_leave')} onBack={() => navigation.popToTop()}>
+        <RoomHeader leavesRoom onBack={() => navigation.popToTop()}>
           <People isHost={isHost} />
         </RoomHeader>
-        {errorStrip}
+        {switchErrorKey ? <AlertStrip message={t(switchErrorKey)} style={styles.error} /> : null}
         <Animated.View style={styles.flex} entering={stepIn}>
           <PoolStatus
             generation={generation}
@@ -142,8 +112,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   return (
     <Room>
       <RoomHeader
-        icon={currentStep > 0 ? 'chevron-back' : 'close'}
-        backLabel={currentStep > 0 ? undefined : t('room_leave')}
+        leavesRoom={currentStep === 0}
         onBack={goBack}
         title={`${t('curation_step')} ${currentStep + 1} / ${STEPS.length}`}
       />
@@ -161,14 +130,10 @@ export default function AiCurationQuestionsScreen({ navigation }) {
           onScroll={onScroll}
         >
           <Animated.View key={currentStep} entering={stepIn} exiting={stepOut}>
-            <Step
-              answers={answers}
-              onChange={(changes) => setAnswers((prev) => ({ ...prev, ...changes }))}
-              onFieldFocus={onFieldFocus}
-            />
+            <Step answers={answers} onChange={changeAnswers} onFieldFocus={onFieldFocus} />
           </Animated.View>
         </ScrollView>
-        {errorStrip}
+        {submitErrorKey ? <AlertStrip message={t(submitErrorKey)} style={styles.error} /> : null}
         <AppButton
           title={isLastStep ? t('curation_finish') : t('curation_next')}
           onPress={handlePrimaryPress}
@@ -183,8 +148,8 @@ export default function AiCurationQuestionsScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  progress: { paddingHorizontal: 22, paddingTop: 2 },
-  scroll: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 26, paddingBottom: 24 },
-  error: { marginHorizontal: 22, marginTop: 10 },
-  primary: { marginHorizontal: 22, marginVertical: 12 },
+  progress: { paddingHorizontal: SCREEN_MARGIN, paddingTop: 2 },
+  scroll: { flexGrow: 1, paddingHorizontal: SCREEN_MARGIN, paddingTop: 26, paddingBottom: 24 },
+  error: { marginHorizontal: SCREEN_MARGIN, marginTop: 10 },
+  primary: { marginHorizontal: SCREEN_MARGIN, marginVertical: 12 },
 });

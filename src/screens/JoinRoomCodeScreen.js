@@ -12,6 +12,7 @@ import { AppText } from '../components/common/AppText';
 import { Room } from '../components/room/Room';
 import { RoomHeader } from '../components/room/RoomHeader';
 import { Colors, FilmPalettes } from '../constants/Colors';
+import { SCREEN_MARGIN } from '../constants/layout';
 import { useI18n } from '../hooks/useI18n';
 import { ensureAnonymousUser } from '../services/authService';
 import { errorKey } from '../services/errors';
@@ -102,7 +103,7 @@ export default function JoinRoomCodeScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingHorizontal: 22, paddingTop: 22, paddingBottom: 24 },
+  content: { paddingHorizontal: SCREEN_MARGIN, paddingTop: 22, paddingBottom: 24 },
   hint: { marginTop: 12 },
   digits: { flexDirection: 'row', gap: 8, marginTop: 30 },
   digit: {
@@ -113,7 +114,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: Colors.glass,
   },
-  digitFilled: { backgroundColor: Colors.personA },
+  digitFilled: { backgroundColor: Colors.accent },
   digitWrong: { backgroundColor: Colors.alert },
   digitText: { color: Colors.ink, fontSize: 46, lineHeight: 52 },
   input: {

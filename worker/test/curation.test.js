@@ -5,18 +5,18 @@ import { pickSignals, parsePicks, toPoolItem, finalizePool, minVotesFor } from '
 test('pickSignals clamps input and fills defaults', () => {
   assert.deepEqual(
     pickSignals({
-      vibes: ['Kahkaha', 3, 'Heyecan'],
+      vibes: ['laughter', 3, 'thrill'],
       moodText: '  gerilim  ',
       taste: 'popular',
       favoriteFilm: ' Heat ',
-      redLines: ['Korku', 3],
+      redLines: ['horror', 3],
     }),
     {
-      vibes: ['Kahkaha', 'Heyecan'],
+      vibes: ['laughter', 'thrill'],
       moodText: 'gerilim',
       taste: 'popular',
       favoriteFilm: 'Heat',
-      redLines: ['Korku'],
+      redLines: ['horror'],
       redLinesText: '',
     },
   );

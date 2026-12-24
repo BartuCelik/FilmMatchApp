@@ -122,7 +122,7 @@ for (const uid of ['host', 'guest']) {
     await assertSucceeds(updateDoc(room(uid), { selectedMode: 'ai' }));
     await assertSucceeds(
       updateDoc(room(uid), {
-        [`curationResponses.${uid}`]: { energy: 50, submittedAt: serverTimestamp() },
+        [`curationResponses.${uid}`]: { taste: 'mixed', submittedAt: serverTimestamp() },
       }),
     );
     await assertSucceeds(
@@ -149,8 +149,8 @@ for (const uid of ['host', 'guest']) {
 }
 
 test("a participant cannot write the partner's entries or fixed fields", async () => {
-  await active({ curationResponses: { host: { energy: 10 } } });
-  await assertFails(updateDoc(room('guest'), { 'curationResponses.host': { energy: 90 } }));
+  await active({ curationResponses: { host: { taste: 'popular' } } });
+  await assertFails(updateDoc(room('guest'), { 'curationResponses.host': { taste: 'arthouse' } }));
   await assertFails(updateDoc(room('guest'), { 'avatars.host': 'x' }));
   await assertFails(updateDoc(room('guest'), { aiGeneratorId: 'host' }));
   for (const change of [

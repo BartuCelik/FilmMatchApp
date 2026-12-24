@@ -45,7 +45,7 @@ export function TicketRow({
             height={size.height}
             radius={14}
             notchY={size.height / 2}
-            color={selected ? Colors.personA : Colors.glass}
+            color={selected ? Colors.accent : Colors.glass}
           />
         ) : null}
         <View style={styles.words}>

@@ -14,13 +14,13 @@ import { Room } from '../components/room/Room';
 import { RoomHeader } from '../components/room/RoomHeader';
 import { TicketPaper } from '../components/ticket/TicketPaper';
 import { Colors, FilmPalettes, Fonts } from '../constants/Colors';
+import { SCREEN_MARGIN } from '../constants/layout';
 import { useI18n } from '../hooks/useI18n';
 import { ensureAnonymousUser } from '../services/authService';
 import { errorKey } from '../services/errors';
 import { createMatchSession } from '../services/sessionService';
 import { setSessionParams } from '../store/sessionStore';
 
-const MARGIN = 22;
 const TICKET_HEIGHT = 232;
 const TEAR_Y = 164;
 const MAX_NAME_LENGTH = 20;
@@ -36,7 +36,7 @@ export default function NameScreen({ navigation, route }) {
   const [error, setError] = useState('');
 
   const username = name.trim();
-  const ticketWidth = width - 2 * MARGIN;
+  const ticketWidth = width - 2 * SCREEN_MARGIN;
   // A text field cannot shrink its text to fit; a letter is about half as wide as it is high.
   const nameSize = Math.min(NAME_SIZE, (ticketWidth - 48) / (Math.max(name.length, 1) * 0.5));
 
@@ -74,7 +74,7 @@ export default function NameScreen({ navigation, route }) {
               height={TICKET_HEIGHT}
               notchY={TEAR_Y}
               tearY={TEAR_Y}
-              color={Colors.personA}
+              color={Colors.accent}
             />
             <AppText variant="strong" style={styles.onTicket}>
               {t('name_label')}
@@ -114,7 +114,7 @@ export default function NameScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingHorizontal: MARGIN, paddingTop: 22, paddingBottom: 24 },
+  content: { paddingHorizontal: SCREEN_MARGIN, paddingTop: 22, paddingBottom: 24 },
   ticket: { height: TICKET_HEIGHT, marginTop: 28, paddingHorizontal: 24, paddingTop: 24 },
   onTicket: { color: Colors.ink },
   name: {

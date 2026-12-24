@@ -1,10 +1,10 @@
-import React, { useRef } from 'react';
-import { TextInput, View } from 'react-native';
+import React from 'react';
+import { View } from 'react-native';
 import { AppText } from '../common/AppText';
 import { TicketRow } from '../ticket/TicketRow';
-import { Colors } from '../../constants/Colors';
 import { useI18n } from '../../hooks/useI18n';
 import { curationStyles } from './curationStyles';
+import { NoteField } from './NoteField';
 
 // `signal` is what the AI receives: the wording of the Worker prompt, whatever the app language.
 const RED_LINES = [
@@ -16,7 +16,6 @@ const RED_LINES = [
 
 export function RedLinesStep({ answers, onChange, onFieldFocus }) {
   const { t } = useI18n();
-  const inputRef = useRef(null);
   const { redLines, redLinesText } = answers;
 
   const toggle = (signal) =>
@@ -46,19 +45,12 @@ export function RedLinesStep({ answers, onChange, onFieldFocus }) {
           />
         ))}
       </View>
-      <AppText variant="strong" style={curationStyles.fieldLabel}>
-        {t('curation_red_note_label')}
-      </AppText>
-      <TextInput
-        ref={inputRef}
-        style={[curationStyles.field, curationStyles.textArea]}
+      <NoteField
+        label={t('curation_red_note_label')}
         placeholder={t('curation_red_note_placeholder')}
-        placeholderTextColor={Colors.placeholder}
-        accessibilityLabel={t('curation_red_note_label')}
         value={redLinesText}
         onChangeText={(text) => onChange({ redLinesText: text })}
-        onFocus={() => onFieldFocus(inputRef)}
-        multiline
+        onFieldFocus={onFieldFocus}
       />
     </View>
   );

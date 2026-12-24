@@ -10,7 +10,7 @@ const HALF = { width: 120, height: 190, fontSize: 30 };
 export function TornTicket({ isHost, missing, style }) {
   const people = usePeople(isHost);
   return (
-    <View style={[styles.row, style]} accessibilityElementsHidden aria-hidden>
+    <View style={[styles.row, style]} aria-hidden>
       <TicketHalf
         {...HALF}
         side="left"

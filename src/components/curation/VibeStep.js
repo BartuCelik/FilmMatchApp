@@ -1,11 +1,12 @@
-import React, { useRef } from 'react';
-import { TextInput, View } from 'react-native';
+import React from 'react';
+import { View } from 'react-native';
 import { AppText } from '../common/AppText';
 import { TicketRow } from '../ticket/TicketRow';
 import { Colors } from '../../constants/Colors';
 import { useI18n } from '../../hooks/useI18n';
 import { useSessionParams } from '../../store/sessionStore';
 import { curationStyles } from './curationStyles';
+import { NoteField } from './NoteField';
 
 const MAX_VIBES = 2;
 // `signal` is what the AI receives: the wording of the Worker prompt, whatever the app language.
@@ -22,7 +23,6 @@ const VIBES = [
 export function VibeStep({ answers, onChange, onFieldFocus }) {
   const { t } = useI18n();
   const { username } = useSessionParams();
-  const inputRef = useRef(null);
   const { vibes, moodText } = answers;
 
   // Tapping a third vibe drops the oldest pick so the limit never blocks the user.
@@ -36,7 +36,7 @@ export function VibeStep({ answers, onChange, onFieldFocus }) {
   return (
     <View>
       {username ? (
-        <AppText variant="strong" style={{ color: Colors.personA }}>
+        <AppText variant="strong" style={{ color: Colors.accent }}>
           {t('curation_title')}, {username}
         </AppText>
       ) : null}
@@ -56,19 +56,12 @@ export function VibeStep({ answers, onChange, onFieldFocus }) {
           />
         ))}
       </View>
-      <AppText variant="strong" style={curationStyles.fieldLabel}>
-        {t('curation_mood_label')}
-      </AppText>
-      <TextInput
-        ref={inputRef}
-        style={[curationStyles.field, curationStyles.textArea]}
+      <NoteField
+        label={t('curation_mood_label')}
         placeholder={t('curation_mood_placeholder')}
-        placeholderTextColor={Colors.placeholder}
-        accessibilityLabel={t('curation_mood_label')}
         value={moodText}
         onChangeText={(text) => onChange({ moodText: text })}
-        onFocus={() => onFieldFocus(inputRef)}
-        multiline
+        onFieldFocus={onFieldFocus}
       />
     </View>
   );
