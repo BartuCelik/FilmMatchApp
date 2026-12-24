@@ -12,7 +12,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#170E10"
+        "backgroundColor": "#0D0E14"
       },
       "softwareKeyboardLayoutMode": "resize"
     },
@@ -27,7 +27,7 @@
         {
           "image": "./assets/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#170E10",
+          "backgroundColor": "#0D0E14",
           "imageWidth": 180
         }
       ]

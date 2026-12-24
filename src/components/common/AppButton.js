@@ -1,105 +1,65 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
+import Animated from 'react-native-reanimated';
 import { Colors } from '../../constants/Colors';
 import { AppText } from './AppText';
+import { usePressBounce } from './usePressBounce';
 
+/** `variant` is 'primary' (white) or 'secondary' (glass). `fill` is drawn between both. */
 export function AppButton({
   title,
   onPress,
   loading = false,
   disabled = false,
   variant = 'primary',
+  fill = null,
   style,
-  textVariant = 'button',
 }) {
-  const busy = loading || disabled;
+  const { bounceStyle, bounce } = usePressBounce();
+  const blocked = loading || disabled;
+  const textColor = variant === 'primary' ? Colors.ink : Colors.text;
 
   const handlePress = () => {
-    if (busy) return;
-    (async () => {
-      try {
-        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      } catch {
-        /* haptics unavailable */
-      }
-      onPress?.();
-    })();
+    bounce();
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    onPress();
   };
 
   return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.base,
-        variant === 'secondary' && styles.secondary,
-        busy && styles.disabled,
-        pressed && !busy && styles.pressed,
-        style,
-      ]}
-      onPress={handlePress}
-      disabled={busy}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: busy, busy: loading }}
-    >
-      {variant === 'primary' && (
-        <LinearGradient
-          colors={[Colors.accent, Colors.accentDeep]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
-      <View style={styles.inner}>
+    <Animated.View style={[style, bounceStyle]}>
+      <Pressable
+        style={[styles.base, styles[variant], blocked && styles.blocked]}
+        onPress={handlePress}
+        disabled={blocked}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityState={{ disabled: blocked, busy: loading }}
+      >
+        {fill}
         {loading ? (
-          <ActivityIndicator color={variant === 'primary' ? Colors.onAccent : Colors.textPrimary} />
+          <ActivityIndicator color={textColor} />
         ) : (
-          <AppText
-            variant={textVariant}
-            style={variant === 'primary' ? styles.primaryText : styles.secondaryText}
-          >
+          <AppText variant="button" style={{ color: textColor }}>
             {title}
           </AppText>
         )}
-      </View>
-    </Pressable>
+      </Pressable>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    marginTop: 14,
-    minHeight: 50,
-    borderRadius: 14,
+    minHeight: 60,
+    borderRadius: 30,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  inner: {
-    paddingVertical: 15,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-  },
-  secondary: {
-    backgroundColor: Colors.surface,
-    shadowColor: Colors.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  primaryText: {
-    color: Colors.onAccent,
-  },
-  secondaryText: {
-    color: Colors.textPrimary,
-  },
-  disabled: {
-    opacity: 0.45,
-  },
-  pressed: {
-    opacity: 0.92,
-  },
+  primary: { backgroundColor: Colors.text },
+  secondary: { backgroundColor: Colors.glass },
+  blocked: { opacity: 0.45 },
 });

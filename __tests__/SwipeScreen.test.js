@@ -1,10 +1,12 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
+import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import SwipeScreen from '../src/screens/SwipeScreen';
 import * as voteService from '../src/services/voteService';
-import { fetchCast, fetchDeck, fetchWatchProviders } from '../src/services/tmdbService';
+import { fetchDeck, fetchFilmDetails } from '../src/services/tmdbService';
 import { clearSessionParams, setSessionParams } from '../src/store/sessionStore';
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
@@ -18,15 +20,14 @@ jest.mock('firebase/auth', () => require('../test-utils/fakeAuth'));
 jest.mock('firebase/firestore', () => require('../test-utils/fakeFirestore'));
 jest.mock('../src/services/tmdbService', () => ({
   fetchDeck: jest.fn(async () => []),
-  fetchWatchProviders: jest.fn(async () => []),
-  fetchCast: jest.fn(async () => []),
+  fetchFilmDetails: jest.fn(async () => null),
 }));
 
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
-const navigation = { goBack: jest.fn(), dispatch: jest.fn() };
+const navigation = { popToTop: jest.fn(), dispatch: jest.fn() };
 const t = STRINGS.tr;
 const heat = { id: 'heat', title: 'Heat', overview: 'A heist.' };
 const alien = { id: 'alien', title: 'Alien', overview: 'A ship.' };
@@ -43,6 +44,7 @@ const layOut = async () => {
 
 const openRoom = async (room) => {
   fakeFirestore.write('sessions/room', {
+    hostId: 'me',
     participants: ['me', 'partner'],
     sessionStatus: 'active',
     selectedMode: 'ai',
@@ -54,7 +56,9 @@ const openRoom = async (room) => {
   await render(
     <SafeAreaProvider initialMetrics={metrics}>
       <AppPreferencesProvider>
-        <SwipeScreen navigation={navigation} />
+        <GestureHandlerRootView>
+          <SwipeScreen navigation={navigation} />
+        </GestureHandlerRootView>
       </AppPreferencesProvider>
     </SafeAreaProvider>,
   );
@@ -68,61 +72,23 @@ const vote = async (label) => {
   await act(async () => jest.advanceTimersByTime(500));
 };
 
-/**
- * Finger events as React Native's PanResponder expects them; `time` only has to increase.
- * The handler is called directly because fireEvent ignores views that only respond to moves.
- */
-const touch = async (title, phase, x, time) => {
-  let card = screen.getByText(title);
-  // Pressable answers touches too; only the card's PanResponder has the capture handler.
-  while (!card.props.onMoveShouldSetResponderCapture) card = card.parent;
+/** Drags the card of a film sideways and lets go of it without speed. */
+const drag = async (id, x) => {
   await act(async () =>
-    card.props[`onResponder${phase}`]({
-      nativeEvent: { touches: [] },
-      touchHistory: {
-        numberActiveTouches: 1,
-        indexOfSingleActiveTouch: 0,
-        mostRecentTimeStamp: time,
-        touchBank: [
-          {
-            touchActive: true,
-            currentTimeStamp: time,
-            currentPageX: x,
-            currentPageY: 0,
-            previousPageX: 0,
-            previousPageY: 0,
-          },
-        ],
-      },
-    }),
+    fireGestureHandler(getByGestureTestId(`card-${id}`), [
+      { state: State.BEGAN, translationX: 0, translationY: 0, velocityX: 0, y: 10 },
+      { state: State.ACTIVE, translationX: 0, translationY: 0, velocityX: 0 },
+      { state: State.ACTIVE, translationX: x, translationY: 0, velocityX: 0 },
+      { state: State.END, translationX: x, translationY: 0, velocityX: 0 },
+    ]),
   );
+  await act(async () => jest.advanceTimersByTime(500));
 };
 
-/** Would the card take over a finger that moved this far, or leave it to a tap or a scroll? */
-const claimsDrag = (title, dx, dy) => {
-  let card = screen.getByText(title);
-  while (!card.props.onMoveShouldSetResponderCapture) card = card.parent;
-  const event = {
-    nativeEvent: { touches: [{}] },
-    touchHistory: {
-      numberActiveTouches: 1,
-      indexOfSingleActiveTouch: 0,
-      mostRecentTimeStamp: 2,
-      touchBank: [
-        {
-          touchActive: true,
-          currentTimeStamp: 2,
-          currentPageX: dx,
-          currentPageY: dy,
-          previousPageX: 0,
-          previousPageY: 0,
-        },
-      ],
-    },
-  };
-  card.props.onStartShouldSetResponderCapture(event);
-  card.props.onMoveShouldSetResponderCapture(event);
-  return card.props.onMoveShouldSetResponder(event);
+/** Presses a button of the match, once the ticket has come together and the buttons are shown. */
+const pressInMatch = async (name) => {
+  await act(async () => jest.advanceTimersByTime(1500));
+  await fireEvent.press(screen.getByRole('button', { name }));
 };
 
 /** Taps the card and waits until it has turned over. */
@@ -166,10 +132,7 @@ it.each([
 ])('dragging the film %s', async (_what, x, votes, shown) => {
   await openRoom();
 
-  await touch('Heat', 'Grant', 0, 1);
-  await touch('Heat', 'Move', x, 2);
-  await touch('Heat', 'Release', x, 3);
-  await act(async () => jest.advanceTimersByTime(500));
+  await drag('heat', x);
 
   expect(votesOf('me')).toEqual(votes);
   expect(screen.getByText(shown)).toBeTruthy();
@@ -201,14 +164,34 @@ it('ignores a second tap that arrives before the next film is shown', async () =
 });
 
 it('turns the card over for the story, cast and platforms, and back again', async () => {
-  fetchCast.mockResolvedValueOnce(['Al Pacino', 'Robert De Niro']);
-  fetchWatchProviders.mockResolvedValueOnce([{ id: 8, name: 'Netflix', logo: 'n.png' }]);
-  await openRoom({ moviePool: [{ ...heat, reason: 'For both of you.', tmdbId: 949 }, alien] });
+  fetchFilmDetails.mockResolvedValueOnce({
+    year: '1995',
+    genre: 'Suç',
+    minutes: 170,
+    cast: ['Al Pacino'],
+    providers: ['Netflix', 'MUBI', 'TV+', 'TOD', 'Disney+'],
+  });
+  await openRoom({
+    moviePool: [
+      { ...heat, tmdbId: 949, score: 8.24, source: 'userA', reason: 'For you.' },
+      { ...alien, tmdbId: 348 },
+    ],
+  });
+  expect(fetchFilmDetails).toHaveBeenCalledWith('movie', 949, 'tr');
+  expect(screen.getByText('1995 · Suç · 2 sa 50 dk')).toBeTruthy();
   expect(screen.queryByText(heat.overview)).toBeNull();
 
   await flipCard();
-  expect(fetchCast).toHaveBeenCalledWith('movie', 949);
-  for (const text of [heat.overview, 'Al Pacino, Robert De Niro', 'Netflix', 'JustWatch']) {
+  for (const text of [
+    '1995 · Suç · 2 sa 50 dk · ★ 8.2',
+    t.swipe_tag_mine,
+    'For you.',
+    heat.overview,
+    'Al Pacino',
+    'Netflix',
+    '+2',
+    t.swipe_source,
+  ]) {
     expect(screen.getByText(text)).toBeTruthy();
   }
 
@@ -216,29 +199,16 @@ it('turns the card over for the story, cast and platforms, and back again', asyn
   expect(screen.queryByText(t.swipe_cast)).toBeNull();
 });
 
-it('leaves scrolling and tapping on the back alone, and takes over sideways drags', async () => {
-  await openRoom();
-  await flipCard();
-
-  expect(claimsDrag('Heat', 5, 60)).toBe(false);
-  expect(claimsDrag('Heat', 3, 0)).toBe(false);
-  expect(claimsDrag('Heat', -40, 10)).toBe(true);
-});
-
 it('can be swiped from its back, and the next film starts on its front', async () => {
-  fetchCast.mockResolvedValue(['Al Pacino']);
   await openRoom();
   await flipCard();
-  expect(screen.getByText(t.swipe_cast)).toBeTruthy();
+  expect(screen.getByText(t.swipe_story)).toBeTruthy();
 
-  await touch('Heat', 'Grant', 0, 1);
-  await touch('Heat', 'Move', 200, 2);
-  await touch('Heat', 'Release', 200, 3);
-  await act(async () => jest.advanceTimersByTime(500));
+  await drag('heat', 200);
 
   expect(votesOf('me')).toEqual({ heat: 'like' });
   expect(screen.getByText('Alien')).toBeTruthy();
-  expect(screen.queryByText(t.swipe_cast)).toBeNull();
+  expect(screen.queryByText(t.swipe_story)).toBeNull();
 });
 
 it('shows a match that arrives while the card is turned over', async () => {
@@ -282,17 +252,35 @@ it.each([
   expect(screen.getByText(t.swipe_results_empty)).toBeTruthy();
 });
 
-it('shows the number of matches at the end of the deck', async () => {
+it('lists the matches at the end of the deck', async () => {
   fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like', alien: 'like' } });
   await openRoom();
   expect(screen.queryByText(t.swipe_results_title)).toBeNull();
 
   await vote(t.swipe_like);
-  await fireEvent.press(screen.getByRole('button', { name: t.swipe_keep_swiping }));
+  await pressInMatch(t.swipe_keep_swiping);
   await vote(t.swipe_dislike);
 
   expect(screen.getByText(t.swipe_results_title)).toBeTruthy();
-  expect(screen.getByText(`${t.swipe_match_count}1`)).toBeTruthy();
+  expect(screen.getByText('Heat')).toBeTruthy();
+  expect(screen.queryByText('Alien')).toBeNull();
+
+  await fireEvent.press(screen.getByRole('button', { name: t.session_home }));
+  expect(navigation.popToTop).toHaveBeenCalledTimes(1);
+});
+
+it('opens the list from a match and leads back to the same film', async () => {
+  fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like' } });
+  await openRoom();
+  await vote(t.swipe_like);
+  await pressInMatch(t.swipe_watch);
+  expect(screen.getByText(t.swipe_results_title)).toBeTruthy();
+
+  await pressInMatch(t.swipe_keep_swiping);
+  await layOut();
+  await vote(t.swipe_dislike);
+
+  expect(votesOf('me')).toEqual({ heat: 'like', alien: 'dislike' });
 });
 
 it('blocks voting while the room is not active', async () => {
@@ -354,12 +342,8 @@ it('does not count a drag of the next film for the film a failed vote returns to
     }),
   );
   await vote(t.swipe_like);
-
-  await touch('Alien', 'Grant', 0, 1);
-  await touch('Alien', 'Move', 200, 2);
   await act(async () => failSave());
-  await touch('Heat', 'Release', 200, 3);
-  await act(async () => jest.advanceTimersByTime(500));
+  await drag('alien', 200);
 
   expect(screen.getByText('Heat')).toBeTruthy();
   expect(votesOf('me')).toBeUndefined();
@@ -393,10 +377,7 @@ it('shows a placeholder for a film without a poster, on the card and in the resu
   expect(screen.getByRole('image', { name: 'Heat' })).toBeTruthy();
 
   await vote(t.swipe_like);
-  expect(screen.getByText(t.swipe_match_title)).toBeTruthy();
-  expect(screen.getByRole('image', { name: 'Heat' })).toBeTruthy();
-
-  await fireEvent.press(screen.getByRole('button', { name: t.swipe_keep_swiping }));
+  await pressInMatch(t.swipe_keep_swiping);
   expect(screen.getByText(t.swipe_results_title)).toBeTruthy();
   expect(screen.getByRole('image', { name: 'Heat' })).toBeTruthy();
 });
@@ -419,4 +400,15 @@ it('says that the connection is lost until it is back', async () => {
 
   await act(async () => fakeFirestore.setOffline(false));
   expect(screen.queryByText(t.swipe_offline)).toBeNull();
+});
+
+it('ignores a tap on the buttons of a match before they are shown', async () => {
+  fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like' } });
+  await openRoom();
+  await vote(t.swipe_like);
+  await fireEvent.press(screen.getByRole('button', { name: t.swipe_watch }));
+  expect(screen.getByText(t.swipe_match_title)).toBeTruthy();
+
+  await pressInMatch(t.swipe_watch);
+  expect(screen.queryByText(t.swipe_match_title)).toBeNull();
 });

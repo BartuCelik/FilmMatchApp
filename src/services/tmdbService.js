@@ -14,7 +14,7 @@ const PAGE_SIZE = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CINEMA_RUN_DAYS = 45;
 const MAX_SEARCH_RESULTS = 4;
-const MAX_CAST = 6;
+const MAX_CAST = 4;
 const TMDB_LANGUAGES = {
   tr: 'tr-TR',
   en: 'en-US',
@@ -42,6 +42,7 @@ const toItem = (item, type) => {
     title: type === 'tv' ? item.name : item.title,
     score: item.vote_average,
     overview: item.overview,
+    genreIds: item.genre_ids ?? [],
     image: imagePath ? `${IMAGE_BASE_URL}${imagePath}` : null,
   };
 };
@@ -131,32 +132,28 @@ export const searchFilms = async (query, locale) => {
   }
 };
 
-/** Names of the leading actors. Optional information, so a failure is an empty list. */
-export const fetchCast = async (type, tmdbId) => {
-  if (!tmdbId) return [];
-  try {
-    const { cast } = await request(`/${type}/${tmdbId}/credits`);
-    return cast.slice(0, MAX_CAST).map((person) => person.name);
-  } catch {
-    return [];
-  }
+/** Every provider once, with those of the subscription first. Turkey, else the US. */
+const providersOf = (results) => {
+  const { flatrate = [], rent = [], buy = [] } = results?.TR || results?.US || {};
+  return [...new Set([...flatrate, ...rent, ...buy].map((provider) => provider.provider_name))];
 };
 
-/** Where to watch in Turkey, else the US. Optional information, so a failure is an empty list. */
-export const fetchWatchProviders = async (type, tmdbId) => {
-  if (!tmdbId) return [];
+/** What a ticket shows beyond the list. Optional information, so a failure is null. */
+export const fetchFilmDetails = async (type, tmdbId, locale) => {
+  if (!tmdbId) return null;
   try {
-    const { results } = await request(`/${type}/${tmdbId}/watch/providers`);
-    const { flatrate = [], rent = [], buy = [] } = results?.TR || results?.US || {};
-    const providers = [...flatrate, ...rent, ...buy]
-      .filter((provider) => provider.logo_path)
-      .map((provider) => ({
-        id: provider.provider_id,
-        name: provider.provider_name,
-        logo: `${SMALL_IMAGE_BASE_URL}${provider.logo_path}`,
-      }));
-    return [...new Map(providers.map((provider) => [provider.id, provider])).values()];
+    const film = await request(`/${type}/${tmdbId}`, {
+      language: TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr,
+      append_to_response: 'credits,watch/providers',
+    });
+    return {
+      year: (film.release_date || film.first_air_date)?.slice(0, 4) || null,
+      genre: film.genres?.[0]?.name ?? null,
+      minutes: film.runtime || null,
+      cast: (film.credits?.cast ?? []).slice(0, MAX_CAST).map((person) => person.name),
+      providers: providersOf(film['watch/providers']?.results),
+    };
   } catch {
-    return [];
+    return null;
   }
 };

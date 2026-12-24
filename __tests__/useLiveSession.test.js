@@ -1,8 +1,8 @@
-import { Alert } from 'react-native';
 import { act, renderHook } from '@testing-library/react-native';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import { useLiveSession } from '../src/hooks/useLiveSession';
 import { getSessionParams, setSessionParams } from '../src/store/sessionStore';
+import { signInAs } from '../test-utils/fakeAuth';
 import { fakeFirestore } from '../test-utils/fakeFirestore';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -25,8 +25,8 @@ const openRoom = async (sessionId = 'room') => {
 
 beforeEach(() => {
   fakeFirestore.reset();
+  signInAs('me');
   jest.clearAllMocks();
-  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   setSessionParams({ sessionId: 'room' });
 });
 
@@ -41,15 +41,15 @@ it('follows the room with one subscription until the screen closes', async () =>
 
   await unmount();
   expect(fakeFirestore.listenerCount()).toBe(0);
-  expect(Alert.alert).not.toHaveBeenCalled();
+  expect(navigation.dispatch).not.toHaveBeenCalled();
 });
 
-it('keeps loading, without an alert, until the server has answered', async () => {
+it('keeps loading, without ending the room, until the server has answered', async () => {
   fakeFirestore.setOffline(true);
   const { result } = await openRoom();
 
   expect(result.current).toEqual({ session: null, loading: true });
-  expect(Alert.alert).not.toHaveBeenCalled();
+  expect(navigation.dispatch).not.toHaveBeenCalled();
 });
 
 it('is not loading without a room', async () => {
@@ -68,25 +68,36 @@ it("does not show the previous room's data after switching rooms", async () => {
 });
 
 it.each([
-  ['is disbanded', () => fakeFirestore.update('sessions/room', { isDisbanded: true })],
-  ['is completed', () => fakeFirestore.update('sessions/room', { sessionStatus: 'completed' })],
-  ['is deleted', () => fakeFirestore.remove('sessions/room')],
-  ['cannot be read any more', () => fakeFirestore.failListeners()],
-])('alerts once and returns to Home when the room %s', async (_case, endRoom) => {
-  fakeFirestore.write('sessions/room', { sessionStatus: 'active' });
+  ['is disbanded', 'ended', () => fakeFirestore.update('sessions/room', { isDisbanded: true })],
+  [
+    'is completed',
+    'ended',
+    () => fakeFirestore.update('sessions/room', { sessionStatus: 'completed' }),
+  ],
+  ['is deleted', 'missing', () => fakeFirestore.remove('sessions/room')],
+  ['cannot be read any more', 'missing', () => fakeFirestore.failListeners()],
+])('leaves the room once when it %s', async (_case, reason, endRoom) => {
+  fakeFirestore.write('sessions/room', { hostId: 'me', sessionStatus: 'active' });
   await openRoom();
   await act(async () => endRoom());
   await act(async () => fakeFirestore.write('sessions/room', { sessionStatus: 'completed' }));
 
-  expect(Alert.alert).toHaveBeenCalledTimes(1);
-  const [, , [button], options] = Alert.alert.mock.calls[0];
-  expect(options).toEqual({ cancelable: false });
-  expect(navigation.dispatch).not.toHaveBeenCalled();
-
-  await act(async () => button.onPress());
   expect(getSessionParams()).toEqual({});
+  expect(navigation.dispatch).toHaveBeenCalledTimes(1);
   expect(navigation.dispatch.mock.calls[0][0]).toMatchObject({
     type: 'RESET',
-    payload: { index: 0, routes: [{ name: 'Home' }] },
+    payload: {
+      index: 1,
+      routes: [{ name: 'Home' }, { name: 'RoomEnded', params: { reason, isHost: true } }],
+    },
   });
+});
+
+it('tells the guest apart from the host when the room ends', async () => {
+  fakeFirestore.write('sessions/room', { hostId: 'partner', sessionStatus: 'active' });
+  await openRoom();
+  await act(async () => fakeFirestore.remove('sessions/room'));
+
+  const [, ended] = navigation.dispatch.mock.calls[0][0].payload.routes;
+  expect(ended.params).toEqual({ reason: 'missing', isHost: false });
 });

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import * as Haptics from 'expo-haptics';
 import { subscribeToVotes } from '../../services/voteService';
 
 /** Saving a vote takes a moment, so only a longer wait counts as a lost connection. */
@@ -34,10 +33,7 @@ export function useMatches({ sessionId, userId, partnerId, movies }) {
     setPartnerVoteCount(Object.keys(partnerVotes).length);
 
     const newest = movieById.get(newIds.at(-1));
-    if (newest) {
-      setNewMatch(newest);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    }
+    if (newest) setNewMatch(newest);
   });
 
   useEffect(() => {

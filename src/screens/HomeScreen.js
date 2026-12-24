@@ -1,194 +1,57 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '../components/common/AppButton';
 import { AppText } from '../components/common/AppText';
-import { IconSquare } from '../components/common/IconSquare';
-import { SurfaceCard } from '../components/common/SurfaceCard';
-import { WedgeBackground } from '../components/common/WedgeBackground';
-import { Ionicons } from '@expo/vector-icons';
-import { PreferencesHeaderControls } from '../components/common/PreferencesHeaderControls';
+import { LanguageMenu } from '../components/common/LanguageMenu';
 import { LegalFooter } from '../components/common/LegalFooter';
-import { FilmMatchLogo } from '../components/branding/FilmMatchLogo';
-import { AVATAR_CHOICES } from '../constants/avatars';
+import { HomeScene } from '../components/home/HomeScene';
+import { SceneColors } from '../constants/Colors';
 import { useI18n } from '../hooks/useI18n';
-import { ensureAnonymousUser } from '../services/authService';
-import { errorKey } from '../services/errors';
-import { Colors } from '../constants/Colors';
-import { createMatchSession } from '../services/sessionService';
-import { setSessionParams } from '../store/sessionStore';
-import { homeStyles as styles } from './HomeScreen.styles';
 
 export default function HomeScreen({ navigation }) {
-  const insets = useSafeAreaInsets();
   const { t } = useI18n();
-
-  const [username, setUsername] = useState('');
-  const [selectedAvatarId, setSelectedAvatarId] = useState(null);
-  const [step, setStep] = useState('profile');
-  const [pendingAction, setPendingAction] = useState(null);
-  const [error, setError] = useState('');
-
-  const trimmedName = username.trim();
-  const isBusy = pendingAction !== null;
-  const profileComplete = trimmedName.length > 0 && selectedAvatarId != null;
-  const createDisabled = !profileComplete || isBusy;
-
-  const handleContinue = () => {
-    if (!profileComplete) return;
-    setError('');
-    setStep('actions');
-  };
-
-  const handleCreateSession = async () => {
-    if (!profileComplete || pendingAction) return;
-    setError('');
-    setPendingAction('create');
-    try {
-      const user = await ensureAnonymousUser();
-      const { sessionId, sessionCode } = await createMatchSession(user.uid, selectedAvatarId);
-      setSessionParams({
-        username: trimmedName,
-        sessionId,
-        code: sessionCode,
-      });
-      navigation.navigate('ModeSelection');
-    } catch (e) {
-      setError(t(errorKey(e, 'home_create_error')));
-    } finally {
-      setPendingAction(null);
-    }
-  };
-
-  const handleJoinNavigate = () => {
-    if (!profileComplete) return;
-    setError('');
-    navigation.navigate('JoinRoomCode', {
-      username: trimmedName,
-      avatarId: selectedAvatarId,
-    });
-  };
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <KeyboardAvoidingView
-        style={styles.keyboard}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <View style={styles.room}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 12 }]}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
       >
-        <View style={styles.container}>
-          <WedgeBackground shape="list" />
-          <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 10) }]}>
-            <PreferencesHeaderControls />
-          </View>
-
-          <ScrollView
-            style={styles.mainScroll}
-            contentContainerStyle={styles.scrollInner}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            {step === 'profile' ? (
-              <View style={styles.profileColumn}>
-                <View style={styles.logoBlock}>
-                  <FilmMatchLogo tagline={t('home_logo_tagline')} />
-                </View>
-
-                <SurfaceCard style={styles.profileCard}>
-                  <TextInput
-                    style={styles.input}
-                    placeholder={t('home_name_placeholder')}
-                    placeholderTextColor={Colors.textMuted}
-                    value={username}
-                    onChangeText={setUsername}
-                    editable={!isBusy}
-                  />
-
-                  <AppText
-                    variant="caption"
-                    style={[styles.avatarSectionLabel, { color: Colors.textSecondary }]}
-                  >
-                    {t('home_avatar_label')}
-                  </AppText>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.avatarScroll}
-                  >
-                    {AVATAR_CHOICES.map((a) => {
-                      const selected = selectedAvatarId === a.id;
-                      return (
-                        <TouchableOpacity
-                          key={a.id}
-                          style={[styles.avatarBubble, selected && styles.avatarBubbleSelected]}
-                          onPress={() => setSelectedAvatarId(a.id)}
-                          activeOpacity={0.85}
-                          disabled={isBusy}
-                        >
-                          <AppText
-                            variant="body"
-                            style={[styles.avatarEmoji, { color: Colors.textPrimary }]}
-                          >
-                            {a.emoji}
-                          </AppText>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </SurfaceCard>
-
-                <AppButton
-                  title={t('home_continue')}
-                  onPress={handleContinue}
-                  disabled={!profileComplete}
-                  style={styles.continueBtn}
-                />
-              </View>
-            ) : (
-              <View style={styles.actionsBlock}>
-                <AppButton
-                  title={t('home_create_room')}
-                  onPress={handleCreateSession}
-                  loading={pendingAction === 'create'}
-                  disabled={createDisabled}
-                />
-                <AppButton
-                  title={t('home_join_room')}
-                  onPress={handleJoinNavigate}
-                  variant="secondary"
-                  disabled={!profileComplete || isBusy}
-                  style={styles.sectionSpacing}
-                />
-                <IconSquare
-                  variant="accent"
-                  onPress={() => setStep('profile')}
-                  accessibilityLabel={t('home_back')}
-                  style={styles.backLink}
-                >
-                  <Ionicons name="chevron-back" size={20} color={Colors.onAccent} />
-                </IconSquare>
-              </View>
-            )}
-
-            {error ? (
-              <AppText variant="error" style={[styles.errorText, { color: Colors.errorSoft }]}>
-                {error}
-              </AppText>
-            ) : null}
-
-            <LegalFooter />
-          </ScrollView>
-
-          <StatusBar style="light" />
+        <HomeScene width={width} height={Math.min(width * 1.2, height * 0.52)} />
+        <AppText variant="display" style={styles.title} accessibilityRole="header">
+          {t('home_title')}
+        </AppText>
+        <View style={styles.bottom}>
+          <AppButton
+            title={t('home_create_room')}
+            onPress={() => navigation.navigate('Name', { next: 'create' })}
+          />
+          <AppButton
+            title={t('home_join_room')}
+            variant="secondary"
+            onPress={() => navigation.navigate('Name', { next: 'join' })}
+          />
+          <LegalFooter style={styles.legal} />
         </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      </ScrollView>
+      <View style={[styles.language, { top: insets.top + 6 }]}>
+        <LanguageMenu />
+      </View>
+      <StatusBar style="light" />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  room: { flex: 1, backgroundColor: SceneColors.sofa },
+  content: { flexGrow: 1 },
+  title: { marginTop: 24, marginHorizontal: 24 },
+  bottom: { marginTop: 'auto', paddingTop: 24, paddingHorizontal: 22, gap: 12 },
+  legal: { marginTop: 6 },
+  language: { position: 'absolute', right: 22 },
+});

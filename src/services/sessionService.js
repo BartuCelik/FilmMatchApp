@@ -20,6 +20,8 @@ import { db } from './firebaseConfig';
 /** Room lifetime: after this the code stops working and Firestore TTL deletes the room (#25). */
 export const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_CODE_ATTEMPTS = 5;
+/** Tickets show who is who by colour; the field stays for rooms shared with older versions. */
+const AVATAR_ID = 'film';
 
 const randomCode = () => Math.floor(100000 + Math.random() * 900000).toString();
 
@@ -47,7 +49,7 @@ const generateUniqueCode = async () => {
   throw new AppError('home_create_error');
 };
 
-export const createMatchSession = async (hostId, avatarId) => {
+export const createMatchSession = async (hostId) => {
   const sessionCode = await generateUniqueCode();
 
   const sessionData = {
@@ -58,21 +60,21 @@ export const createMatchSession = async (hostId, avatarId) => {
     aiStatus: 'idle',
     createdAt: serverTimestamp(),
     expiresAt: Timestamp.fromMillis(Date.now() + SESSION_TTL_MS),
-    avatars: { [hostId]: avatarId },
+    avatars: { [hostId]: AVATAR_ID },
   };
 
   const docRef = await addDoc(collection(db, 'sessions'), sessionData);
   return { sessionId: docRef.id, sessionCode };
 };
 
-export const joinMatchSession = async (userId, inputCode, avatarId) => {
+export const joinMatchSession = async (userId, inputCode) => {
   const [sessionDoc] = await findWaitingSessions(inputCode);
 
   if (sessionDoc) {
     await updateDoc(doc(db, 'sessions', sessionDoc.id), {
       participants: arrayUnion(userId),
       sessionStatus: 'active',
-      [`avatars.${userId}`]: avatarId,
+      [`avatars.${userId}`]: AVATAR_ID,
     });
     return sessionDoc.id;
   }

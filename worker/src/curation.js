@@ -137,6 +137,7 @@ export function toPoolItem(pick, tmdbMovie) {
     title: tmdbMovie.title || pick.originalTitle,
     overview: tmdbMovie.overview || '',
     score: tmdbMovie.vote_average ?? null,
+    genreIds: tmdbMovie.genre_ids ?? [],
     image: posterPath ? `${IMAGE_BASE_URL}${posterPath}` : null,
     source: pick.source,
     reason: pick.reason,
