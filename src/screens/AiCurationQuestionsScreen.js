@@ -23,7 +23,7 @@ import { useLiveSession } from '../hooks/useLiveSession';
 import { getCurrentUserId } from '../services/authService';
 import { errorKey } from '../services/errors';
 import { setSessionSelectedMode } from '../services/sessionService';
-import { setSessionParams, useSessionParams } from '../store/sessionStore';
+import { useSessionParams } from '../store/sessionStore';
 
 const STEPS = [VibeStep, TasteStep, FavoriteFilmStep, RedLinesStep];
 
@@ -52,7 +52,6 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   const matchMode = matchModeOf(session);
   useEffect(() => {
     if (!matchMode) return;
-    setSessionParams({ mode: matchMode });
     navigation.replace('Match');
   }, [matchMode, navigation]);
 

@@ -24,7 +24,7 @@ import { getCurrentUserId } from '../services/authService';
 import { useSessionParams } from '../store/sessionStore';
 
 export default function SwipeScreen({ navigation }) {
-  const { sessionId, mode } = useSessionParams();
+  const { sessionId } = useSessionParams();
   const userId = getCurrentUserId();
   const { t, locale } = useI18n();
   const { session, loading: loadingSession } = useLiveSession(navigation, sessionId);
@@ -34,7 +34,7 @@ export default function SwipeScreen({ navigation }) {
     // The room decides the mode and the platforms, so nothing is fetched before it is known.
     ready: Boolean(session),
     sessionId,
-    mode: session?.selectedMode ?? mode ?? 'movie',
+    mode: session?.selectedMode ?? 'movie',
     locale,
     platforms: session?.platforms,
     moviePool: session?.moviePool,
