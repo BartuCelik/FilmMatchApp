@@ -16,6 +16,8 @@ import {
   findInCatalog,
 } from './curation.js';
 
+export { DailyLimit } from './dailyLimit.js';
+
 const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 
 const RETRY_WINDOW_MS = 20000;
@@ -85,9 +87,17 @@ async function fetchCatalog(env, { platforms, region }, minVotes, language) {
   return { films, widened };
 }
 
+/** Throws once the day's calls are used up; the message makes it a quota error for the app. */
+async function countAiCall(env) {
+  const counter = env.DAILY_LIMIT.get(env.DAILY_LIMIT.idFromName('ai'));
+  const allowed = await (await counter.fetch('https://daily-limit')).json();
+  if (!allowed) throw new Error('own daily AI quota used up');
+}
+
 /** One quick failure is usually a hiccup of the model; the app gives up after 60 s (#47). */
 async function askForPicks(env, input) {
   const ask = async () => {
+    await countAiCall(env);
     const { response } = await env.AI.run(MODEL, input);
     const text = typeof response === 'string' ? response : JSON.stringify(response);
     const picks = parsePicks(text);

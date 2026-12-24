@@ -1,6 +1,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../src/index.js';
+import worker, { DailyLimit } from '../src/index.js';
+import { DAILY_AI_CALLS } from '../src/dailyLimit.js';
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -29,9 +30,18 @@ const okTmdb = () =>
     poster_path: '/p.jpg',
     vote_count: 5000,
   }));
+/** The Durable Object binding with the real counter behind it, over an in-memory storage. */
+const dailyLimit = (saved) => {
+  const data = new Map([['usage', saved]]);
+  const counter = new DailyLimit({
+    storage: { get: async (key) => data.get(key), put: async (key, value) => data.set(key, value) },
+  });
+  return { idFromName: (name) => name, get: () => counter };
+};
 const env = (over = {}) => ({
   AI: { run: async () => ({ response: JSON.stringify(picks(8)) }) },
   LIMITER: { limit: async () => ({ success: true }) },
+  DAILY_LIMIT: dailyLimit(),
   TMDB_API_KEY: 'k',
   ...over,
 });
@@ -227,6 +237,55 @@ test('a used up quota is not retried', async () => {
   };
   assert.equal((await worker.fetch(post(valid), env({ AI }))).status, 429);
   assert.equal(calls, 1);
+});
+
+test('the model is not asked again once the calls of the day are used up', async () => {
+  okTmdb();
+  let calls = 0;
+  const AI = {
+    run: async () => {
+      calls += 1;
+      return { response: JSON.stringify(picks(8)) };
+    },
+  };
+  const day = new Date().toISOString().slice(0, 10);
+  const shared = env({ AI, DAILY_LIMIT: dailyLimit({ day, calls: DAILY_AI_CALLS - 1 }) });
+  assert.equal((await worker.fetch(post(valid), shared)).status, 200);
+  const res = await worker.fetch(post(valid), shared);
+  assert.equal(res.status, 429);
+  assert.deepEqual(await res.json(), { error: 'quota' });
+  assert.equal(calls, 1);
+});
+
+test('a retry counts as a second call', async () => {
+  let calls = 0;
+  const AI = {
+    run: async () => {
+      calls += 1;
+      return { response: '{"movies":[]}' };
+    },
+  };
+  const day = new Date().toISOString().slice(0, 10);
+  const DAILY_LIMIT = dailyLimit({ day, calls: DAILY_AI_CALLS - 1 });
+  assert.equal((await worker.fetch(post(valid), env({ AI, DAILY_LIMIT }))).status, 429);
+  assert.equal(calls, 1);
+});
+
+test('the count starts again on a new day', async () => {
+  okTmdb();
+  const DAILY_LIMIT = dailyLimit({ day: '2026-01-01', calls: DAILY_AI_CALLS });
+  assert.equal((await worker.fetch(post(valid), env({ DAILY_LIMIT }))).status, 200);
+});
+
+test('the model is not asked when the counter fails', async () => {
+  const AI = { run: async () => assert.fail('asked the model') };
+  const counter = {
+    fetch: async () => {
+      throw new Error('down');
+    },
+  };
+  const DAILY_LIMIT = { idFromName: (name) => name, get: () => counter };
+  assert.equal((await worker.fetch(post(valid), env({ AI, DAILY_LIMIT }))).status, 502);
 });
 
 test('a film without a description in the user language gets the English one', async () => {
