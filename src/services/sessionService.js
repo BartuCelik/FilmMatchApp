@@ -17,6 +17,7 @@ import { isAiGenerationStopped, toMillis } from './curationService';
 import { deviceRegion } from './deviceRegion';
 import { AppError } from './errors';
 import { db } from './firebaseConfig';
+import { rememberRoom } from './myDataService';
 import { pageForRoom } from './tmdbService';
 
 /** Room lifetime: after this the code stops working and Firestore TTL deletes the room (#25). */
@@ -70,15 +71,18 @@ const newRoom = (hostId, code) => ({
 export const createMatchSession = async (hostId) => {
   const sessionCode = await generateUniqueCode();
   const docRef = await addDoc(collection(db, 'sessions'), newRoom(hostId, sessionCode));
+  await rememberRoom(docRef.id);
   return { sessionId: docRef.id, sessionCode };
 };
 
-const joinRoom = (sessionId, userId) =>
-  updateDoc(doc(db, 'sessions', sessionId), {
+const joinRoom = async (sessionId, userId) => {
+  await updateDoc(doc(db, 'sessions', sessionId), {
     participants: arrayUnion(userId),
     sessionStatus: 'active',
     [`avatars.${userId}`]: AVATAR_ID,
   });
+  await rememberRoom(sessionId);
+};
 
 export const joinMatchSession = async (userId, inputCode) => {
   const [sessionDoc] = await findWaitingSessions(inputCode);
@@ -113,7 +117,10 @@ export const startNextRound = async (sessionId, userId) => {
       tx.update(ref, { nextSessionId: ownRef.id });
       return ownRef.id;
     });
-    if (nextId === ownRef.id) return { sessionId: nextId, code };
+    if (nextId === ownRef.id) {
+      await rememberRoom(nextId);
+      return { sessionId: nextId, code };
+    }
     try {
       await joinRoom(nextId, userId);
       return { sessionId: nextId };

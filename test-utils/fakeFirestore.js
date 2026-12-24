@@ -25,6 +25,7 @@ export class Timestamp {
 }
 
 const SERVER_TIMESTAMP = Symbol('serverTimestamp');
+const DELETE_FIELD = Symbol('deleteField');
 class ArrayUnion {
   constructor(values) {
     this.values = values;
@@ -82,7 +83,8 @@ const applyUpdate = (path, changes) => {
       if (!isPlainObject(node[key])) node[key] = {};
       return node[key];
     }, next);
-    parent[last] = resolve(value, parent[last]);
+    if (value === DELETE_FIELD) delete parent[last];
+    else parent[last] = resolve(value, parent[last]);
   });
   documents.set(path, next);
 };
@@ -155,6 +157,7 @@ export const query = (source, ...filters) => ({
 });
 
 export const serverTimestamp = () => SERVER_TIMESTAMP;
+export const deleteField = () => DELETE_FIELD;
 export const arrayUnion = (...values) => new ArrayUnion(values);
 export const arrayRemove = (...values) => new ArrayRemove(values);
 
@@ -194,6 +197,7 @@ export const runTransaction = (_db, body) => {
       get: async (ref) => documentSnapshot(ref.path),
       set: (ref, data) => writes.push({ ref, write: () => documents.set(ref.path, resolve(data)) }),
       update: (ref, changes) => writes.push({ ref, write: () => applyUpdate(ref.path, changes) }),
+      delete: (ref) => writes.push({ ref, write: () => documents.delete(ref.path) }),
     });
     writes.forEach(({ write }) => write());
     writes.forEach(({ ref }) => emit(ref.path));

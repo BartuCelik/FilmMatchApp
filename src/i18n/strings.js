@@ -131,6 +131,14 @@ export const STRINGS = {
     common_retry: 'Tekrar dene',
     content_load_failed: 'İçerikler yüklenemedi. Bağlantını kontrol et.',
     legal_privacy_policy: 'Gizlilik politikası',
+    delete_link: 'Verilerimi sil',
+    delete_busy: 'Siliniyor...',
+    delete_title: 'Verilerin silinsin mi?',
+    delete_body:
+      'Bu telefonla girdiğin odalardaki cevapların ve oyların, anonim kullanıcı kaydın ve telefondaki ayarların silinir. Açık odan varsa kapanır. Geri alınamaz.',
+    delete_confirm: 'Sil',
+    delete_done: 'Verilerin silindi.',
+    delete_failed: 'Verilerinin tamamı silinemedi. İnternet bağlantını kontrol edip tekrar dene.',
   },
   en: {
     person_you: 'You',
@@ -263,6 +271,14 @@ export const STRINGS = {
     common_retry: 'Try again',
     content_load_failed: "Couldn't load the titles. Check your connection.",
     legal_privacy_policy: 'Privacy policy',
+    delete_link: 'Delete my data',
+    delete_busy: 'Deleting...',
+    delete_title: 'Delete your data?',
+    delete_body:
+      "This deletes your answers and votes in the rooms you used on this phone, your anonymous user record and the settings on this phone. A room that is still open will end. This can't be undone.",
+    delete_confirm: 'Delete',
+    delete_done: 'Your data has been deleted.',
+    delete_failed: 'Not all of your data could be deleted. Check your connection and try again.',
   },
   de: {
     person_you: 'Du',
@@ -402,6 +418,15 @@ export const STRINGS = {
     common_retry: 'Erneut versuchen',
     content_load_failed: 'Die Titel konnten nicht geladen werden. Prüfe deine Verbindung.',
     legal_privacy_policy: 'Datenschutzerklärung',
+    delete_link: 'Meine Daten löschen',
+    delete_busy: 'Wird gelöscht...',
+    delete_title: 'Deine Daten löschen?',
+    delete_body:
+      'Gelöscht werden deine Antworten und Stimmen in den Räumen, die du auf diesem Handy genutzt hast, dein anonymer Nutzereintrag und die Einstellungen auf diesem Handy. Ein noch offener Raum wird beendet. Das lässt sich nicht rückgängig machen.',
+    delete_confirm: 'Löschen',
+    delete_done: 'Deine Daten wurden gelöscht.',
+    delete_failed:
+      'Es konnten nicht alle Daten gelöscht werden. Prüfe deine Verbindung und versuche es erneut.',
   },
   es: {
     person_you: 'Tú',
@@ -536,6 +561,15 @@ export const STRINGS = {
     common_retry: 'Reintentar',
     content_load_failed: 'No se pudieron cargar los títulos. Revisa tu conexión.',
     legal_privacy_policy: 'Política de privacidad',
+    delete_link: 'Eliminar mis datos',
+    delete_busy: 'Eliminando...',
+    delete_title: '¿Eliminar tus datos?',
+    delete_body:
+      'Se eliminarán tus respuestas y votos en las salas que usaste en este teléfono, tu registro de usuario anónimo y los ajustes de este teléfono. Si tienes una sala abierta, se cerrará. No se puede deshacer.',
+    delete_confirm: 'Eliminar',
+    delete_done: 'Tus datos se han eliminado.',
+    delete_failed:
+      'No se pudieron eliminar todos tus datos. Comprueba tu conexión e inténtalo de nuevo.',
   },
   fr: {
     person_you: 'Toi',
@@ -670,6 +704,15 @@ export const STRINGS = {
     common_retry: 'Réessayer',
     content_load_failed: 'Impossible de charger les titres. Vérifie ta connexion.',
     legal_privacy_policy: 'Politique de confidentialité',
+    delete_link: 'Supprimer mes données',
+    delete_busy: 'Suppression...',
+    delete_title: 'Supprimer tes données ?',
+    delete_body:
+      'Tes réponses et tes votes dans les salles utilisées sur ce téléphone, ton identifiant anonyme et les réglages de ce téléphone seront supprimés. Une salle encore ouverte sera fermée. Cette action est irréversible.',
+    delete_confirm: 'Supprimer',
+    delete_done: 'Tes données ont été supprimées.',
+    delete_failed:
+      "Toutes tes données n'ont pas pu être supprimées. Vérifie ta connexion et réessaie.",
   },
   it: {
     person_you: 'Tu',
@@ -803,5 +846,14 @@ export const STRINGS = {
     common_retry: 'Riprova',
     content_load_failed: 'Impossibile caricare i titoli. Controlla la connessione.',
     legal_privacy_policy: 'Informativa sulla privacy',
+    delete_link: 'Elimina i miei dati',
+    delete_busy: 'Eliminazione...',
+    delete_title: 'Eliminare i tuoi dati?',
+    delete_body:
+      "Verranno eliminati le tue risposte e i tuoi voti nelle stanze usate su questo telefono, il tuo utente anonimo e le impostazioni di questo telefono. Una stanza ancora aperta verrà chiusa. L'operazione non può essere annullata.",
+    delete_confirm: 'Elimina',
+    delete_done: 'I tuoi dati sono stati eliminati.',
+    delete_failed:
+      'Non è stato possibile eliminare tutti i tuoi dati. Controlla la connessione e riprova.',
   },
 };

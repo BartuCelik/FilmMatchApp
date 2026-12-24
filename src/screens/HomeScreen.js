@@ -6,6 +6,7 @@ import { AppButton } from '../components/common/AppButton';
 import { AppText } from '../components/common/AppText';
 import { LanguageMenu } from '../components/common/LanguageMenu';
 import { LegalFooter } from '../components/common/LegalFooter';
+import { DeleteDataLink } from '../components/home/DeleteDataLink';
 import { HomeScene } from '../components/home/HomeScene';
 import { SceneColors } from '../constants/Colors';
 import { SCREEN_MARGIN } from '../constants/layout';
@@ -37,7 +38,9 @@ export default function HomeScreen({ navigation }) {
             variant="secondary"
             onPress={() => navigation.navigate('Name', { next: 'join' })}
           />
-          <LegalFooter style={styles.legal} />
+          <LegalFooter style={styles.legal}>
+            <DeleteDataLink />
+          </LegalFooter>
         </View>
       </ScrollView>
       <View style={[styles.language, { top: insets.top + 6 }]}>

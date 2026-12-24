@@ -30,6 +30,7 @@ phone A ──┐                         ┌── phone B
 - **Services throw translation keys.** `AppError.code` is a key in `src/i18n/strings.js`, so screens choose the language.
 - **Dark theme only.** All colours live in `src/constants/Colors.js`; `npm run check:theme` fails on a hex or rgb colour anywhere else.
 - **Motion runs on the UI thread.** The deck and the match use Reanimated shared values, so they stay smooth while React renders. Shared springs and transitions live in `src/constants/motion.js`.
+- **Each phone remembers its rooms.** The rules let nobody list past rooms, so "Delete my data" works through the room ids saved on the phone. The room document itself stays, because the partner's data is in it.
 - **Names stay on the phone.** The other phone only sees "You" and "Your partner", so the name is never sent to Firestore.
 
 ## Known limits
