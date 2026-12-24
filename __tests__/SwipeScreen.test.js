@@ -10,7 +10,7 @@ import { fetchDeck, fetchFilmDetails } from '../src/services/tmdbService';
 import { clearSessionParams, setSessionParams } from '../src/store/sessionStore';
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
-import { fakeFirestore } from '../test-utils/fakeFirestore';
+import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -412,4 +412,74 @@ it('ignores a tap on the buttons of a match before they are shown', async () => 
 
   await pressInMatch(t.swipe_watch);
   expect(screen.queryByText(t.swipe_match_title)).toBeNull();
+});
+
+it('stores the expiry of the room with a vote, so both are deleted together', async () => {
+  const expiresAt = Timestamp.fromMillis(5000);
+  await openRoom({ expiresAt });
+
+  await vote(t.swipe_like);
+
+  expect(fakeFirestore.read('sessions/room/votes/me').expiresAt).toEqual(expiresAt);
+});
+
+it.each([
+  ['userA', 'swipe_tag_partner'],
+  ['userB', 'swipe_tag_mine'],
+  ['common', 'swipe_tag_common'],
+])('tells the guest whose taste a film of %s is for', async (source, tag) => {
+  await openRoom({
+    hostId: 'partner',
+    participants: ['partner', 'me'],
+    moviePool: [{ ...heat, source, reason: 'For you.' }],
+  });
+  await flipCard();
+
+  expect(screen.getByText(t[tag])).toBeTruthy();
+});
+
+it('leads from a match on the last film to the finished list', async () => {
+  fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like' } });
+  await openRoom({ moviePool: [heat] });
+  await vote(t.swipe_like);
+  await pressInMatch(t.swipe_watch);
+
+  expect(screen.queryByText(t.swipe_match_title)).toBeNull();
+  expect(screen.getByText('Heat')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: t.swipe_keep_swiping })).toBeNull();
+  expect(screen.getByRole('button', { name: t.session_home })).toBeTruthy();
+});
+
+it('says that the partner is still swiping, and shows a match that arrives after the deck', async () => {
+  await openRoom({ moviePool: [heat] });
+  await vote(t.swipe_like);
+  expect(screen.getByText(t.swipe_partner_still)).toBeTruthy();
+
+  await act(async () => {
+    fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like' } });
+  });
+  expect(screen.getByText(t.swipe_match_title)).toBeTruthy();
+
+  await pressInMatch(t.swipe_keep_swiping);
+  expect(screen.getByText('Heat')).toBeTruthy();
+  expect(screen.queryByText(t.swipe_partner_still)).toBeNull();
+});
+
+it('returns from the list to the last film when its vote could not be saved', async () => {
+  await openRoom({ moviePool: [heat] });
+  let failSave;
+  jest.spyOn(voteService, 'saveVote').mockReturnValueOnce(
+    new Promise((_resolve, reject) => {
+      failSave = () => reject(new Error('unavailable'));
+    }),
+  );
+  await vote(t.swipe_like);
+  expect(screen.getByText(t.swipe_results_title)).toBeTruthy();
+
+  await act(async () => failSave());
+  await layOut();
+  expect(screen.queryByText(t.swipe_results_title)).toBeNull();
+
+  await vote(t.swipe_like);
+  expect(votesOf('me')).toEqual({ heat: 'like' });
 });
