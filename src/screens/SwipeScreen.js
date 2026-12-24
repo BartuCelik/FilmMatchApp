@@ -112,8 +112,7 @@ export default function SwipeScreen({ navigation }) {
           }
         >
           <RoomHeader
-            icon="close"
-            backLabel={t('room_leave')}
+            leavesRoom
             onBack={leave}
             title={swiping ? `${Math.min(currentIndex + 1, movies.length)} / ${movies.length}` : ''}
           >

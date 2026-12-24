@@ -90,7 +90,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   if (answered) {
     return (
       <Room palette={FilmPalettes.scifi}>
-        <RoomHeader icon="close" backLabel={t('room_leave')} onBack={() => navigation.popToTop()}>
+        <RoomHeader leavesRoom onBack={() => navigation.popToTop()}>
           <People isHost={isHost} />
         </RoomHeader>
         {switchErrorKey ? <AlertStrip message={t(switchErrorKey)} style={styles.error} /> : null}
@@ -112,8 +112,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   return (
     <Room>
       <RoomHeader
-        icon={currentStep > 0 ? 'chevron-back' : 'close'}
-        backLabel={currentStep > 0 ? undefined : t('room_leave')}
+        leavesRoom={currentStep === 0}
         onBack={goBack}
         title={`${t('curation_step')} ${currentStep + 1} / ${STEPS.length}`}
       />

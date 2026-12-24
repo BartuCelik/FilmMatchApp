@@ -55,7 +55,7 @@ export default function ModeSelectionScreen({ navigation }) {
   const step = isPartnerReady ? 'choose' : 'wait';
   return (
     <Room>
-      <RoomHeader icon="close" backLabel={t('room_leave')} onBack={() => navigation.popToTop()}>
+      <RoomHeader leavesRoom onBack={() => navigation.popToTop()}>
         {isPartnerReady ? <People isHost={session.hostId === getCurrentUserId()} /> : null}
       </RoomHeader>
       {session ? (
