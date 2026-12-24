@@ -1,11 +1,12 @@
 # Architecture
 
-Two phones share one Firestore document per room. There is no server of our own apart from a small Cloudflare Worker that talks to the AI model.
+Two phones share one Firestore document per room. The app says room; in the code and the database it is a `sessions` document. There is no server of our own apart from a small Cloudflare Worker that talks to the AI model.
 
 ```
 phone A ──┐                         ┌── phone B
           ├── Firestore: sessions/{id}, sessions/{id}/votes/{uid} ──┤
-          └── POST /curate → Cloudflare Worker → Workers AI, TMDB
+          ├── POST /curate → Cloudflare Worker → Workers AI, TMDB
+          └── TMDB: titles of the other modes, film search, film details
 ```
 
 ## A room's life
@@ -22,10 +23,10 @@ phone A ──┐                         ┌── phone B
 
 - **A Worker instead of Cloud Functions.** Functions need Firebase's paid plan. Workers AI has a free daily quota, and no AI key reaches the app.
 - **The phone writes the film pool, not the Worker.** This keeps Firestore credentials out of the Worker. The cost is that a participant can write any pool into their own room.
-- **The model suggests, TMDB decides.** Every suggested film is looked up on TMDB, and films with too few votes for the chosen taste are dropped.
+- **The model suggests, TMDB decides.** Every suggested film is looked up on TMDB, and films with too few votes for the chosen taste are only used when fewer than four others are left.
 - **Services throw translation keys.** `AppError.code` is a key in `src/i18n/strings.js`, so screens choose the language.
 - **Dark theme only.** All colours live in `src/constants/Colors.js`; `npm run check:theme` fails on a hex or rgb colour anywhere else.
-- **Motion runs on the UI thread.** The deck and the match use Reanimated shared values, so they stay smooth while React renders. Durations and springs live in `src/constants/motion.js`.
+- **Motion runs on the UI thread.** The deck and the match use Reanimated shared values, so they stay smooth while React renders. Shared springs and transitions live in `src/constants/motion.js`.
 - **Names stay on the phone.** The other phone only sees "You" and "Your partner", so the name is never sent to Firestore.
 
 ## Known limits
