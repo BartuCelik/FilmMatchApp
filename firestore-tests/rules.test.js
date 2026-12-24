@@ -10,6 +10,7 @@ import {
   addDoc,
   arrayUnion,
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -162,6 +163,38 @@ test("a participant cannot write the partner's entries or fixed fields", async (
   ]) {
     await assertFails(updateDoc(room('guest'), change));
   }
+});
+
+test('deleting my data: own answers and votes, also in rooms that have ended', async () => {
+  const deleteMine = (uid, answersOf = uid) => {
+    const db = as(uid);
+    const ref = doc(db, 'sessions/room');
+    return runTransaction(db, async (tx) => {
+      await tx.get(ref);
+      tx.update(ref, {
+        [`curationResponses.${answersOf}`]: deleteField(),
+        [`avatars.${answersOf}`]: deleteField(),
+        moviePool: deleteField(),
+        aiStatus: 'idle',
+        isDisbanded: true,
+        sessionStatus: 'completed',
+      });
+      tx.delete(doc(ref, 'votes', answersOf));
+    });
+  };
+  await active({
+    curationResponses: { host: { taste: 'x' }, guest: { taste: 'y' } },
+    moviePool: [],
+  });
+  await setDoc(doc(as('host'), 'sessions/room/votes/host'), { votes: { 'movie-1': 'like' } });
+  await assertFails(deleteMine('host', 'guest'));
+  await assertFails(deleteMine('other'));
+  await assertSucceeds(deleteMine('host'));
+  await assertSucceeds(deleteMine('guest'));
+
+  // A room of another mode has no answers, and one nobody joined has no votes.
+  await seed();
+  await assertSucceeds(deleteMine('host'));
 });
 
 test('votes: own vote only, readable by both participants', async () => {
