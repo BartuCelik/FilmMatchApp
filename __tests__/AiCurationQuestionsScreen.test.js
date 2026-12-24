@@ -62,10 +62,6 @@ beforeEach(async () => {
   generateAiPool.mockResolvedValue(undefined);
 });
 
-afterEach(() => {
-  jest.useRealTimers();
-});
-
 it('lets the partner start the generation when the host has left', async () => {
   await openAs('partner', { curationResponses: { host: answer, partner: answer } });
 
@@ -206,19 +202,16 @@ it('says so when the other mode could not be saved, and lets the user try again'
 });
 
 it('offers a retry when a generation stalls while the screen is open', async () => {
-  jest.useFakeTimers();
+  // Real time: on Node 22, switching between fake and real timers in one file blocks the event loop.
   await openAs('partner', {
     aiStatus: 'generating',
-    aiStartedAt: Timestamp.now(),
+    aiStartedAt: Timestamp.fromMillis(Date.now() - AI_STALE_MS + 500),
     curationResponses: { host: answer, partner: answer },
   });
-  await act(async () => jest.advanceTimersByTime(AI_STALE_MS));
   expect(screen.queryByText(STRINGS.tr.common_retry)).toBeNull();
 
-  await act(async () => jest.advanceTimersByTime(1000));
-
+  expect(await screen.findByText(STRINGS.tr.common_retry, {}, { timeout: 4000 })).toBeTruthy();
   expect(screen.getByText(STRINGS.tr.curation_stalled)).toBeTruthy();
-  expect(screen.getByText(STRINGS.tr.common_retry)).toBeTruthy();
 });
 
 it('goes on only once a question is answered, and stores typed answers without outer spaces', async () => {
