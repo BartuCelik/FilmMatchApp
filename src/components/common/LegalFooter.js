@@ -6,9 +6,7 @@ import { useI18n } from '../../hooks/useI18n';
 
 // TMDB API terms require this exact notice wherever TMDB data is used.
 const TMDB_NOTICE = 'This product uses the TMDB API but is not endorsed or certified by TMDB.';
-const PRIVACY_URL =
-  process.env.EXPO_PUBLIC_PRIVACY_URL ||
-  'https://github.com/BartuCelik/FilmMatchApp/blob/master/docs/privacy-policy.md';
+const PRIVACY_URL = 'https://github.com/BartuCelik/FilmMatchApp/blob/master/docs/privacy-policy.md';
 
 /** TMDB attribution + privacy policy link, shown on the home screen (#23). */
 export function LegalFooter({ style }) {
