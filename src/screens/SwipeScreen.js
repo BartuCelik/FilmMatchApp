@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import Animated, { useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { AlertStrip } from '../components/common/AlertStrip';
 import { People } from '../components/room/People';
 import { Room } from '../components/room/Room';
@@ -14,16 +14,13 @@ import { SwipeActions } from '../components/swipe/SwipeActions';
 import { useDeck } from '../components/swipe/useDeck';
 import { useMatches } from '../components/swipe/useMatches';
 import { useStatusToast } from '../components/swipe/useStatusToast';
+import { useSwiping } from '../components/swipe/useSwiping';
 import { Colors } from '../constants/Colors';
-import { Springs, stepIn } from '../constants/motion';
+import { stepIn } from '../constants/motion';
 import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { getCurrentUserId } from '../services/authService';
-import { saveVote } from '../services/voteService';
 import { useSessionParams } from '../store/sessionStore';
-
-/** The last card flies off before the list takes the place of the deck. */
-const LAST_CARD_MS = 420;
 
 export default function SwipeScreen({ navigation }) {
   const { sessionId, mode } = useSessionParams();
@@ -49,61 +46,19 @@ export default function SwipeScreen({ navigation }) {
   });
   const [toastText, showToast] = useStatusToast();
 
-  const [currentIndex, setCurrentIndex] = useState(0);
-  // Which way each card left, by its position in the deck.
-  const [exits, setExits] = useState({});
+  const { currentIndex, exits, deck, deckDone, deckLeft, swipe } = useSwiping({
+    session,
+    sessionId,
+    userId,
+    movies,
+    onProblem: (key) => showToast(t(key)),
+  });
   const [listOpen, setListOpen] = useState(false);
-  const [deckLeft, setDeckLeft] = useState(false);
-  // Changes at once, so a second swipe before the next film has been rendered is noticed.
-  const topRef = useRef(0);
-  const top = useSharedValue(0);
-  const depth = useSharedValue(0);
-  const drag = useSharedValue(0);
 
-  const deckDone = movies.length > 0 && currentIndex >= movies.length;
-  useEffect(() => {
-    if (!deckDone) return undefined;
-    const timer = setTimeout(() => setDeckLeft(true), LAST_CARD_MS);
-    return () => {
-      clearTimeout(timer);
-      setDeckLeft(false);
-    };
-  }, [deckDone]);
-
-  const goTo = (index, position, exit) => {
-    topRef.current = index;
-    top.set(index);
-    depth.set(withSpring(index, Springs.next));
-    setExits((prev) => ({ ...prev, [position]: exit }));
-    setCurrentIndex(index);
-  };
-
-  /** Votes on the film at `position`; false when the vote does not count. */
-  const swipe = (position, direction) => {
-    if (position !== topRef.current || !movies[position]) return false;
-    if (!sessionId || !userId || session?.sessionStatus !== 'active') {
-      showToast(t('swipe_vote_blocked'));
-      return false;
-    }
-    goTo(position + 1, position, direction);
-    saveVote({
-      sessionId,
-      userId,
-      movieId: movies[position].id,
-      vote: direction === 'right' ? 'like' : 'dislike',
-      expiresAt: session.expiresAt,
-    }).catch(() => {
-      showToast(t('swipe_vote_failed'));
-      // Only the last vote can be taken back; later ones have moved on.
-      if (topRef.current === position + 1) goTo(position, position, null);
-    });
-    return true;
-  };
-
-  const openList = useCallback(() => {
+  const openList = () => {
     dismissNewMatch();
     setListOpen(true);
-  }, [dismissNewMatch]);
+  };
 
   const leave = () => navigation.popToTop();
   const isHost = session?.hostId === userId;
@@ -111,13 +66,13 @@ export default function SwipeScreen({ navigation }) {
 
   const renderContent = () => {
     if (loadingSession || loading) {
-      return <ActivityIndicator color={Colors.text} style={styles.loading} />;
+      return <ActivityIndicator color={Colors.text} style={styles.fill} />;
     }
     if (failed) return <MessageCard message={t('content_load_failed')} onRetry={retry} />;
     if (movies.length === 0) return <MessageCard message={t('swipe_empty')} />;
     if (!swiping) {
       return (
-        <Animated.View style={styles.list} entering={stepIn}>
+        <Animated.View style={styles.fill} entering={stepIn}>
           <MatchList
             movies={matchedMovies}
             partnerDone={partnerDone}
@@ -133,22 +88,27 @@ export default function SwipeScreen({ navigation }) {
           movies={movies}
           currentIndex={currentIndex}
           exits={exits}
-          deck={{ top, depth, drag }}
+          deck={deck}
           ownSource={participants[0] === userId ? 'userA' : 'userB'}
           onSwipe={swipe}
         />
-        <SwipeActions drag={drag} onSwipe={(direction) => swipe(currentIndex, direction)} />
+        <SwipeActions drag={deck.drag} onSwipe={(direction) => swipe(currentIndex, direction)} />
       </>
     );
   };
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.fill}>
       {/* Android's screen reader would otherwise still reach the deck behind the match. */}
-      <View style={styles.screen} aria-hidden={Boolean(newMatch)}>
+      <View style={styles.fill} aria-hidden={Boolean(newMatch)}>
         <Room
           light={
-            <DeckLight movies={movies} currentIndex={currentIndex} depth={depth} dimmed={offline} />
+            <DeckLight
+              movies={movies}
+              currentIndex={currentIndex}
+              depth={deck.depth}
+              dimmed={offline}
+            />
           }
         >
           <RoomHeader
@@ -180,10 +140,8 @@ export default function SwipeScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
+  fill: { flex: 1 },
   content: { flex: 1, paddingHorizontal: 22 },
-  loading: { flex: 1 },
-  list: { flex: 1 },
   offline: { marginTop: 8 },
   toast: { position: 'absolute', left: 22, right: 22, bottom: 92, zIndex: 20 },
 });
