@@ -1,21 +1,14 @@
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import AiCurationQuestionsScreen from '../src/screens/AiCurationQuestionsScreen';
 import { AI_STALE_MS, generateAiPool } from '../src/services/curationService';
 import { clearSessionParams, setSessionParams } from '../src/store/sessionStore';
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
 import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
+import { press, renderScreen } from '../test-utils/renderScreen';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
-jest.mock('firebase/app', () => ({ initializeApp: () => ({}), getApps: () => [] }));
-jest.mock('firebase/auth', () => require('../test-utils/fakeAuth'));
-jest.mock('firebase/firestore', () => require('../test-utils/fakeFirestore'));
 jest.mock('../src/services/curationService', () => ({
   ...jest.requireActual('../src/services/curationService'),
   generateAiPool: jest.fn(),
@@ -23,10 +16,6 @@ jest.mock('../src/services/curationService', () => ({
 
 jest.mock('../src/services/tmdbService', () => ({ searchFilms: jest.fn(async () => []) }));
 
-const metrics = {
-  frame: { x: 0, y: 0, width: 390, height: 844 },
-  insets: { top: 47, left: 0, right: 0, bottom: 34 },
-};
 const answer = { submittedAt: Timestamp.fromMillis(1) };
 const navigation = { replace: jest.fn(), dispatch: jest.fn() };
 
@@ -39,19 +28,7 @@ const openAs = async (uid, room) => {
     aiStatus: 'idle',
     ...room,
   });
-  await render(
-    <SafeAreaProvider initialMetrics={metrics}>
-      <AppPreferencesProvider>
-        <AiCurationQuestionsScreen navigation={navigation} />
-      </AppPreferencesProvider>
-    </SafeAreaProvider>,
-  );
-  await act(async () => {});
-};
-
-const press = async (title) => {
-  await fireEvent.press(screen.getByText(title));
-  await act(async () => {});
+  await renderScreen(<AiCurationQuestionsScreen navigation={navigation} />);
 };
 
 /** Answers every question in the given language and returns what was stored for the AI. */

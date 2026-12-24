@@ -1,9 +1,7 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import SwipeScreen from '../src/screens/SwipeScreen';
 import * as voteService from '../src/services/voteService';
 import { fetchDeck, fetchFilmDetails } from '../src/services/tmdbService';
@@ -11,22 +9,13 @@ import { clearSessionParams, setSessionParams } from '../src/store/sessionStore'
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
 import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
+import { renderScreen } from '../test-utils/renderScreen';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
-jest.mock('firebase/app', () => ({ initializeApp: () => ({}), getApps: () => [] }));
-jest.mock('firebase/auth', () => require('../test-utils/fakeAuth'));
-jest.mock('firebase/firestore', () => require('../test-utils/fakeFirestore'));
 jest.mock('../src/services/tmdbService', () => ({
   fetchDeck: jest.fn(async () => []),
   fetchFilmDetails: jest.fn(async () => null),
 }));
 
-const metrics = {
-  frame: { x: 0, y: 0, width: 390, height: 844 },
-  insets: { top: 47, left: 0, right: 0, bottom: 34 },
-};
 const navigation = { popToTop: jest.fn(), dispatch: jest.fn() };
 const t = STRINGS.tr;
 const heat = { id: 'heat', title: 'Heat', overview: 'A heist.' };
@@ -53,16 +42,11 @@ const openRoom = async (room) => {
     ...room,
   });
   setSessionParams({ sessionId: 'room' });
-  await render(
-    <SafeAreaProvider initialMetrics={metrics}>
-      <AppPreferencesProvider>
-        <GestureHandlerRootView>
-          <SwipeScreen navigation={navigation} />
-        </GestureHandlerRootView>
-      </AppPreferencesProvider>
-    </SafeAreaProvider>,
+  await renderScreen(
+    <GestureHandlerRootView>
+      <SwipeScreen navigation={navigation} />
+    </GestureHandlerRootView>,
   );
-  await act(async () => {});
   await layOut();
 };
 

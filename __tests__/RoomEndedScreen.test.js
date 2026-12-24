@@ -1,30 +1,14 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
+import { fireEvent, screen } from '@testing-library/react-native';
 import RoomEndedScreen from '../src/screens/RoomEndedScreen';
 import { STRINGS } from '../src/i18n/strings';
+import { renderScreen } from '../test-utils/renderScreen';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
-
-const metrics = {
-  frame: { x: 0, y: 0, width: 390, height: 844 },
-  insets: { top: 47, left: 0, right: 0, bottom: 34 },
-};
 const navigation = { replace: jest.fn(), popToTop: jest.fn() };
 const t = STRINGS.tr;
 
 const open = async (params) => {
-  await render(
-    <SafeAreaProvider initialMetrics={metrics}>
-      <AppPreferencesProvider>
-        <RoomEndedScreen navigation={navigation} route={{ params }} />
-      </AppPreferencesProvider>
-    </SafeAreaProvider>,
-  );
-  await act(async () => {});
+  await renderScreen(<RoomEndedScreen navigation={navigation} route={{ params }} />);
 };
 
 /** The names on the two halves of the ticket, from left to right. */

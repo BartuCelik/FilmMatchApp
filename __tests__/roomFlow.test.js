@@ -1,8 +1,6 @@
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
+import { fireEvent, screen } from '@testing-library/react-native';
 import HomeScreen from '../src/screens/HomeScreen';
 import JoinRoomCodeScreen from '../src/screens/JoinRoomCodeScreen';
 import NameScreen from '../src/screens/NameScreen';
@@ -11,38 +9,14 @@ import { createMatchSession } from '../src/services/sessionService';
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
 import { fakeFirestore } from '../test-utils/fakeFirestore';
+import { press, renderScreen } from '../test-utils/renderScreen';
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
-);
-jest.mock('firebase/app', () => ({ initializeApp: () => ({}), getApps: () => [] }));
-jest.mock('firebase/auth', () => require('../test-utils/fakeAuth'));
-jest.mock('firebase/firestore', () => require('../test-utils/fakeFirestore'));
-
-const metrics = {
-  frame: { x: 0, y: 0, width: 390, height: 844 },
-  insets: { top: 47, left: 0, right: 0, bottom: 34 },
-};
 const navigation = { navigate: jest.fn(), replace: jest.fn(), reset: jest.fn(), goBack: jest.fn() };
 const t = STRINGS.tr;
 
-const open = async (element) => {
-  await render(
-    <SafeAreaProvider initialMetrics={metrics}>
-      <AppPreferencesProvider>{element}</AppPreferencesProvider>
-    </SafeAreaProvider>,
-  );
-  await act(async () => {});
-};
-
-const press = async (title) => {
-  await fireEvent.press(screen.getByText(title));
-  await act(async () => {});
-};
-
 const joinWith = async (code) => {
   signInAs('partner');
-  await open(<JoinRoomCodeScreen navigation={navigation} />);
+  await renderScreen(<JoinRoomCodeScreen navigation={navigation} />);
   await fireEvent.changeText(screen.getByLabelText(t.join_subtitle), code);
   await press(t.join_confirm);
 };
@@ -59,14 +33,14 @@ it.each([
   [t.home_create_room, 'create'],
   [t.home_join_room, 'join'],
 ])('asks for the name after "%s"', async (button, next) => {
-  await open(<HomeScreen navigation={navigation} />);
+  await renderScreen(<HomeScreen navigation={navigation} />);
   await press(button);
 
   expect(navigation.navigate).toHaveBeenCalledWith('Name', { next });
 });
 
 const enterName = async (next) => {
-  await open(<NameScreen navigation={navigation} route={{ params: { next } }} />);
+  await renderScreen(<NameScreen navigation={navigation} route={{ params: { next } }} />);
   await fireEvent.changeText(screen.getByLabelText(t.name_label), ' Ada ');
   await press(t.home_continue);
 };
@@ -130,13 +104,13 @@ it('opens the number keyboard for the room code and accepts a pasted code with a
 });
 
 it('changes the language and remembers it the next time the app opens', async () => {
-  await open(<HomeScreen navigation={navigation} />);
+  await renderScreen(<HomeScreen navigation={navigation} />);
   await press('TR');
   await press('DE');
   expect(screen.getByText(STRINGS.de.home_create_room)).toBeTruthy();
   expect(screen.queryByText('FR')).toBeNull();
 
   await screen.unmount();
-  await open(<HomeScreen navigation={navigation} />);
+  await renderScreen(<HomeScreen navigation={navigation} />);
   expect(screen.getByText(STRINGS.de.home_create_room)).toBeTruthy();
 });
