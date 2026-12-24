@@ -1,5 +1,5 @@
 import React from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText } from '../common/AppText';
 import { TicketRow } from '../ticket/TicketRow';
 import { useI18n } from '../../hooks/useI18n';
@@ -15,7 +15,7 @@ export function TasteStep({ answers, onChange }) {
         {t('curation_taste_question')}
       </AppText>
       <AppText style={curationStyles.hint}>{t('curation_taste_hint')}</AppText>
-      <View style={curationStyles.list}>
+      <View style={styles.list}>
         {TASTES.map((taste) => (
           <TicketRow
             key={taste}
@@ -32,3 +32,5 @@ export function TasteStep({ answers, onChange }) {
     </View>
   );
 }
+
+const styles = StyleSheet.create({ list: { gap: 12, marginTop: 20 } });
