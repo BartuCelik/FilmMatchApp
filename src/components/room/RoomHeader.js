@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { SCREEN_MARGIN } from '../../constants/layout';
 import { useI18n } from '../../hooks/useI18n';
 import { AppText } from '../common/AppText';
 import { IconButton } from '../common/IconButton';
@@ -26,7 +27,7 @@ const styles = StyleSheet.create({
   bar: {
     height: 52,
     paddingLeft: 12,
-    paddingRight: 22,
+    paddingRight: SCREEN_MARGIN,
     flexDirection: 'row',
     alignItems: 'center',
     zIndex: 20,

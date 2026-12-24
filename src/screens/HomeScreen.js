@@ -8,6 +8,7 @@ import { LanguageMenu } from '../components/common/LanguageMenu';
 import { LegalFooter } from '../components/common/LegalFooter';
 import { HomeScene } from '../components/home/HomeScene';
 import { SceneColors } from '../constants/Colors';
+import { SCREEN_MARGIN } from '../constants/layout';
 import { useI18n } from '../hooks/useI18n';
 
 export default function HomeScreen({ navigation }) {
@@ -51,7 +52,7 @@ const styles = StyleSheet.create({
   room: { flex: 1, backgroundColor: SceneColors.sofa },
   content: { flexGrow: 1 },
   title: { marginTop: 24, marginHorizontal: 24 },
-  bottom: { marginTop: 'auto', paddingTop: 24, paddingHorizontal: 22, gap: 12 },
+  bottom: { marginTop: 'auto', paddingTop: 24, paddingHorizontal: SCREEN_MARGIN, gap: 12 },
   legal: { marginTop: 6 },
-  language: { position: 'absolute', right: 22 },
+  language: { position: 'absolute', right: SCREEN_MARGIN },
 });

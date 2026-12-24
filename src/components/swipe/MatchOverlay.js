@@ -16,6 +16,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { Colors } from '../../constants/Colors';
 import { paletteOf } from '../../constants/filmPalette';
+import { SCREEN_MARGIN } from '../../constants/layout';
 import { riseIn, Springs, stepOut } from '../../constants/motion';
 import { useI18n } from '../../hooks/useI18n';
 import { AppButton } from '../common/AppButton';
@@ -207,7 +208,7 @@ export function MatchOverlay({ movie, isHost, onContinue, onWatch }) {
 const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, zIndex: 30, overflow: 'hidden' },
   ground: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  content: { flex: 1, paddingHorizontal: 22 },
+  content: { flex: 1, paddingHorizontal: SCREEN_MARGIN },
   title: { marginTop: 18, textAlign: 'center' },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   halo: { position: 'absolute', width: 640, height: 640 },

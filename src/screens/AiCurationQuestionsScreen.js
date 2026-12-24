@@ -16,6 +16,7 @@ import { People } from '../components/room/People';
 import { Room } from '../components/room/Room';
 import { RoomHeader } from '../components/room/RoomHeader';
 import { FilmPalettes } from '../constants/Colors';
+import { SCREEN_MARGIN } from '../constants/layout';
 import { stepIn, stepOut } from '../constants/motion';
 import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
@@ -148,8 +149,8 @@ export default function AiCurationQuestionsScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  progress: { paddingHorizontal: 22, paddingTop: 2 },
-  scroll: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 26, paddingBottom: 24 },
-  error: { marginHorizontal: 22, marginTop: 10 },
-  primary: { marginHorizontal: 22, marginVertical: 12 },
+  progress: { paddingHorizontal: SCREEN_MARGIN, paddingTop: 2 },
+  scroll: { flexGrow: 1, paddingHorizontal: SCREEN_MARGIN, paddingTop: 26, paddingBottom: 24 },
+  error: { marginHorizontal: SCREEN_MARGIN, marginTop: 10 },
+  primary: { marginHorizontal: SCREEN_MARGIN, marginVertical: 12 },
 });

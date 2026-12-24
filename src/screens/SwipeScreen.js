@@ -16,6 +16,7 @@ import { useMatches } from '../components/swipe/useMatches';
 import { useStatusToast } from '../components/swipe/useStatusToast';
 import { useSwiping } from '../components/swipe/useSwiping';
 import { Colors } from '../constants/Colors';
+import { SCREEN_MARGIN } from '../constants/layout';
 import { stepIn } from '../constants/motion';
 import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
@@ -140,7 +141,13 @@ export default function SwipeScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { flex: 1, paddingHorizontal: 22 },
+  content: { flex: 1, paddingHorizontal: SCREEN_MARGIN },
   offline: { marginTop: 8 },
-  toast: { position: 'absolute', left: 22, right: 22, bottom: 92, zIndex: 20 },
+  toast: {
+    position: 'absolute',
+    left: SCREEN_MARGIN,
+    right: SCREEN_MARGIN,
+    bottom: 92,
+    zIndex: 20,
+  },
 });
