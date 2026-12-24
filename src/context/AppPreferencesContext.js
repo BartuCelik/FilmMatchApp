@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getLocales } from 'expo-localization';
 import { STRINGS } from '../i18n/strings';
 
 const STORAGE_LOCALE = '@filmmatch/locale';
@@ -7,8 +8,14 @@ export const SUPPORTED_LOCALES = Object.keys(STRINGS);
 
 const AppPreferencesContext = createContext(null);
 
+/** The language of the phone until the person chooses one in the app; English if it has no texts. */
+const deviceLocale = () => {
+  const language = getLocales()[0]?.languageCode;
+  return SUPPORTED_LOCALES.includes(language) ? language : 'en';
+};
+
 export function AppPreferencesProvider({ children }) {
-  const [locale, setLocaleState] = useState('tr');
+  const [locale, setLocaleState] = useState(deviceLocale);
 
   useEffect(() => {
     let cancelled = false;
@@ -16,7 +23,7 @@ export function AppPreferencesProvider({ children }) {
       .then((savedLocale) => {
         if (!cancelled && SUPPORTED_LOCALES.includes(savedLocale)) setLocaleState(savedLocale);
       })
-      // The app is usable in the default language too.
+      // The app is usable in the language of the phone too.
       .catch(() => {});
     return () => {
       cancelled = true;
