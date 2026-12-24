@@ -7,6 +7,9 @@ const IMAGE_BASE_URL =
   process.env.EXPO_PUBLIC_TMDB_IMAGE_BASE_URL || 'https://image.tmdb.org/t/p/w500';
 const PROVIDER_LOGO_BASE_URL =
   process.env.EXPO_PUBLIC_TMDB_PROVIDER_LOGO_BASE_URL || 'https://image.tmdb.org/t/p/w92';
+const WATCH_REGION = 'TR';
+const MIN_VOTES = 200;
+const DECK_PAGES = 5;
 const TMDB_LANGUAGES = {
   tr: 'tr-TR',
   en: 'en-US',
@@ -38,22 +41,42 @@ const toItem = (item, type) => {
   };
 };
 
-const fetchList = async (type, category, locale) => {
-  const language = TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr;
-  const { results } = await request(`/${type}/${category}`, { language, page: 1 });
-  return results.map((item) => toItem(item, type));
+/** Rooms differ in which page of the most popular titles they get; both phones get the same one. */
+const pageForRoom = (sessionId) =>
+  1 + ([...sessionId].reduce((sum, char) => sum + char.charCodeAt(0), 0) % DECK_PAGES);
+
+/** TMDB leaves the description empty when it has none in the language asked for (#49). */
+const fillOverviews = async (results, fetchEnglish) => {
+  if (results.every((item) => item.overview)) return results;
+  try {
+    const english = new Map((await fetchEnglish()).results.map((item) => [item.id, item.overview]));
+    return results.map((item) => ({ ...item, overview: item.overview || english.get(item.id) }));
+  } catch {
+    return results;
+  }
 };
 
-/** Both phones fetch the same lists, so votes match by item id. */
-export const fetchDeck = async (mode, locale) => {
+/** Released titles that can be watched at home. Both phones get the same ones, so votes match. */
+export const fetchDeck = async (mode, locale, sessionId) => {
   try {
     if (!API_KEY) throw new Error('EXPO_PUBLIC_TMDB_API_KEY is not set');
-    if (mode !== 'tv') return await fetchList('movie', 'popular', locale);
-    const lists = await Promise.all([
-      fetchList('tv', 'popular', locale),
-      fetchList('tv', 'top_rated', locale),
-    ]);
-    return [...new Map(lists.flat().map((item) => [item.id, item])).values()];
+    const type = mode === 'tv' ? 'tv' : 'movie';
+    const language = TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr;
+    const fetchIn = (lang) =>
+      request(`/discover/${type}`, {
+        language: lang,
+        page: pageForRoom(sessionId),
+        sort_by: 'popularity.desc',
+        'vote_count.gte': MIN_VOTES,
+        watch_region: WATCH_REGION,
+        with_watch_monetization_types: 'flatrate|free|ads|rent|buy',
+        [type === 'tv' ? 'first_air_date.lte' : 'primary_release_date.lte']: new Date()
+          .toISOString()
+          .slice(0, 10),
+      });
+    const { results } = await fetchIn(language);
+    const items = await fillOverviews(results, () => fetchIn(TMDB_LANGUAGES.en));
+    return items.map((item) => toItem(item, type));
   } catch (error) {
     throw new AppError('content_load_failed', error);
   }

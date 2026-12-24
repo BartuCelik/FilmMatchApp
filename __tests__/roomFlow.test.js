@@ -94,3 +94,11 @@ it('shows an error and stays when the code is wrong', async () => {
   expect(navigation.navigate).not.toHaveBeenCalled();
   expect(fakeFirestore.read(`sessions/${sessionId}`).participants).toEqual(['host']);
 });
+
+it('opens the number keyboard for the room code and accepts a pasted code with a space', async () => {
+  await joinWith('123 456');
+
+  const input = screen.getByLabelText(t.join_subtitle);
+  expect(input.props).toMatchObject({ autoFocus: true, keyboardType: 'number-pad' });
+  expect(input.props.value).toBe('123456');
+});

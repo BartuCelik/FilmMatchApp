@@ -56,38 +56,11 @@ export const joinCodeStyles = StyleSheet.create({
     fontWeight: '400',
     color: Colors.textSubtle,
   },
-  hiddenInput: {
-    position: 'absolute',
-    width: 1,
-    height: 1,
-    opacity: 0,
-  },
-  keypad: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    marginBottom: 8,
-    paddingTop: 16,
-    gap: 10,
-  },
-  keypadRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 14,
-  },
-  key: {
-    width: 72,
-    height: 52,
-    borderRadius: 12,
-    backgroundColor: Colors.surface2,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  keyText: {
-    fontSize: 22,
-    fontWeight: '600',
-    color: Colors.textPrimary,
+  codeInput: {
+    ...StyleSheet.absoluteFill,
+    color: 'transparent',
+    // Keeps the invisible digits out of the way, so a tap cannot put the cursor between them.
+    fontSize: 1,
   },
   confirmBtn: {
     marginTop: 20,

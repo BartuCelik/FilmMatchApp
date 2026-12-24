@@ -31,6 +31,7 @@ export default function SwipeScreen({ navigation }) {
   const participants = session?.participants ?? [];
 
   const deck = useDeck({
+    sessionId,
     mode: session?.selectedMode ?? mode ?? 'movie',
     locale,
     moviePool: session?.moviePool,
@@ -40,7 +41,7 @@ export default function SwipeScreen({ navigation }) {
   const currentMovie = movies[currentIndex] ?? null;
 
   const providers = useWatchProviders(currentMovie, movies[currentIndex + 1]);
-  const { matchedMovies, partnerDone, newMatch, dismissNewMatch } = useMatches({
+  const { matchedMovies, partnerDone, offline, newMatch, dismissNewMatch } = useMatches({
     sessionId,
     userId,
     partnerId: participants.find((uid) => uid !== userId),
@@ -138,6 +139,12 @@ export default function SwipeScreen({ navigation }) {
           </View>
         </View>
 
+        {offline ? (
+          <Text style={styles.offline} accessibilityRole="alert">
+            {t('swipe_offline')}
+          </Text>
+        ) : null}
+
         <CardStack remaining={movies.length - currentIndex}>{renderTopCard}</CardStack>
 
         {currentMovie ? (
@@ -189,6 +196,18 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   progressFill: { height: '100%', borderRadius: 999, backgroundColor: Colors.gold },
+  offline: {
+    marginBottom: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    overflow: 'hidden',
+    backgroundColor: Colors.surface2,
+    color: Colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
   toast: { position: 'absolute', bottom: 112, left: 24, right: 24, alignItems: 'center' },
   toastText: {
     color: Colors.textPrimary,

@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchDeck } from '../../services/tmdbService';
 
 /** The films to swipe: the room's own pool in AI mode, a TMDB list in the other modes. */
-export function useDeck({ mode, locale, moviePool }) {
+export function useDeck({ sessionId, mode, locale, moviePool }) {
   const isAiMode = mode === 'ai';
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
-  const requestKey = `${mode}-${locale}-${attempt}`;
+  const requestKey = `${sessionId}-${mode}-${locale}-${attempt}`;
 
   useEffect(() => {
     if (isAiMode) return undefined;
@@ -14,14 +14,14 @@ export function useDeck({ mode, locale, moviePool }) {
     const finish = (outcome) => {
       if (!cancelled) setResult({ requestKey, ...outcome });
     };
-    fetchDeck(mode, locale).then(
+    fetchDeck(mode, locale, sessionId).then(
       (items) => finish({ items }),
       () => finish({ failed: true }),
     );
     return () => {
       cancelled = true;
     };
-  }, [isAiMode, mode, locale, requestKey]);
+  }, [isAiMode, mode, locale, sessionId, requestKey]);
 
   // A result of an earlier request counts as still loading.
   const current = result?.requestKey === requestKey ? result : null;
