@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchDeck } from '../../services/tmdbService';
 
 /** The films to swipe: the room's own pool in AI mode, a TMDB list in the other modes. */
-export function useDeck({ ready, sessionId, mode, locale, platforms, moviePool }) {
+export function useDeck({ ready, sessionId, mode, locale, platforms, region, moviePool }) {
   const isAiMode = mode === 'ai';
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
   // Room updates replace the array; sorted, the same choice always gives the same request.
   const platformKey = [...(platforms ?? [])].sort().join();
-  const requestKey = `${sessionId}-${mode}-${locale}-${platformKey}-${attempt}`;
+  const requestKey = `${sessionId}-${mode}-${locale}-${region}-${platformKey}-${attempt}`;
 
   useEffect(() => {
     if (isAiMode || !ready) return undefined;
@@ -16,14 +16,17 @@ export function useDeck({ ready, sessionId, mode, locale, platforms, moviePool }
     const finish = (outcome) => {
       if (!cancelled) setResult({ requestKey, ...outcome });
     };
-    fetchDeck(mode, locale, sessionId, platformKey ? platformKey.split(',') : []).then(
+    fetchDeck(mode, locale, sessionId, {
+      platforms: platformKey ? platformKey.split(',') : [],
+      region,
+    }).then(
       (items) => finish({ items }),
       () => finish({ failed: true }),
     );
     return () => {
       cancelled = true;
     };
-  }, [isAiMode, ready, mode, locale, sessionId, platformKey, requestKey]);
+  }, [isAiMode, ready, mode, locale, sessionId, platformKey, region, requestKey]);
 
   // A result of an earlier request counts as still loading.
   const current = result?.requestKey === requestKey ? result : null;

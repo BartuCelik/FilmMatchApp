@@ -14,6 +14,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { isAiGenerationStopped, toMillis } from './curationService';
+import { deviceRegion } from './deviceRegion';
 import { AppError } from './errors';
 import { db } from './firebaseConfig';
 
@@ -64,6 +65,8 @@ export const createMatchSession = async (hostId) => {
     createdAt: serverTimestamp(),
     expiresAt: Timestamp.fromMillis(Date.now() + SESSION_TTL_MS),
     avatars: { [hostId]: AVATAR_ID },
+    // Decides which platforms and cinemas the shared list is for.
+    region: deviceRegion(),
   };
 
   const docRef = await addDoc(collection(db, 'sessions'), sessionData);

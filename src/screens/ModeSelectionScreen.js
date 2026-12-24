@@ -63,6 +63,7 @@ export default function ModeSelectionScreen({ navigation }) {
         <Animated.View key={step} style={styles.step} entering={stepIn} exiting={stepOut}>
           {isPartnerReady ? (
             <ModeChoice
+              region={session.region}
               platforms={platforms}
               pressedMode={pressedMode}
               error={error}

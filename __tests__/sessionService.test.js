@@ -1,3 +1,4 @@
+import { getLocales } from 'expo-localization';
 import {
   SESSION_TTL_MS,
   createMatchSession,
@@ -32,6 +33,13 @@ describe('creating a room', () => {
       aiStatus: 'idle',
       avatars: { host: 'film' },
     });
+  });
+
+  it("remembers the country of the host's phone for the shared list", async () => {
+    getLocales.mockReturnValueOnce([{ languageCode: 'en', regionCode: 'DE' }]);
+    const { sessionId } = await createMatchSession('host');
+
+    expect(session(sessionId).region).toBe('DE');
   });
 
   it('expires the room 24 hours after it was created', async () => {
