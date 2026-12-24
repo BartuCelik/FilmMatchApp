@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { deleteUser } from 'firebase/auth';
-import { deleteField, doc, runTransaction } from 'firebase/firestore';
+import { deleteField, doc, runTransaction, waitForPendingWrites } from 'firebase/firestore';
 import { auth, db } from './firebaseConfig';
 
 const STORAGE_ROOMS = '@filmmatch/rooms';
@@ -18,16 +18,29 @@ export const rememberRoom = async (sessionId) => {
   }
 };
 
+/** Null for a room that is gone, or that belongs to an earlier user of this phone. */
+const readOwnRoom = async (tx, ref) => {
+  try {
+    const snap = await tx.get(ref);
+    return snap.exists() ? snap.data() : null;
+  } catch (error) {
+    if (error.code === 'permission-denied') return null;
+    throw error;
+  }
+};
+
 /** A transaction, because it fails without a connection instead of being sent some time later. */
 const deleteFromRoom = (sessionId, userId) => {
   const ref = doc(db, 'sessions', sessionId);
   return runTransaction(db, async (tx) => {
-    if (!(await tx.get(ref)).exists()) return;
+    if (!(await readOwnRoom(tx, ref))) return;
     tx.update(ref, {
       [`curationResponses.${userId}`]: deleteField(),
       [`avatars.${userId}`]: deleteField(),
       // The films and the reasons for them come from the answers.
       moviePool: deleteField(),
+      // Films the partner's phone is still waiting for are then no longer stored.
+      aiStatus: 'idle',
       // A partner who is still in the room is told that it has ended.
       isDisbanded: true,
       sessionStatus: 'completed',
@@ -47,7 +60,13 @@ export const deleteMyData = async () => {
   const user = auth.currentUser;
   if (user) {
     const rooms = await knownRooms();
-    await Promise.all(rooms.map((sessionId) => deleteFromRoom(sessionId, user.uid)));
+    const deleteFromRooms = () =>
+      Promise.all(rooms.map((sessionId) => deleteFromRoom(sessionId, user.uid)));
+    await deleteFromRooms();
+    // A vote or answer that was still being sent could have arrived after that.
+    await waitForPendingWrites(db);
+    await deleteFromRooms();
+    await AsyncStorage.removeItem(STORAGE_ROOMS);
     await deleteUser(user);
   }
   await AsyncStorage.clear();

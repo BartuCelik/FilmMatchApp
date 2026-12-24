@@ -708,7 +708,7 @@ export const STRINGS = {
     delete_busy: 'Suppression...',
     delete_title: 'Supprimer tes données ?',
     delete_body:
-      'Tes réponses et tes votes dans les salles utilisées sur ce téléphone, ton identifiant anonyme et les réglages de ce téléphone seront supprimés. Une salle encore ouverte sera fermée. Cette action est irréversible.',
+      'Tes réponses et tes votes dans les salles utilisées sur ce téléphone, ton compte anonyme et les réglages de ce téléphone seront supprimés. Une salle encore ouverte sera fermée. Cette action est irréversible.',
     delete_confirm: 'Supprimer',
     delete_done: 'Tes données ont été supprimées.',
     delete_failed:

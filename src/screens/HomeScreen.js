@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -16,6 +16,7 @@ export default function HomeScreen({ navigation }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const [deleting, setDeleting] = useState(false);
 
   return (
     <View style={styles.room}>
@@ -32,14 +33,16 @@ export default function HomeScreen({ navigation }) {
           <AppButton
             title={t('home_create_room')}
             onPress={() => navigation.navigate('Name', { next: 'create' })}
+            disabled={deleting}
           />
           <AppButton
             title={t('home_join_room')}
             variant="secondary"
             onPress={() => navigation.navigate('Name', { next: 'join' })}
+            disabled={deleting}
           />
           <LegalFooter style={styles.legal}>
-            <DeleteDataLink />
+            <DeleteDataLink deleting={deleting} setDeleting={setDeleting} />
           </LegalFooter>
         </View>
       </ScrollView>

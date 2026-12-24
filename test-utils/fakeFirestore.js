@@ -187,6 +187,9 @@ export const updateDoc = async (ref, changes) => {
   emit(ref.path);
 };
 
+/** Writes arrive at once here; a test can replace this to let one arrive late. */
+export const waitForPendingWrites = jest.fn(async () => {});
+
 /** Transactions are serialised, which is the outcome Firestore's conflict retries guarantee. */
 let lastTransaction = Promise.resolve();
 export const runTransaction = (_db, body) => {
@@ -194,7 +197,10 @@ export const runTransaction = (_db, body) => {
     throwIfFailing('runTransaction');
     const writes = [];
     const result = await body({
-      get: async (ref) => documentSnapshot(ref.path),
+      get: async (ref) => {
+        throwIfFailing('transaction.get');
+        return documentSnapshot(ref.path);
+      },
       set: (ref, data) => writes.push({ ref, write: () => documents.set(ref.path, resolve(data)) }),
       update: (ref, changes) => writes.push({ ref, write: () => applyUpdate(ref.path, changes) }),
       delete: (ref) => writes.push({ ref, write: () => documents.delete(ref.path) }),

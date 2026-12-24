@@ -173,6 +173,7 @@ test('deleting my data: own answers and votes, also in rooms that have ended', a
         [`curationResponses.${answersOf}`]: deleteField(),
         [`avatars.${answersOf}`]: deleteField(),
         moviePool: deleteField(),
+        aiStatus: 'idle',
         isDisbanded: true,
         sessionStatus: 'completed',
       });

@@ -38,7 +38,7 @@ FilmMatch 13 yaşın altındaki çocuklara yönelik değildir.
 
 Ana ekrandaki "Verilerimi sil" düğmesi şunları kalıcı olarak siler: bu telefonla girdiğiniz odalardaki "Bize Seç" cevaplarınız ve oylarınız, bu odalara önerilen filmler, anonim kullanıcı kaydınız ve telefondaki uygulama verileri. Açık odanız varsa kapanır. Partnerinizin cevapları ve oyları silinmez. Oda kaydında oda kodu, tarihler, ülke, mod, platformlar ve artık hiçbir kullanıcıya ait olmayan rastgele kimliğiniz kalır.
 
-Uygulamayı kaldırıp yeniden kurarsanız düğme eski odalarınızı bulamaz. Verilerinizin silinmesini istemek veya soru sormak için: [İLETİŞİM E-POSTASI]
+Uygulamayı kaldırıp yeniden kurarsanız veya anonim kullanıcı kaydınız başka bir nedenle kaybolursa düğme eski odalardaki verilerinizi silemez. Verilerinizin silinmesini istemek veya soru sormak için: [İLETİŞİM E-POSTASI]
 
 ---
 
@@ -76,4 +76,4 @@ FilmMatch is not directed at children under 13.
 
 The "Delete my data" button on the home screen permanently deletes your "Pick for Us" answers and your votes in the rooms you used on this phone, the films suggested to those rooms, your anonymous user record and the app's data on the phone. A room that is still open ends. Your partner's answers and votes are not deleted. The room record keeps the room code, dates, country, mode, platforms and your random ID, which no longer belongs to any user.
 
-If you uninstall the app and install it again, the button cannot find your earlier rooms. To ask for your data to be deleted, or for any question: [CONTACT EMAIL]
+If you uninstall the app and install it again, or your anonymous user record is lost for another reason, the button cannot delete your data in earlier rooms. To ask for your data to be deleted, or for any question: [CONTACT EMAIL]
