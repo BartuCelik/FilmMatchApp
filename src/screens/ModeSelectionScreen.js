@@ -28,7 +28,7 @@ export default function ModeSelectionScreen({ navigation }) {
 
   useEffect(() => {
     if (!selectedMode) return;
-    navigation.replace(selectedMode === 'ai' ? 'AiCurationQuestions' : 'Match');
+    navigation.replace(selectedMode === 'ai' ? 'AiCurationQuestions' : 'Swipe');
   }, [selectedMode, navigation]);
 
   const selectMode = async (mode) => {

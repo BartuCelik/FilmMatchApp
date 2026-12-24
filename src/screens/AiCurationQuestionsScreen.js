@@ -52,7 +52,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   const matchMode = matchModeOf(session);
   useEffect(() => {
     if (!matchMode) return;
-    navigation.replace('Match');
+    navigation.replace('Swipe');
   }, [matchMode, navigation]);
 
   const switchToMode = async (mode) => {

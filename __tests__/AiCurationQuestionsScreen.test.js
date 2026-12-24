@@ -113,7 +113,7 @@ it('moves on to films when the partner leaves AI mode', async () => {
     fakeFirestore.update('sessions/room', { selectedMode: 'movie' });
   });
 
-  expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual(['Match']);
+  expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual(['Swipe']);
 });
 
 it.each(Object.keys(STRINGS))(
@@ -139,7 +139,7 @@ it('can be finished without any red lines', async () => {
 it('follows the room to any other mode', async () => {
   await openAs('host', { selectedMode: 'cinema' });
 
-  expect(navigation.replace).toHaveBeenCalledWith('Match');
+  expect(navigation.replace).toHaveBeenCalledWith('Swipe');
 });
 
 it('offers only choices that work after a failed generation', async () => {

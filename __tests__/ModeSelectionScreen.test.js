@@ -64,9 +64,9 @@ it.each([
 
 it.each([
   ['ai', t.mode_ai_title, 'AiCurationQuestions'],
-  ['movie', t.mode_movie_title, 'Match'],
-  ['tv', t.mode_tv_title, 'Match'],
-  ['cinema', t.mode_cinema_title, 'Match'],
+  ['movie', t.mode_movie_title, 'Swipe'],
+  ['tv', t.mode_tv_title, 'Swipe'],
+  ['cinema', t.mode_cinema_title, 'Swipe'],
 ])('stores the chosen mode %s and moves on', async (mode, title, target) => {
   await openRoom();
   expect(navigation.replace).not.toHaveBeenCalled();
@@ -85,7 +85,7 @@ it('follows the choice of the partner', async () => {
   });
 
   expect(storedMode()).toBe('tv');
-  expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual(['Match']);
+  expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual(['Swipe']);
 });
 
 it('keeps the choice of the partner when this phone presses another mode afterwards', async () => {
@@ -94,7 +94,7 @@ it('keeps the choice of the partner when this phone presses another mode afterwa
   await press(t.mode_ai_title);
 
   expect(storedMode()).toBe('tv');
-  expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual(['Match']);
+  expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual(['Swipe']);
 });
 
 it('shares the chosen platforms between both phones', async () => {
