@@ -49,6 +49,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   fakeFirestore.reset();
   deleteUser.mockClear();
+  waitForPendingWrites.mockClear();
   signInAs('me');
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
@@ -139,6 +140,7 @@ it('also deletes a vote that arrives while the data is being deleted', async () 
 
   await deleteData();
 
+  expect(waitForPendingWrites).toHaveBeenCalled();
   expectDeleted(sessionId);
 });
 
