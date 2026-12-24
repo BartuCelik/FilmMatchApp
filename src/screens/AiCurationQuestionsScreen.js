@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AlertStrip } from '../components/common/AlertStrip';
 import { AppButton } from '../components/common/AppButton';
@@ -26,6 +26,9 @@ import { setSessionSelectedMode } from '../services/sessionService';
 import { useSessionParams } from '../store/sessionStore';
 
 const STEPS = [VibeStep, TasteStep, FavoriteFilmStep, RedLinesStep];
+
+/** Two quick presses can arrive before the next render, so this stops at the first question. */
+const previousStep = (step) => Math.max(0, step - 1);
 
 /** Where the room goes next: another mode once AI mode was left, 'ai' once its pool is ready. */
 function swipeModeOf(session) {
@@ -87,6 +90,17 @@ export default function AiCurationQuestionsScreen({ navigation }) {
     (currentStep === 1 && !answers.taste);
   const isHost = session?.hostId === userId;
 
+  // Android's back button goes back one question, like the arrow, instead of leaving the room.
+  const canGoBack = !answered && currentStep > 0;
+  useEffect(() => {
+    if (!canGoBack) return undefined;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setCurrentStep(previousStep);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [canGoBack]);
+
   if (answered) {
     return (
       <Room palette={FilmPalettes.scifi}>
@@ -107,7 +121,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   }
 
   const Step = STEPS[currentStep];
-  const goBack = () => (currentStep > 0 ? setCurrentStep(currentStep - 1) : navigation.popToTop());
+  const goBack = () => (canGoBack ? setCurrentStep(previousStep) : navigation.popToTop());
 
   return (
     <Room>

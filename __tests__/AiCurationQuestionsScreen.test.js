@@ -1,4 +1,5 @@
 import React from 'react';
+import { BackHandler } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import AiCurationQuestionsScreen from '../src/screens/AiCurationQuestionsScreen';
@@ -265,6 +266,43 @@ it('keeps the answers when going back a question', async () => {
   await fireEvent.press(screen.getByRole('button', { name: t.home_back }));
 
   expect(choice(t.curation_vibe_laughter)).toBeChecked();
+});
+
+describe("Android's back button", () => {
+  const t = STRINGS.tr;
+  const handlers = new Set();
+  let spy;
+  beforeEach(() => {
+    handlers.clear();
+    spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      handlers.add(handler);
+      return { remove: () => handlers.delete(handler) };
+    });
+  });
+  afterEach(() => spy.mockRestore());
+
+  it('goes back one question, and leaves only from the first', async () => {
+    await openAs('host');
+    expect(handlers.size).toBe(0);
+    await press(t.curation_vibe_laughter);
+    await press(t.curation_next);
+    const [goBack] = handlers;
+
+    // Two quick presses, before the first one has been rendered.
+    await act(async () => {
+      expect(goBack()).toBe(true);
+      goBack();
+    });
+
+    expect(choice(t.curation_vibe_laughter)).toBeChecked();
+    expect(handlers.size).toBe(0);
+  });
+
+  it('leaves once the questions are answered', async () => {
+    await answerIn('tr');
+
+    expect(handlers.size).toBe(0);
+  });
 });
 
 it('keeps the answers when they could not be saved, so they can be sent again', async () => {
