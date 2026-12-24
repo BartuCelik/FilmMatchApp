@@ -18,17 +18,17 @@ const isQuotaError = (error) => /4006|neuron|quota/i.test(String(error?.message 
 
 const json = (body, status = 200) => Response.json(body, { status });
 
+async function getFromTmdb(env, path, params) {
+  const query = new URLSearchParams({ api_key: env.TMDB_API_KEY, ...params });
+  const res = await fetch(`https://api.themoviedb.org/3${path}?${query}`);
+  if (!res.ok) throw new Error(`TMDB request failed: ${res.status}`);
+  return res.json();
+}
+
 async function searchTmdb(env, title, year, language) {
-  const params = new URLSearchParams({
-    api_key: env.TMDB_API_KEY,
-    query: title,
-    language,
-    include_adult: 'false',
-  });
-  if (year) params.set('year', String(year));
-  const res = await fetch(`https://api.themoviedb.org/3/search/movie?${params}`);
-  if (!res.ok) throw new Error(`TMDB search failed: ${res.status}`);
-  return (await res.json()).results?.[0] ?? null;
+  const params = { query: title, language, include_adult: 'false' };
+  if (year) params.year = String(year);
+  return (await getFromTmdb(env, '/search/movie', params)).results?.[0] ?? null;
 }
 
 async function resolveOnTmdb(env, pick, language) {
@@ -61,10 +61,9 @@ async function askForPicks(env, input) {
 /** Fills in the English description where TMDB has none in the user's language (#49). */
 async function withOverview(env, item) {
   if (item.overview) return item;
-  const params = new URLSearchParams({ api_key: env.TMDB_API_KEY, language: 'en-US' });
   try {
-    const res = await fetch(`https://api.themoviedb.org/3/movie/${item.tmdbId}?${params}`);
-    return res.ok ? { ...item, overview: (await res.json()).overview || '' } : item;
+    const { overview } = await getFromTmdb(env, `/movie/${item.tmdbId}`, { language: 'en-US' });
+    return { ...item, overview: overview || '' };
   } catch {
     return item;
   }
