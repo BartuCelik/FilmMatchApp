@@ -13,7 +13,7 @@ import {
   runTransaction,
   Timestamp,
 } from 'firebase/firestore';
-import { isAiGenerationStopped } from './curationService';
+import { isAiGenerationStopped, toMillis } from './curationService';
 import { AppError } from './errors';
 import { db } from './firebaseConfig';
 
@@ -25,9 +25,9 @@ const AVATAR_ID = 'film';
 
 const randomCode = () => Math.floor(100000 + Math.random() * 900000).toString();
 
-const isExpired = (data, now = Date.now()) => {
-  const ms = typeof data?.expiresAt?.toMillis === 'function' ? data.expiresAt.toMillis() : null;
-  return ms != null && ms <= now;
+const isExpired = (session) => {
+  const expiresAt = toMillis(session.expiresAt);
+  return expiresAt != null && expiresAt <= Date.now();
 };
 
 /** Expired rooms stay visible until TTL deletes them, so they are skipped here. */
@@ -54,7 +54,7 @@ export const createMatchSession = async (hostId) => {
 
   const sessionData = {
     code: sessionCode,
-    hostId: hostId,
+    hostId,
     participants: [hostId],
     sessionStatus: 'waiting_for_partner',
     aiStatus: 'idle',

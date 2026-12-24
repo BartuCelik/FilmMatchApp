@@ -16,7 +16,8 @@ const REQUEST_TIMEOUT_MS = 60000;
 /** Longer than the request may take: a room still 'generating' past this limit is stalled (#14). */
 export const AI_STALE_MS = 90000;
 
-const toMillis = (ts) => (typeof ts?.toMillis === 'function' ? ts.toMillis() : null);
+/** Null for a missing timestamp, or one the server has not set yet. */
+export const toMillis = (timestamp) => timestamp?.toMillis?.() ?? null;
 
 /**
  * Did the generating device disappear? Without aiStartedAt (old rooms, or a write that has not
