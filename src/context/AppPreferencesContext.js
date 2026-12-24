@@ -12,15 +12,12 @@ export function AppPreferencesProvider({ children }) {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      try {
-        const l = await AsyncStorage.getItem(STORAGE_LOCALE);
-        if (cancelled) return;
-        if (SUPPORTED_LOCALES.includes(l)) setLocaleState(l);
-      } catch {
-        /* ignore */
-      }
-    })();
+    AsyncStorage.getItem(STORAGE_LOCALE)
+      .then((savedLocale) => {
+        if (!cancelled && SUPPORTED_LOCALES.includes(savedLocale)) setLocaleState(savedLocale);
+      })
+      // The app is usable in the default language too.
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
