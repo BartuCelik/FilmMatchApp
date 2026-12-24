@@ -69,7 +69,7 @@ npx expo start
 | `npm run test:worker` | Curation worker |
 | `npm run test:rules` | Firestore rules (needs Java 21+ and `npm install` in `firestore-tests/`) |
 | `npm run lint`, `npm run format:check` | Code style |
-| `npm run check:theme` | No colours outside `Colors.js`, mode labels in all 6 languages |
+| `npm run check:theme` | No hex or rgb colours outside `Colors.js` |
 
 GitHub Actions runs all of them on every pull request.
 

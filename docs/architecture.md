@@ -24,7 +24,7 @@ phone A ──┐                         ┌── phone B
 - **The phone writes the film pool, not the Worker.** This keeps Firestore credentials out of the Worker. The cost is that a participant can write any pool into their own room.
 - **The model suggests, TMDB decides.** Every suggested film is looked up on TMDB, and films with too few votes for the chosen taste are dropped.
 - **Services throw translation keys.** `AppError.code` is a key in `src/i18n/strings.js`, so screens choose the language.
-- **Dark theme only.** All colours live in `src/constants/Colors.js`; `npm run check:theme` enforces it.
+- **Dark theme only.** All colours live in `src/constants/Colors.js`; `npm run check:theme` fails on a hex or rgb colour anywhere else.
 - **Motion runs on the UI thread.** The deck and the match use Reanimated shared values, so they stay smooth while React renders. Durations and springs live in `src/constants/motion.js`.
 - **Names stay on the phone.** The other phone only sees "You" and "Your partner", so the name is never sent to Firestore.
 
