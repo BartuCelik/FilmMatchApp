@@ -22,42 +22,35 @@ import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
 import { usePeople } from '../room/People';
 import { TicketHalf } from '../ticket/TicketHalf';
+import { MatchBurst } from './MatchBurst';
 import { useFilmDetails } from './useFilmDetails';
 
 /** The voted card is still leaving when the match arrives. */
 const START_MS = 330;
 const HALVES_MS = START_MS + 360;
+const TITLE_MS = START_MS + 620;
+const FILM_MS = START_MS + 780;
 const BUTTONS_MS = START_MS + 870;
 const TICKET = { width: 300, height: 420 };
 /** Title, film name and buttons around the ticket. */
 const WORDS_HEIGHT = 330;
-const DOT_COLORS = [Colors.personA, Colors.personB, Colors.text];
-const DOTS = Array.from({ length: 16 }, (_, n) => {
-  const angle = (n / 16) * 2 * Math.PI + 0.2;
-  const distance = 150 + (n % 4) * 34;
-  return {
-    x: Math.cos(angle) * distance,
-    y: Math.sin(angle) * distance * 1.25,
-    color: DOT_COLORS[n % 3],
-    end: 0.82 + (n % 5) * 0.045,
-  };
-});
 
 const tapTogether = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
-function Dot({ dot, burst }) {
+/** One half on its way to the other: `direction` is -1 for the one from the left, 1 for the right. */
+function ArrivingHalf({ direction, flood, together, children }) {
   const style = useAnimatedStyle(() => {
-    const p = Math.min(1, burst.get() / dot.end);
+    const apart = direction * (1 - together.get());
     return {
-      opacity: burst.get() === 0 ? 0 : interpolate(p, [0, 0.55, 1], [1, 1, 0]),
+      opacity: flood.get() > 0 ? 1 : 0,
       transform: [
-        { translateX: interpolate(p, [0, 0.55, 1], [0, dot.x, dot.x * 1.1]) },
-        { translateY: interpolate(p, [0, 0.55, 1], [0, dot.y, dot.y + 120]) },
-        { scale: interpolate(p, [0, 0.55, 1], [1.3, 1, 0.7]) },
+        { translateX: 270 * apart },
+        { translateY: -60 * apart },
+        { rotate: `${24 * apart}deg` },
       ],
     };
   });
-  return <Animated.View style={[styles.dot, { backgroundColor: dot.color }, style]} />;
+  return <Animated.View style={style}>{children}</Animated.View>;
 }
 
 /**
@@ -139,28 +132,6 @@ export function MatchOverlay({ movie, isHost, onContinue, onWatch }) {
       { rotate: `${interpolate(shake.get(), [0, 0.33, 0.67, 1], [0, -1.5, 0.5, 0])}deg` },
     ],
   }));
-  const leftStyle = useAnimatedStyle(() => {
-    const apart = 1 - together.get();
-    return {
-      opacity: flood.get() > 0 ? 1 : 0,
-      transform: [
-        { translateX: -270 * apart },
-        { translateY: 60 * apart },
-        { rotate: `${-24 * apart}deg` },
-      ],
-    };
-  });
-  const rightStyle = useAnimatedStyle(() => {
-    const apart = 1 - together.get();
-    return {
-      opacity: flood.get() > 0 ? 1 : 0,
-      transform: [
-        { translateX: 270 * apart },
-        { translateY: -60 * apart },
-        { rotate: `${24 * apart}deg` },
-      ],
-    };
-  });
 
   return (
     <Animated.View style={styles.overlay} exiting={stepOut} accessibilityViewIsModal>
@@ -174,7 +145,7 @@ export function MatchOverlay({ movie, isHost, onContinue, onWatch }) {
         />
       </View>
       <View style={[styles.content, { paddingTop: insets.top, paddingBottom: insets.bottom + 12 }]}>
-        <Animated.View entering={riseIn(START_MS + 620, 420, 40)}>
+        <Animated.View entering={riseIn(TITLE_MS, 420, 40)}>
           <AppText variant="title" style={styles.title} accessibilityRole="header">
             {t('swipe_match_title')}
           </AppText>
@@ -191,19 +162,17 @@ export function MatchOverlay({ movie, isHost, onContinue, onWatch }) {
             ]}
           />
           <Animated.View style={[styles.ticket, ticketStyle]} aria-hidden>
-            <Animated.View style={leftStyle}>
+            <ArrivingHalf direction={-1} flood={flood} together={together}>
               <TicketHalf {...half} side="left" color={Colors.personA} label={people.host} />
-            </Animated.View>
-            <Animated.View style={rightStyle}>
+            </ArrivingHalf>
+            <ArrivingHalf direction={1} flood={flood} together={together}>
               <TicketHalf {...half} side="right" color={Colors.personB} label={people.guest} />
-            </Animated.View>
+            </ArrivingHalf>
           </Animated.View>
-          {DOTS.map((dot, n) => (
-            <Dot key={n} dot={dot} burst={burst} />
-          ))}
+          <MatchBurst burst={burst} />
         </View>
 
-        <Animated.View entering={riseIn(START_MS + 780)}>
+        <Animated.View entering={riseIn(FILM_MS)}>
           <AppText
             variant="ticket"
             style={styles.film}
@@ -243,7 +212,6 @@ const styles = StyleSheet.create({
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   halo: { position: 'absolute', width: 640, height: 640 },
   ticket: { flexDirection: 'row' },
-  dot: { position: 'absolute', width: 12, height: 12, borderRadius: 6, pointerEvents: 'none' },
   film: { textAlign: 'center' },
   meta: { marginTop: 4, textAlign: 'center' },
   buttons: { flexDirection: 'row', gap: 10, marginTop: 20 },
