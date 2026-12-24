@@ -4,7 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import SwipeScreen from '../src/screens/SwipeScreen';
 import * as voteService from '../src/services/voteService';
-import { fetchDeck } from '../src/services/tmdbService';
+import { fetchCast, fetchDeck, fetchWatchProviders } from '../src/services/tmdbService';
 import { clearSessionParams, setSessionParams } from '../src/store/sessionStore';
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
@@ -19,6 +19,7 @@ jest.mock('firebase/firestore', () => require('../test-utils/fakeFirestore'));
 jest.mock('../src/services/tmdbService', () => ({
   fetchDeck: jest.fn(async () => []),
   fetchWatchProviders: jest.fn(async () => []),
+  fetchCast: jest.fn(async () => []),
 }));
 
 const metrics = {
@@ -73,7 +74,8 @@ const vote = async (label) => {
  */
 const touch = async (title, phase, x, time) => {
   let card = screen.getByText(title);
-  while (!card.props.onResponderMove) card = card.parent;
+  // Pressable answers touches too; only the card's PanResponder has the capture handler.
+  while (!card.props.onMoveShouldSetResponderCapture) card = card.parent;
   await act(async () =>
     card.props[`onResponder${phase}`]({
       nativeEvent: { touches: [] },
@@ -94,6 +96,39 @@ const touch = async (title, phase, x, time) => {
       },
     }),
   );
+};
+
+/** Would the card take over a finger that moved this far, or leave it to a tap or a scroll? */
+const claimsDrag = (title, dx, dy) => {
+  let card = screen.getByText(title);
+  while (!card.props.onMoveShouldSetResponderCapture) card = card.parent;
+  const event = {
+    nativeEvent: { touches: [{}] },
+    touchHistory: {
+      numberActiveTouches: 1,
+      indexOfSingleActiveTouch: 0,
+      mostRecentTimeStamp: 2,
+      touchBank: [
+        {
+          touchActive: true,
+          currentTimeStamp: 2,
+          currentPageX: dx,
+          currentPageY: dy,
+          previousPageX: 0,
+          previousPageY: 0,
+        },
+      ],
+    },
+  };
+  card.props.onStartShouldSetResponderCapture(event);
+  card.props.onMoveShouldSetResponderCapture(event);
+  return card.props.onMoveShouldSetResponder(event);
+};
+
+/** Taps the card and waits until it has turned over. */
+const flipCard = async () => {
+  await fireEvent.press(screen.getByText('Heat'));
+  await act(async () => jest.advanceTimersByTime(500));
 };
 
 const votesOf = (uid) => fakeFirestore.read(`sessions/room/votes/${uid}`)?.votes;
@@ -165,10 +200,52 @@ it('ignores a second tap that arrives before the next film is shown', async () =
   expect(screen.getByText('Alien')).toBeTruthy();
 });
 
-it('shows a match that arrives while the details are open', async () => {
+it('turns the card over for the story, cast and platforms, and back again', async () => {
+  fetchCast.mockResolvedValueOnce(['Al Pacino', 'Robert De Niro']);
+  fetchWatchProviders.mockResolvedValueOnce([{ id: 8, name: 'Netflix', logo: 'n.png' }]);
+  await openRoom({ moviePool: [{ ...heat, reason: 'For both of you.', tmdbId: 949 }, alien] });
+  expect(screen.queryByText(heat.overview)).toBeNull();
+
+  await flipCard();
+  expect(fetchCast).toHaveBeenCalledWith('movie', 949);
+  for (const text of [heat.overview, 'Al Pacino, Robert De Niro', 'Netflix', 'JustWatch']) {
+    expect(screen.getByText(text)).toBeTruthy();
+  }
+
+  await flipCard();
+  expect(screen.queryByText(t.swipe_cast)).toBeNull();
+});
+
+it('leaves scrolling and tapping on the back alone, and takes over sideways drags', async () => {
+  await openRoom();
+  await flipCard();
+
+  expect(claimsDrag('Heat', 5, 60)).toBe(false);
+  expect(claimsDrag('Heat', 3, 0)).toBe(false);
+  expect(claimsDrag('Heat', -40, 10)).toBe(true);
+});
+
+it('can be swiped from its back, and the next film starts on its front', async () => {
+  fetchCast.mockResolvedValue(['Al Pacino']);
+  await openRoom();
+  await flipCard();
+  expect(screen.getByText(t.swipe_cast)).toBeTruthy();
+
+  await touch('Heat', 'Grant', 0, 1);
+  await touch('Heat', 'Move', 200, 2);
+  await touch('Heat', 'Release', 200, 3);
+  await act(async () => jest.advanceTimersByTime(500));
+
+  expect(votesOf('me')).toEqual({ heat: 'like' });
+  expect(screen.getByText('Alien')).toBeTruthy();
+  expect(screen.queryByText(t.swipe_cast)).toBeNull();
+});
+
+it('shows a match that arrives while the card is turned over', async () => {
   await openRoom();
   await vote(t.swipe_like);
-  await fireEvent.press(screen.getByRole('button', { name: t.swipe_details }));
+  await fireEvent.press(screen.getByText('Alien'));
+  await act(async () => jest.advanceTimersByTime(500));
 
   await act(async () => {
     fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like' } });
