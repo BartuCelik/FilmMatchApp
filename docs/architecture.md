@@ -25,6 +25,8 @@ phone A ──┐                         ┌── phone B
 - **The model suggests, TMDB decides.** Every suggested film is looked up on TMDB, and films with too few votes for the chosen taste are dropped.
 - **Services throw translation keys.** `AppError.code` is a key in `src/i18n/strings.js`, so screens choose the language.
 - **Dark theme only.** All colours live in `src/constants/Colors.js`; `npm run check:theme` enforces it.
+- **Motion runs on the UI thread.** The deck and the match use Reanimated shared values, so they stay smooth while React renders. Durations and springs live in `src/constants/motion.js`.
+- **Names stay on the phone.** The other phone only sees "You" and "Your partner", so the name is never sent to Firestore.
 
 ## Known limits
 

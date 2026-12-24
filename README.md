@@ -18,7 +18,7 @@ A mobile app that ends the "what should we watch?" argument. Two people join the
 | Realtime    | Firebase Firestore (`onSnapshot` listeners), Firebase Auth (anonymous) |
 | AI curation | Cloudflare Worker + Workers AI (`worker/`, free tier) |
 | Movie data  | TMDB API                                          |
-| UI          | "Kadife Perde" dark theme (burgundy, velvet red, gold; DM Serif Display headings), haptic feedback, 6 languages (TR, EN, DE, ES, FR, IT) |
+| UI          | "Işıklı Bilet" (lit ticket) dark theme, Reanimated and Gesture Handler for motion, haptic feedback, 6 languages (TR, EN, DE, ES, FR, IT) |
 
 No AI key ever ships in the app. One of the two phones sends both people's answers to the Worker, which picks the films and verifies them on TMDB. The design decisions behind this are in [docs/architecture.md](docs/architecture.md).
 
@@ -82,6 +82,7 @@ Personal side project, in progress. Open work is tracked in [GitHub issues](http
 - [x] Worker-built shared movie pool, verified on TMDB
 - [x] Real-time swiping with mutual-like detection
 - [x] "Kadife Perde" redesign
+- [x] "Işıklı Bilet" redesign
 - [x] Match screen and list of shared likes
 - [ ] Sessions for groups larger than two
 
