@@ -12,7 +12,8 @@ export const updateCurationResponses = async (sessionId, userId, curationPayload
 };
 
 const MAX_AI_ATTEMPTS = 3;
-/** The request times out after 60 s; a room still 'generating' past this limit is stalled (#14). */
+const REQUEST_TIMEOUT_MS = 60000;
+/** Longer than the request may take: a room still 'generating' past this limit is stalled (#14). */
 export const AI_STALE_MS = 90000;
 
 const toMillis = (ts) => (typeof ts?.toMillis === 'function' ? ts.toMillis() : null);
@@ -68,6 +69,40 @@ const finishAiGeneration = async (ref, userId, claimedAt, result) => {
   });
 };
 
+/** Asks the Worker for films. Never throws: any failure is an answer without films. */
+const requestPool = async (session, locale) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const url = process.env.EXPO_PUBLIC_CURATION_URL;
+    if (!url) throw new Error('EXPO_PUBLIC_CURATION_URL is not set');
+    const [a, b] = session.participants;
+    const response = await fetch(url, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userA: session.curationResponses[a],
+        userB: session.curationResponses[b],
+        locale,
+      }),
+    });
+    if (response.ok) return { moviePool: (await response.json()).moviePool };
+    // The Worker also answers 429 to too many requests, which can be tried again.
+    if (response.status === 429) return { quotaReached: (await response.json()).error === 'quota' };
+    return {};
+  } catch {
+    return {};
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const failureStatus = (quotaReached, attempts) => {
+  if (quotaReached) return 'limit';
+  return attempts >= MAX_AI_ATTEMPTS ? 'failed' : 'error';
+};
+
 /**
  * Fetches the film pool from the Cloudflare Worker and stores it in the room.
  * Both phones may call it; claimAiGeneration lets only one of them generate (#14).
@@ -78,33 +113,7 @@ export const generateAiPool = async (sessionId, userId, locale) => {
   const session = await claimAiGeneration(ref, userId);
   if (!session) return;
 
-  let quota = false;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 60000);
-  let moviePool = null;
-  try {
-    const url = process.env.EXPO_PUBLIC_CURATION_URL;
-    if (!url) throw new Error('EXPO_PUBLIC_CURATION_URL is not set');
-    const [a, b] = session.participants;
-    const res = await fetch(url, {
-      method: 'POST',
-      signal: ctrl.signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        userA: session.curationResponses[a],
-        userB: session.curationResponses[b],
-        locale,
-      }),
-    });
-    if (res.status === 429) quota = (await res.json().catch(() => null))?.error === 'quota';
-    if (res.ok) {
-      moviePool = (await res.json()).moviePool;
-    }
-  } catch {
-    // network/config failure: handled like any non-429 failure below
-  } finally {
-    clearTimeout(timer);
-  }
+  const { moviePool, quotaReached } = await requestPool(session, locale);
   if (Array.isArray(moviePool) && moviePool.length > 0) {
     await finishAiGeneration(ref, userId, claimedAt, {
       moviePool,
@@ -113,9 +122,9 @@ export const generateAiPool = async (sessionId, userId, locale) => {
     });
     return;
   }
-  const attempts = (session.aiAttempts ?? 0) + 1;
+  const aiAttempts = (session.aiAttempts ?? 0) + 1;
   await finishAiGeneration(ref, userId, claimedAt, {
-    aiAttempts: attempts,
-    aiStatus: quota ? 'limit' : attempts >= MAX_AI_ATTEMPTS ? 'failed' : 'error',
+    aiAttempts,
+    aiStatus: failureStatus(quotaReached, aiAttempts),
   });
 };
