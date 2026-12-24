@@ -13,7 +13,7 @@ phone A ──┐                         ┌── phone B
 
 1. The host creates a room (`waiting_for_partner`) and shares its 6-digit code. Joining makes it `active`.
 2. The first mode choice wins, in a transaction, and both phones follow it.
-3. In "Pick for Us", either phone may start the film generation once the server has both answers. A transaction lets only one of them claim it.
+3. "Pick for Us" first asks each person, once per phone, to let an AI service read the answers. If one declines, both move on to films or series. Then either phone may start the film generation once the server has both answers. A transaction lets only one of them claim it.
 4. Each person writes only their own vote document. A match is worked out on each phone by comparing the two.
 5. Leaving a room ends it for both, and the other phone says so. Once both have finished the deck, each just goes home, because the other may still be reading the list.
 6. A room stops accepting its code after 24 hours. Firestore deletes it only if the TTL policy in `firestore.indexes.json` is deployed, which needs billing enabled.

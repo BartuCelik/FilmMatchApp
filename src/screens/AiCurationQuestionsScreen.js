@@ -3,12 +3,14 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native
 import Animated from 'react-native-reanimated';
 import { AlertStrip } from '../components/common/AlertStrip';
 import { AppButton } from '../components/common/AppButton';
+import { AiConsent } from '../components/curation/AiConsent';
 import { FavoriteFilmStep } from '../components/curation/FavoriteFilmStep';
 import { PoolStatus } from '../components/curation/PoolStatus';
 import { ProgressBar } from '../components/curation/ProgressBar';
 import { RedLinesStep } from '../components/curation/RedLinesStep';
 import { TasteStep } from '../components/curation/TasteStep';
 import { VibeStep } from '../components/curation/VibeStep';
+import { useAiConsent } from '../components/curation/useAiConsent';
 import { useAiGeneration } from '../components/curation/useAiGeneration';
 import { useCurationAnswers } from '../components/curation/useCurationAnswers';
 import { useKeyboardScroll } from '../components/curation/useKeyboardScroll';
@@ -23,7 +25,7 @@ import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { getCurrentUserId } from '../services/authService';
 import { errorKey } from '../services/errors';
-import { setSessionSelectedMode } from '../services/sessionService';
+import { leaveAiMode } from '../services/sessionService';
 import { useSessionParams } from '../store/sessionStore';
 
 const STEPS = [VibeStep, TasteStep, FavoriteFilmStep, RedLinesStep];
@@ -44,6 +46,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   const userId = getCurrentUserId();
   const { session, leave } = useLiveSession(navigation, sessionId);
   const generation = useAiGeneration({ session, sessionId, userId, locale });
+  const { consent, giveConsent } = useAiConsent();
   const { scrollViewRef, onScroll, onFieldFocus } = useKeyboardScroll();
 
   const [currentStep, setCurrentStep] = useState(0);
@@ -52,7 +55,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   const [switchingMode, setSwitchingMode] = useState(false);
   const [switchErrorKey, setSwitchErrorKey] = useState(null);
 
-  // When AI mode fails, both phones move on to films or series together (#20).
+  // When AI mode fails (#20) or one person declines it (#37), both phones move on together.
   const swipeMode = swipeModeOf(session);
   useEffect(() => {
     if (!swipeMode) return;
@@ -64,7 +67,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
     setSwitchingMode(true);
     setSwitchErrorKey(null);
     try {
-      await setSessionSelectedMode(sessionId, mode);
+      await leaveAiMode(sessionId, mode);
     } catch (e) {
       setSwitchErrorKey(errorKey(e, 'mode_save_failed'));
     } finally {
@@ -112,6 +115,22 @@ export default function AiCurationQuestionsScreen({ navigation }) {
             onSwitchMode={switchToMode}
           />
         </Animated.View>
+      </Room>
+    );
+  }
+
+  if (!consent) {
+    return (
+      <Room>
+        <RoomHeader leavesRoom onBack={goBack} />
+        {switchErrorKey ? <AlertStrip message={t(switchErrorKey)} style={styles.error} /> : null}
+        {consent === false ? (
+          <AiConsent
+            onAccept={giveConsent}
+            switchingMode={switchingMode}
+            onSwitchMode={switchToMode}
+          />
+        ) : null}
       </Room>
     );
   }

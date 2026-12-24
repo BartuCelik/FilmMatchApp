@@ -17,6 +17,7 @@ jest.mock('../src/services/curationService', () => ({
 
 jest.mock('../src/services/tmdbService', () => ({ searchFilms: jest.fn(async () => []) }));
 
+const CONSENT = '@filmmatch/aiConsent';
 const answer = { submittedAt: Timestamp.fromMillis(1) };
 const navigation = { replace: jest.fn(), dispatch: jest.fn() };
 
@@ -57,6 +58,7 @@ const type = (label, text) => fireEvent.changeText(screen.getByLabelText(label),
 beforeEach(async () => {
   fakeFirestore.reset();
   await AsyncStorage.clear();
+  await AsyncStorage.setItem(CONSENT, 'yes');
   clearSessionParams();
   setSessionParams({ sessionId: 'room' });
   jest.clearAllMocks();
@@ -266,6 +268,35 @@ it('keeps the answers when going back a question', async () => {
   await fireEvent.press(screen.getByRole('button', { name: t.home_back }));
 
   expect(choice(t.curation_vibe_laughter)).toBeChecked();
+});
+
+describe('before the first use', () => {
+  const t = STRINGS.tr;
+  const question = () => screen.queryByText(t.curation_vibe_question);
+  beforeEach(() => AsyncStorage.removeItem(CONSENT));
+
+  it('explains the AI and asks nothing until the person agrees, once per phone', async () => {
+    await openAs('host');
+    expect(screen.getByText(t.consent_body)).toBeTruthy();
+    expect(screen.getByRole('link', { name: t.legal_privacy_policy })).toBeTruthy();
+    expect(question()).toBeNull();
+
+    await press(t.consent_accept);
+    expect(question()).toBeTruthy();
+
+    await screen.unmount();
+    await openAs('host');
+    expect(question()).toBeTruthy();
+  });
+
+  it('lets both people go on without the AI when one does not agree', async () => {
+    await openAs('host', { curationResponses: { partner: answer } });
+    await press(t.mode_movie_title);
+
+    expect(fakeFirestore.read('sessions/room').selectedMode).toBe('movie');
+    expect(navigation.replace).toHaveBeenCalledWith('Swipe');
+    expect(generateAiPool).not.toHaveBeenCalled();
+  });
 });
 
 describe("Android's back button", () => {
