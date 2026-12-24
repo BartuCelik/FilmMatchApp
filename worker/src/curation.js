@@ -9,7 +9,7 @@ const CANDIDATE_COUNT = CANDIDATES.userA + CANDIDATES.userB + CANDIDATES.common;
 const SOURCES = Object.keys(QUOTA);
 const TASTES = ['popular', 'mixed', 'arthouse'];
 // Minimum TMDB vote_count per taste: a cheap "has anyone actually seen this?" proxy.
-const MIN_VOTES = { popular: 1500, mixed: 300, arthouse: 50 };
+export const MIN_VOTES = { popular: 1500, mixed: 300, arthouse: 50 };
 const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
 
 /** App locale → TMDB language code and the language the model writes reasons in. */
@@ -37,6 +37,7 @@ You receive two viewers' signals:
 - favoriteFilm: optional film they loved recently. Use it as a taste anchor; never pick that film itself.
 - redLines: themes they do not want (e.g. horror, violence, old films, long films).
 - redLinesText: optional free text about anything else they do not want. Treat it as red lines too.
+- availableFilms: optional list of the films they can watch at home. If it is given, pick only films from this list and copy their titles exactly.
 
 Pick exactly ${CANDIDATE_COUNT} real feature films that exist on TMDB:
 - ${CANDIDATES.userA} with source "userA": lean toward viewer A's taste, still acceptable for B.
@@ -90,6 +91,30 @@ export function pickSignals(raw) {
     redLines: list(r.redLines, 10),
     redLinesText: text(r.redLinesText, 500),
   };
+}
+
+/**
+ * The platforms and country to pick films for, or null for any film. `platforms` is TMDB's own
+ * filter format, provider ids separated by '|'.
+ */
+export function pickAvailability({ platforms, region }) {
+  const valid = /^\d{1,5}(\|\d{1,5}){0,19}$/.test(platforms) && /^[A-Z]{2}$/.test(region);
+  return valid ? { platforms, region } : null;
+}
+
+const yearOf = (movie) => Number(movie.release_date?.slice(0, 4)) || null;
+
+export const catalogEntry = (movie) => `${movie.original_title} (${yearOf(movie) ?? '?'})`;
+
+/** The film of the catalog that the model meant; it may copy the year into the title. */
+export function findInCatalog(catalog, pick) {
+  const title = pick.originalTitle.toLowerCase();
+  const named = catalog.filter((movie) =>
+    [movie.original_title, movie.title, catalogEntry(movie)].some(
+      (name) => name?.toLowerCase() === title,
+    ),
+  );
+  return named.find((movie) => yearOf(movie) === pick.year) ?? named[0] ?? null;
 }
 
 /** userA/userB picks use that viewer's threshold; common picks use the looser of the two. */
@@ -157,7 +182,7 @@ const takeUnseen = (items, seen) =>
     return true;
   });
 
-const shuffle = (list) => {
+export const shuffle = (list) => {
   for (let i = list.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     [list[i], list[j]] = [list[j], list[i]];

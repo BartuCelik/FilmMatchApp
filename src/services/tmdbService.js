@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { ALL_TMDB_IDS } from '../constants/platforms';
+import { providerFilter } from '../constants/platforms';
 import { DEFAULT_REGION, deviceRegion } from './deviceRegion';
 import { AppError } from './errors';
 
@@ -72,9 +72,7 @@ const homeFilters = (type, region, platforms) => ({
   'vote_count.gte': MIN_VOTES,
   watch_region: region,
   with_watch_monetization_types: 'flatrate|free|ads|rent|buy',
-  ...(platforms.length > 0
-    ? { with_watch_providers: platforms.map((id) => ALL_TMDB_IDS[id] ?? id).join('|') }
-    : {}),
+  ...(platforms.length > 0 ? { with_watch_providers: providerFilter(platforms) } : {}),
   [type === 'tv' ? 'first_air_date.lte' : 'primary_release_date.lte']: isoDate(),
 });
 

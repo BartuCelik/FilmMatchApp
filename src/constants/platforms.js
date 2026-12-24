@@ -14,4 +14,8 @@ export const PLATFORMS = [
 ];
 
 /** Prime Video has another id in some countries, such as the US and Germany. */
-export const ALL_TMDB_IDS = { 119: '119|9' };
+const ALL_TMDB_IDS = { 119: '119|9' };
+
+/** TMDB's filter for titles on any of these platforms. */
+export const providerFilter = (platforms) =>
+  platforms.map((id) => ALL_TMDB_IDS[id] ?? id).join('|');
