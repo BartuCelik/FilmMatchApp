@@ -61,15 +61,12 @@ export default function AppNavigator() {
       <Stack.Screen name="Home" component={HomeScreen} />
       <Stack.Screen name="Name" component={NameScreen} />
       <Stack.Screen name="JoinRoomCode" component={JoinRoomCodeScreen} />
-      <Stack.Screen name="ModeSelection" component={ModeSelectionScreen} />
-      {/* The edge swipe would leave the room in the middle of the questions. */}
-      <Stack.Screen
-        name="AiCurationQuestions"
-        component={AiCurationQuestionsScreen}
-        options={{ gestureEnabled: false }}
-      />
-      {/* The edge swipe that goes back would take over drags of the film card. */}
-      <Stack.Screen name="Swipe" component={SwipeScreen} options={{ gestureEnabled: false }} />
+      {/* Leaving a room asks first, which the edge swipe would skip; it also drags film cards. */}
+      <Stack.Group screenOptions={{ gestureEnabled: false }}>
+        <Stack.Screen name="ModeSelection" component={ModeSelectionScreen} />
+        <Stack.Screen name="AiCurationQuestions" component={AiCurationQuestionsScreen} />
+        <Stack.Screen name="Swipe" component={SwipeScreen} />
+      </Stack.Group>
       <Stack.Screen name="RoomEnded" component={RoomEndedScreen} />
     </Stack.Navigator>
   );

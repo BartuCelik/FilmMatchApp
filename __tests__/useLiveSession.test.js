@@ -26,7 +26,7 @@ beforeEach(() => {
 it('follows the room with one subscription until the screen closes', async () => {
   fakeFirestore.write('sessions/room', { sessionStatus: 'active' });
   const { result, unmount } = await openRoom();
-  expect(result.current).toEqual({ session: { sessionStatus: 'active' }, loading: false });
+  expect(result.current).toMatchObject({ session: { sessionStatus: 'active' }, loading: false });
 
   await act(async () => fakeFirestore.update('sessions/room', { selectedMode: 'tv' }));
   expect(result.current.session.selectedMode).toBe('tv');
@@ -41,14 +41,14 @@ it('keeps loading, without ending the room, until the server has answered', asyn
   fakeFirestore.setOffline(true);
   const { result } = await openRoom();
 
-  expect(result.current).toEqual({ session: null, loading: true });
+  expect(result.current).toMatchObject({ session: null, loading: true });
   expect(navigation.dispatch).not.toHaveBeenCalled();
 });
 
 it('is not loading without a room', async () => {
   const { result } = await openRoom(null);
 
-  expect(result.current).toEqual({ session: null, loading: false });
+  expect(result.current).toMatchObject({ session: null, loading: false });
 });
 
 it("does not show the previous room's data after switching rooms", async () => {
@@ -57,7 +57,7 @@ it("does not show the previous room's data after switching rooms", async () => {
   await act(async () => fakeFirestore.setOffline(true));
   await rerender({ sessionId: 'other' });
 
-  expect(result.current).toEqual({ session: null, loading: true });
+  expect(result.current).toMatchObject({ session: null, loading: true });
 });
 
 it.each([

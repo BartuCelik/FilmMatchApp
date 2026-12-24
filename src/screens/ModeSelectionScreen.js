@@ -7,6 +7,7 @@ import { People } from '../components/room/People';
 import { Room } from '../components/room/Room';
 import { RoomHeader } from '../components/room/RoomHeader';
 import { stepIn, stepOut } from '../constants/motion';
+import { useBackButton } from '../hooks/useBackButton';
 import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { getCurrentUserId } from '../services/authService';
@@ -17,7 +18,8 @@ import { useSessionParams } from '../store/sessionStore';
 export default function ModeSelectionScreen({ navigation }) {
   const { t } = useI18n();
   const { sessionId, code } = useSessionParams();
-  const { session } = useLiveSession(navigation, sessionId);
+  const { session, leave } = useLiveSession(navigation, sessionId);
+  useBackButton(leave);
   const [pressedMode, setPressedMode] = useState(null);
   const [error, setError] = useState('');
 
@@ -54,7 +56,7 @@ export default function ModeSelectionScreen({ navigation }) {
   const step = isPartnerReady ? 'choose' : 'wait';
   return (
     <Room>
-      <RoomHeader leavesRoom onBack={() => navigation.popToTop()}>
+      <RoomHeader leavesRoom onBack={leave}>
         {isPartnerReady ? <People isHost={session.hostId === getCurrentUserId()} /> : null}
       </RoomHeader>
       {session ? (

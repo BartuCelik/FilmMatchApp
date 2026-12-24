@@ -126,7 +126,7 @@ export const setSessionPlatform = (sessionId, platformId, selected) => {
   });
 };
 
-/** Ends the room for both phones. No screen calls it yet; #36 will. */
+/** Ends the room for both phones. */
 export const disbandSession = async (sessionId) => {
   await updateDoc(doc(db, 'sessions', sessionId), {
     isDisbanded: true,

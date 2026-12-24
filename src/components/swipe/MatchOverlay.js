@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BackHandler, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import Animated, {
@@ -18,6 +18,7 @@ import { Colors } from '../../constants/Colors';
 import { paletteOf } from '../../constants/filmPalette';
 import { SCREEN_MARGIN } from '../../constants/layout';
 import { riseIn, Springs, stepOut } from '../../constants/motion';
+import { useBackButton } from '../../hooks/useBackButton';
 import { useI18n } from '../../hooks/useI18n';
 import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
@@ -111,13 +112,7 @@ export function MatchOverlay({ movie, isHost, onContinue, onWatch }) {
   }, []);
 
   // Android's back button closes the match instead of leaving the room.
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      onContinue();
-      return true;
-    });
-    return () => subscription.remove();
-  }, [onContinue]);
+  useBackButton(onContinue);
 
   const floodStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, flood.get() * 5),

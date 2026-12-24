@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AlertStrip } from '../components/common/AlertStrip';
 import { AppButton } from '../components/common/AppButton';
@@ -18,6 +18,7 @@ import { RoomHeader } from '../components/room/RoomHeader';
 import { FilmPalettes } from '../constants/Colors';
 import { SCREEN_MARGIN } from '../constants/layout';
 import { stepIn, stepOut } from '../constants/motion';
+import { useBackButton } from '../hooks/useBackButton';
 import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { getCurrentUserId } from '../services/authService';
@@ -41,7 +42,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   const { t, locale } = useI18n();
   const { sessionId } = useSessionParams();
   const userId = getCurrentUserId();
-  const { session } = useLiveSession(navigation, sessionId);
+  const { session, leave } = useLiveSession(navigation, sessionId);
   const generation = useAiGeneration({ session, sessionId, userId, locale });
   const { scrollViewRef, onScroll, onFieldFocus } = useKeyboardScroll();
 
@@ -90,21 +91,16 @@ export default function AiCurationQuestionsScreen({ navigation }) {
     (currentStep === 1 && !answers.taste);
   const isHost = session?.hostId === userId;
 
-  // Android's back button goes back one question, like the arrow, instead of leaving the room.
-  const canGoBack = !answered && currentStep > 0;
-  useEffect(() => {
-    if (!canGoBack) return undefined;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setCurrentStep(previousStep);
-      return true;
-    });
-    return () => subscription.remove();
-  }, [canGoBack]);
+  const goBack = () => {
+    if (!answered && currentStep > 0) setCurrentStep(previousStep);
+    else leave();
+  };
+  useBackButton(goBack);
 
   if (answered) {
     return (
       <Room palette={FilmPalettes.scifi}>
-        <RoomHeader leavesRoom onBack={() => navigation.popToTop()}>
+        <RoomHeader leavesRoom onBack={goBack}>
           <People isHost={isHost} />
         </RoomHeader>
         {switchErrorKey ? <AlertStrip message={t(switchErrorKey)} style={styles.error} /> : null}
@@ -121,7 +117,6 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   }
 
   const Step = STEPS[currentStep];
-  const goBack = () => (canGoBack ? setCurrentStep(previousStep) : navigation.popToTop());
 
   return (
     <Room>

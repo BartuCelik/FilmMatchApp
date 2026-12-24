@@ -1,5 +1,5 @@
 import React from 'react';
-import { BackHandler } from 'react-native';
+import { Alert, BackHandler } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import AiCurationQuestionsScreen from '../src/screens/AiCurationQuestionsScreen';
@@ -270,38 +270,38 @@ it('keeps the answers when going back a question', async () => {
 
 describe("Android's back button", () => {
   const t = STRINGS.tr;
-  const handlers = new Set();
-  let spy;
+  let goBack;
   beforeEach(() => {
-    handlers.clear();
-    spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
-      handlers.add(handler);
-      return { remove: () => handlers.delete(handler) };
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      goBack = handler;
+      return { remove: () => {} };
     });
   });
-  afterEach(() => spy.mockRestore());
+  afterEach(() => jest.restoreAllMocks());
 
-  it('goes back one question, and leaves only from the first', async () => {
+  it('goes back one question, and asks about leaving only on the first', async () => {
     await openAs('host');
-    expect(handlers.size).toBe(0);
     await press(t.curation_vibe_laughter);
     await press(t.curation_next);
-    const [goBack] = handlers;
 
     // Two quick presses, before the first one has been rendered.
     await act(async () => {
       expect(goBack()).toBe(true);
       goBack();
     });
-
     expect(choice(t.curation_vibe_laughter)).toBeChecked();
-    expect(handlers.size).toBe(0);
+    expect(Alert.alert).not.toHaveBeenCalled();
+
+    await act(async () => goBack());
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves once the questions are answered', async () => {
+  it('asks about leaving once the questions are answered', async () => {
     await answerIn('tr');
+    await act(async () => goBack());
 
-    expect(handlers.size).toBe(0);
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
   });
 });
 
