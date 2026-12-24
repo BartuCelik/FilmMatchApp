@@ -27,6 +27,9 @@ import { useSessionParams } from '../store/sessionStore';
 
 const STEPS = [VibeStep, TasteStep, FavoriteFilmStep, RedLinesStep];
 
+/** Two quick presses can arrive before the next render, so this stops at the first question. */
+const previousStep = (step) => Math.max(0, step - 1);
+
 /** Where the room goes next: another mode once AI mode was left, 'ai' once its pool is ready. */
 function swipeModeOf(session) {
   if (!session || session.sessionStatus === 'completed') return null;
@@ -92,7 +95,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   useEffect(() => {
     if (!canGoBack) return undefined;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setCurrentStep((s) => s - 1);
+      setCurrentStep(previousStep);
       return true;
     });
     return () => subscription.remove();
@@ -118,7 +121,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   }
 
   const Step = STEPS[currentStep];
-  const goBack = () => (canGoBack ? setCurrentStep((s) => s - 1) : navigation.popToTop());
+  const goBack = () => (canGoBack ? setCurrentStep(previousStep) : navigation.popToTop());
 
   return (
     <Room>

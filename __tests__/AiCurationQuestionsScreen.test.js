@@ -268,23 +268,41 @@ it('keeps the answers when going back a question', async () => {
   expect(choice(t.curation_vibe_laughter)).toBeChecked();
 });
 
-it("goes back one question with Android's back button, and leaves only from the first", async () => {
+describe("Android's back button", () => {
   const t = STRINGS.tr;
   const handlers = new Set();
-  const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
-    handlers.add(handler);
-    return { remove: () => handlers.delete(handler) };
+  let spy;
+  beforeEach(() => {
+    handlers.clear();
+    spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      handlers.add(handler);
+      return { remove: () => handlers.delete(handler) };
+    });
   });
-  await openAs('host');
-  expect(handlers.size).toBe(0);
-  await press(t.curation_vibe_laughter);
-  await press(t.curation_next);
+  afterEach(() => spy.mockRestore());
 
-  await act(async () => [...handlers].forEach((handler) => expect(handler()).toBe(true)));
+  it('goes back one question, and leaves only from the first', async () => {
+    await openAs('host');
+    expect(handlers.size).toBe(0);
+    await press(t.curation_vibe_laughter);
+    await press(t.curation_next);
+    const [goBack] = handlers;
 
-  expect(choice(t.curation_vibe_laughter)).toBeChecked();
-  expect(handlers.size).toBe(0);
-  spy.mockRestore();
+    // Two quick presses, before the first one has been rendered.
+    await act(async () => {
+      expect(goBack()).toBe(true);
+      goBack();
+    });
+
+    expect(choice(t.curation_vibe_laughter)).toBeChecked();
+    expect(handlers.size).toBe(0);
+  });
+
+  it('leaves once the questions are answered', async () => {
+    await answerIn('tr');
+
+    expect(handlers.size).toBe(0);
+  });
 });
 
 it('keeps the answers when they could not be saved, so they can be sent again', async () => {
