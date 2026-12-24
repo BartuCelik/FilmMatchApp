@@ -195,3 +195,14 @@ test('listening to a room survives its deletion by TTL', async () => {
     }),
   );
 });
+
+test('either participant edits the shared platforms, as a short list', async () => {
+  await active();
+  await assertSucceeds(updateDoc(room('host'), { platforms: arrayUnion(8) }));
+  await assertSucceeds(updateDoc(room('guest'), { platforms: arrayUnion(337) }));
+  await assertFails(updateDoc(room('other'), { platforms: [] }));
+  await assertFails(updateDoc(room('host'), { platforms: 'netflix' }));
+  await assertFails(
+    updateDoc(room('host'), { platforms: Array.from({ length: 21 }, (_, i) => i) }),
+  );
+});

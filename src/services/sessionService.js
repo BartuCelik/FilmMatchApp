@@ -4,6 +4,7 @@ import {
   doc,
   onSnapshot,
   updateDoc,
+  arrayRemove,
   arrayUnion,
   serverTimestamp,
   query,
@@ -103,6 +104,20 @@ export const setSessionSelectedMode = (sessionId, selectedMode) => {
     const canLeaveAi = data.selectedMode === 'ai' && isAiGenerationStopped(data);
     if (data.selectedMode && !canLeaveAi) return;
     tx.update(ref, { selectedMode });
+  });
+};
+
+/**
+ * Both people edit one shared choice of platforms (TMDB provider ids). Once a mode is chosen the
+ * list must not change any more; a transaction also fails offline instead of arriving later.
+ */
+export const setSessionPlatform = (sessionId, platformId, selected) => {
+  const ref = doc(db, 'sessions', sessionId);
+  return runTransaction(db, async (tx) => {
+    const data = (await tx.get(ref)).data();
+    if (!data) throw new Error('Session not found');
+    if (data.selectedMode) return;
+    tx.update(ref, { platforms: selected ? arrayUnion(platformId) : arrayRemove(platformId) });
   });
 };
 

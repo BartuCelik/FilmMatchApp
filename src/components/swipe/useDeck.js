@@ -2,26 +2,28 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchDeck } from '../../services/tmdbService';
 
 /** The films to swipe: the room's own pool in AI mode, a TMDB list in the other modes. */
-export function useDeck({ sessionId, mode, locale, moviePool }) {
+export function useDeck({ ready, sessionId, mode, locale, platforms, moviePool }) {
   const isAiMode = mode === 'ai';
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
-  const requestKey = `${sessionId}-${mode}-${locale}-${attempt}`;
+  // Room updates replace the array; sorted, the same choice always gives the same request.
+  const platformKey = [...(platforms ?? [])].sort().join();
+  const requestKey = `${sessionId}-${mode}-${locale}-${platformKey}-${attempt}`;
 
   useEffect(() => {
-    if (isAiMode) return undefined;
+    if (isAiMode || !ready) return undefined;
     let cancelled = false;
     const finish = (outcome) => {
       if (!cancelled) setResult({ requestKey, ...outcome });
     };
-    fetchDeck(mode, locale, sessionId).then(
+    fetchDeck(mode, locale, sessionId, platformKey ? platformKey.split(',') : []).then(
       (items) => finish({ items }),
       () => finish({ failed: true }),
     );
     return () => {
       cancelled = true;
     };
-  }, [isAiMode, mode, locale, sessionId, requestKey]);
+  }, [isAiMode, ready, mode, locale, sessionId, platformKey, requestKey]);
 
   // A result of an earlier request counts as still loading.
   const current = result?.requestKey === requestKey ? result : null;

@@ -148,6 +148,12 @@ it('can be finished without any red lines', async () => {
   expect(screen.getByText(STRINGS.tr.curation_partner_waiting)).toBeTruthy();
 });
 
+it('follows the room to any other mode', async () => {
+  await openAs('host', { selectedMode: 'cinema' });
+
+  expect(navigation.replace).toHaveBeenCalledWith('Match');
+});
+
 it('offers only choices that work after a failed generation', async () => {
   await openAs('host', {
     aiStatus: 'error',

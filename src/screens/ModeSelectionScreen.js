@@ -14,16 +14,18 @@ import { SurfaceCard } from '../components/common/SurfaceCard';
 import { WedgeBackground } from '../components/common/WedgeBackground';
 import { getAvatarEmoji } from '../constants/avatars';
 import { Colors } from '../constants/Colors';
+import { PLATFORMS } from '../constants/platforms';
 import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { errorKey } from '../services/errors';
-import { setSessionSelectedMode } from '../services/sessionService';
+import { setSessionPlatform, setSessionSelectedMode } from '../services/sessionService';
 import { setSessionParams, useSessionParams } from '../store/sessionStore';
 
 const MODE_OPTIONS = [
   { key: 'ai', icon: '🍿', titleKey: 'mode_ai_title', subtitleKey: 'mode_ai_subtitle' },
   { key: 'movie', icon: '🎬', titleKey: 'mode_movie_title', subtitleKey: 'mode_movie_subtitle' },
   { key: 'tv', icon: '📺', titleKey: 'mode_tv_title', subtitleKey: 'mode_tv_subtitle' },
+  { key: 'cinema', icon: '🎟️', titleKey: 'mode_cinema_title', subtitleKey: 'mode_cinema_subtitle' },
 ];
 
 export default function ModeSelectionScreen({ navigation }) {
@@ -51,6 +53,16 @@ export default function ModeSelectionScreen({ navigation }) {
       await setSessionSelectedMode(sessionId, modeKey);
     } catch (e) {
       setSyncError(t(errorKey(e, 'mode_save_failed')));
+    }
+  };
+
+  const chosenPlatforms = session?.platforms ?? [];
+  const togglePlatform = async (id) => {
+    setSyncError('');
+    try {
+      await setSessionPlatform(sessionId, id, !chosenPlatforms.includes(id));
+    } catch {
+      setSyncError(t('mode_platforms_failed'));
     }
   };
 
@@ -97,6 +109,36 @@ export default function ModeSelectionScreen({ navigation }) {
               {code}
             </AppText>
           ) : null}
+
+          <AppText variant="bodyStrong" style={styles.platformsTitle}>
+            {t('mode_platforms_title')}
+          </AppText>
+          <AppText variant="caption" style={styles.platformsHint}>
+            {t('mode_platforms_hint')}
+          </AppText>
+          <View style={styles.platforms}>
+            {PLATFORMS.map(({ id, name }) => {
+              const chosen = chosenPlatforms.includes(id);
+              return (
+                <TouchableOpacity
+                  key={id}
+                  style={[styles.platform, chosen && styles.platformChosen]}
+                  onPress={() => togglePlatform(id)}
+                  disabled={!session}
+                  activeOpacity={0.85}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: chosen }}
+                >
+                  <AppText
+                    variant="caption"
+                    style={[styles.platformText, chosen && styles.platformTextChosen]}
+                  >
+                    {name}
+                  </AppText>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
           {syncError ? (
             <AppText variant="error" style={styles.errorText}>
@@ -216,8 +258,40 @@ const styles = StyleSheet.create({
   errorText: {
     marginTop: 12,
   },
+  platformsTitle: {
+    marginTop: 24,
+    color: Colors.textPrimary,
+  },
+  platformsHint: {
+    marginTop: 4,
+    color: Colors.textMuted,
+  },
+  platforms: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 12,
+  },
+  platform: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface2,
+  },
+  platformChosen: {
+    borderColor: Colors.accent,
+    backgroundColor: Colors.accentDeep,
+  },
+  platformText: {
+    color: Colors.textSecondary,
+  },
+  platformTextChosen: {
+    color: Colors.textPrimary,
+  },
   options: {
-    marginTop: 36,
+    marginTop: 24,
     gap: 14,
   },
   modeCard: {

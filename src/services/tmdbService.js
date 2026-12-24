@@ -10,6 +10,9 @@ const SMALL_IMAGE_BASE_URL =
 const WATCH_REGION = 'TR';
 const MIN_VOTES = 200;
 const DECK_PAGES = 5;
+const PAGE_SIZE = 20;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const CINEMA_RUN_DAYS = 45;
 const MAX_SEARCH_RESULTS = 4;
 const MAX_CAST = 6;
 const TMDB_LANGUAGES = {
@@ -58,26 +61,50 @@ const fillOverviews = async (results, fetchEnglish) => {
   }
 };
 
-/** Released titles that can be watched at home. Both phones get the same ones, so votes match. */
-export const fetchDeck = async (mode, locale, sessionId) => {
+const isoDate = (daysAgo = 0) => new Date(Date.now() - daysAgo * DAY_MS).toISOString().slice(0, 10);
+
+/** Released titles that can be watched at home, on one of the platforms if any are chosen. */
+const homeFilters = (type, platforms) => ({
+  'vote_count.gte': MIN_VOTES,
+  watch_region: WATCH_REGION,
+  with_watch_monetization_types: 'flatrate|free|ads|rent|buy',
+  ...(platforms.length > 0 ? { with_watch_providers: platforms.join('|') } : {}),
+  [type === 'tv' ? 'first_air_date.lte' : 'primary_release_date.lte']: isoDate(),
+});
+
+/** New films that opened in cinemas here lately; TMDB does not know when a run ends. */
+const cinemaFilters = () => ({
+  region: WATCH_REGION,
+  with_release_type: '2|3',
+  'release_date.gte': isoDate(CINEMA_RUN_DAYS),
+  'release_date.lte': isoDate(),
+  'primary_release_date.gte': isoDate(365),
+});
+
+/** The titles to swipe. Both phones of a room get the same ones, so votes match. */
+export const fetchDeck = async (mode, locale, sessionId, platforms = []) => {
   try {
     if (!API_KEY) throw new Error('EXPO_PUBLIC_TMDB_API_KEY is not set');
     const type = mode === 'tv' ? 'tv' : 'movie';
     const language = TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr;
-    const fetchIn = (lang) =>
+    const filters = mode === 'cinema' ? cinemaFilters() : homeFilters(type, platforms);
+    const fetchPage = (page, lang = language) =>
       request(`/discover/${type}`, {
         language: lang,
-        page: pageForRoom(sessionId),
+        page,
         sort_by: 'popularity.desc',
-        'vote_count.gte': MIN_VOTES,
-        watch_region: WATCH_REGION,
-        with_watch_monetization_types: 'flatrate|free|ads|rent|buy',
-        [type === 'tv' ? 'first_air_date.lte' : 'primary_release_date.lte']: new Date()
-          .toISOString()
-          .slice(0, 10),
+        ...filters,
       });
-    const { results } = await fetchIn(language);
-    const items = await fillOverviews(results, () => fetchIn(TMDB_LANGUAGES.en));
+
+    let page = mode === 'cinema' ? 1 : pageForRoom(sessionId);
+    let response = await fetchPage(page);
+    // A small platform can have fewer full pages than the room's number.
+    const fullPages = Math.max(1, Math.floor(response.total_results / PAGE_SIZE));
+    if (page > fullPages) {
+      page = ((page - 1) % fullPages) + 1;
+      response = await fetchPage(page);
+    }
+    const items = await fillOverviews(response.results, () => fetchPage(page, TMDB_LANGUAGES.en));
     return items.map((item) => toItem(item, type));
   } catch (error) {
     throw new AppError('content_load_failed', error);
