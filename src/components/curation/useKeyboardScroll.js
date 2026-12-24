@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { Dimensions, Keyboard, Platform } from 'react-native';
 
+/** Lets the keyboard and the layout settle first. */
+const SCROLL_DELAY_MS = Platform.OS === 'ios' ? 90 : 160;
+/** Used until the keyboard has reported its real height. */
+const ASSUMED_KEYBOARD_HEIGHT = 300;
+const KEYBOARD_GAP = 8;
+/** The button below the questions stays above the keyboard too. */
+const BUTTON_SPACE = 96;
+/** Rounding of the measured position; not worth a scroll. */
+const TOLERANCE = 2;
+
 /** Scrolls the focused text field above the keyboard. */
 export function useKeyboardScroll() {
   const scrollViewRef = useRef(null);
@@ -11,26 +21,22 @@ export function useKeyboardScroll() {
 
   const scheduleScroll = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(
-      () => {
-        timerRef.current = null;
-        const field = activeFieldRef.current?.current;
-        if (!field || !scrollViewRef.current) return;
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      const field = activeFieldRef.current?.current;
+      if (!field || !scrollViewRef.current) return;
 
-        const keyboardHeight = keyboardHeightRef.current > 0 ? keyboardHeightRef.current : 300;
-        const visibleBottom = Dimensions.get('window').height - keyboardHeight - 8;
-        // The button below the questions stays above the keyboard too.
-        const marginAboveKeyboard = 96;
+      const keyboardHeight = keyboardHeightRef.current || ASSUMED_KEYBOARD_HEIGHT;
+      const visibleBottom =
+        Dimensions.get('window').height - keyboardHeight - KEYBOARD_GAP - BUTTON_SPACE;
 
-        field.measureInWindow((_x, y, _width, height) => {
-          const overflow = y + height - (visibleBottom - marginAboveKeyboard);
-          if (overflow <= 2) return;
-          const nextY = Math.max(0, scrollYRef.current + overflow);
-          scrollViewRef.current?.scrollTo({ y: nextY, animated: true });
-        });
-      },
-      Platform.OS === 'ios' ? 90 : 160,
-    );
+      field.measureInWindow((_x, y, _width, height) => {
+        const overflow = y + height - visibleBottom;
+        if (overflow <= TOLERANCE) return;
+        const nextY = Math.max(0, scrollYRef.current + overflow);
+        scrollViewRef.current?.scrollTo({ y: nextY, animated: true });
+      });
+    }, SCROLL_DELAY_MS);
   }, []);
 
   useEffect(() => {
@@ -55,8 +61,8 @@ export function useKeyboardScroll() {
   }, []);
 
   const onFieldFocus = useCallback(
-    (inputRef) => {
-      activeFieldRef.current = inputRef;
+    (fieldRef) => {
+      activeFieldRef.current = fieldRef;
       scheduleScroll();
     },
     [scheduleScroll],
