@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import { useLiveSession } from '../src/hooks/useLiveSession';
 import { getSessionParams, setSessionParams } from '../src/store/sessionStore';
+import { signInAs } from '../test-utils/fakeAuth';
 import { fakeFirestore } from '../test-utils/fakeFirestore';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -24,6 +25,7 @@ const openRoom = async (sessionId = 'room') => {
 
 beforeEach(() => {
   fakeFirestore.reset();
+  signInAs('me');
   jest.clearAllMocks();
   setSessionParams({ sessionId: 'room' });
 });
@@ -75,7 +77,7 @@ it.each([
   ['is deleted', 'missing', () => fakeFirestore.remove('sessions/room')],
   ['cannot be read any more', 'missing', () => fakeFirestore.failListeners()],
 ])('leaves the room once when it %s', async (_case, reason, endRoom) => {
-  fakeFirestore.write('sessions/room', { sessionStatus: 'active' });
+  fakeFirestore.write('sessions/room', { hostId: 'me', sessionStatus: 'active' });
   await openRoom();
   await act(async () => endRoom());
   await act(async () => fakeFirestore.write('sessions/room', { sessionStatus: 'completed' }));
@@ -84,6 +86,18 @@ it.each([
   expect(navigation.dispatch).toHaveBeenCalledTimes(1);
   expect(navigation.dispatch.mock.calls[0][0]).toMatchObject({
     type: 'RESET',
-    payload: { index: 1, routes: [{ name: 'Home' }, { name: 'RoomEnded', params: { reason } }] },
+    payload: {
+      index: 1,
+      routes: [{ name: 'Home' }, { name: 'RoomEnded', params: { reason, isHost: true } }],
+    },
   });
+});
+
+it('tells the guest apart from the host when the room ends', async () => {
+  fakeFirestore.write('sessions/room', { hostId: 'partner', sessionStatus: 'active' });
+  await openRoom();
+  await act(async () => fakeFirestore.remove('sessions/room'));
+
+  const [, ended] = navigation.dispatch.mock.calls[0][0].payload.routes;
+  expect(ended.params).toEqual({ reason: 'missing', isHost: false });
 });

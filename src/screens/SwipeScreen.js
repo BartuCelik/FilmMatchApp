@@ -144,25 +144,28 @@ export default function SwipeScreen({ navigation }) {
 
   return (
     <View style={styles.screen}>
-      <Room
-        light={
-          <DeckLight movies={movies} currentIndex={currentIndex} depth={depth} dimmed={offline} />
-        }
-      >
-        <RoomHeader
-          icon="close"
-          backLabel={t('room_leave')}
-          onBack={leave}
-          title={swiping ? `${Math.min(currentIndex + 1, movies.length)} / ${movies.length}` : ''}
+      {/* Android's screen reader would otherwise still reach the deck behind the match. */}
+      <View style={styles.screen} aria-hidden={Boolean(newMatch)}>
+        <Room
+          light={
+            <DeckLight movies={movies} currentIndex={currentIndex} depth={depth} dimmed={offline} />
+          }
         >
-          {session ? <People isHost={isHost} /> : null}
-        </RoomHeader>
-        <View style={styles.content}>
-          {offline ? <AlertStrip message={t('swipe_offline')} style={styles.offline} /> : null}
-          {renderContent()}
-          {toastText ? <AlertStrip message={toastText} style={styles.toast} /> : null}
-        </View>
-      </Room>
+          <RoomHeader
+            icon="close"
+            backLabel={t('room_leave')}
+            onBack={leave}
+            title={swiping ? `${Math.min(currentIndex + 1, movies.length)} / ${movies.length}` : ''}
+          >
+            {session ? <People isHost={isHost} /> : null}
+          </RoomHeader>
+          <View style={styles.content}>
+            {offline ? <AlertStrip message={t('swipe_offline')} style={styles.offline} /> : null}
+            {renderContent()}
+            {toastText ? <AlertStrip message={toastText} style={styles.toast} /> : null}
+          </View>
+        </Room>
+      </View>
       {newMatch ? (
         <MatchOverlay
           key={newMatch.id}

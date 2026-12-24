@@ -44,7 +44,7 @@ export function MatchList({ movies, partnerDone, onContinue, onLeave }) {
         <AppText variant="title" accessibilityRole="header">
           {t('swipe_results_title')}
         </AppText>
-        {movies.length === 0 ? <AppText>{t('swipe_results_empty')}</AppText> : null}
+        {movies.length === 0 && partnerDone ? <AppText>{t('swipe_results_empty')}</AppText> : null}
         {!partnerDone ? <AppText>{t('swipe_partner_still')}</AppText> : null}
         {movies.map((movie) => (
           <MatchRow key={movie.id} movie={movie} />

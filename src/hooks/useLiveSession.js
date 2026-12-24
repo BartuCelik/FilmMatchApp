@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { CommonActions } from '@react-navigation/native';
+import { getCurrentUserId } from '../services/authService';
 import { subscribeToSession } from '../services/sessionService';
 import { clearSessionParams } from '../store/sessionStore';
 
@@ -7,12 +8,12 @@ import { clearSessionParams } from '../store/sessionStore';
 export function useLiveSession(navigation, sessionId) {
   const [snapshot, setSnapshot] = useState(null);
 
-  const leaveRoom = useEffectEvent((reason) => {
+  const leaveRoom = useEffectEvent((params) => {
     clearSessionParams();
     navigation.dispatch(
       CommonActions.reset({
         index: 1,
-        routes: [{ name: 'Home' }, { name: 'RoomEnded', params: { reason } }],
+        routes: [{ name: 'Home' }, { name: 'RoomEnded', params }],
       }),
     );
   });
@@ -20,16 +21,18 @@ export function useLiveSession(navigation, sessionId) {
   useEffect(() => {
     if (!sessionId) return undefined;
     let ended = false;
+    let hostId;
     const end = (reason) => {
       if (ended) return;
       ended = true;
-      leaveRoom(reason);
+      leaveRoom({ reason, isHost: hostId === getCurrentUserId() });
     };
     return subscribeToSession(
       sessionId,
       (session) => {
         if (ended) return;
         setSnapshot({ sessionId, session });
+        hostId = session?.hostId ?? hostId;
         if (!session) end('missing');
         else if (session.isDisbanded || session.sessionStatus === 'completed') end('ended');
       },

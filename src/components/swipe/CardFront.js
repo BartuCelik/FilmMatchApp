@@ -39,7 +39,7 @@ export function CardFront({ movie, meta, paper, width, height, stubStyle, onPres
         >
           {movie.title}
         </AppText>
-        <AppText variant="strong" style={styles.meta} numberOfLines={1}>
+        <AppText variant="strong" style={styles.meta} numberOfLines={1} maxFontSizeMultiplier={1.1}>
           {meta}
         </AppText>
       </Animated.View>

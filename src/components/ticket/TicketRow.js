@@ -61,7 +61,9 @@ export function TicketRow({
             </AppText>
           ) : null}
         </View>
-        {selected ? <Ionicons name="checkmark-sharp" size={22} color={color} /> : null}
+        {selected ? (
+          <Ionicons name="checkmark-sharp" size={18} color={color} style={styles.check} />
+        ) : null}
         {withArrow ? (
           <View style={styles.arrow}>
             {size ? (
@@ -82,11 +84,12 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
     paddingVertical: 10,
-    paddingHorizontal: 24,
+    paddingHorizontal: 18,
   },
   rowWithArrow: { paddingRight: ARROW_STUB + 16 },
+  // In the corner, so choosing a ticket does not wrap its words again.
+  check: { position: 'absolute', top: 6, right: 8 },
   words: { flex: 1 },
   hint: { marginTop: 5, fontSize: 16, lineHeight: 21 },
   arrow: {

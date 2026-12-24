@@ -22,7 +22,7 @@ const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
-const navigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+const navigation = { navigate: jest.fn(), replace: jest.fn(), reset: jest.fn(), goBack: jest.fn() };
 const t = STRINGS.tr;
 
 const open = async (element) => {
@@ -104,7 +104,9 @@ it('joins the room with its code and moves to the mode selection', async () => {
     sessionStatus: 'active',
   });
   expect(getSessionParams()).toMatchObject({ sessionId, code: sessionCode });
-  expect(navigation.navigate.mock.calls.map(([name]) => name)).toEqual(['ModeSelection']);
+  expect(navigation.reset.mock.calls).toEqual([
+    [{ index: 1, routes: [{ name: 'Home' }, { name: 'ModeSelection' }] }],
+  ]);
 });
 
 it('shows an error and stays when the code is wrong', async () => {

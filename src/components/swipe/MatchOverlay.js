@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BackHandler, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -27,6 +27,7 @@ import { useFilmDetails } from './useFilmDetails';
 /** The voted card is still leaving when the match arrives. */
 const START_MS = 330;
 const HALVES_MS = START_MS + 360;
+const BUTTONS_MS = START_MS + 870;
 const TICKET = { width: 300, height: 420 };
 /** Title, film name and buttons around the ticket. */
 const WORDS_HEIGHT = 330;
@@ -107,6 +108,13 @@ export function MatchOverlay({ movie, isHost, onContinue, onWatch }) {
       ),
     );
   }, [burst, flood, halo, reduceMotion, shake, together]);
+
+  // The buttons appear where the vote buttons were, and Android lets invisible views be pressed.
+  const [buttonsShown, setButtonsShown] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setButtonsShown(true), BUTTONS_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Android's back button closes the match instead of leaving the room.
   useEffect(() => {
@@ -209,7 +217,11 @@ export function MatchOverlay({ movie, isHost, onContinue, onWatch }) {
             {meta}
           </AppText>
         </Animated.View>
-        <Animated.View style={styles.buttons} entering={riseIn(START_MS + 870)}>
+        <Animated.View
+          style={styles.buttons}
+          entering={riseIn(BUTTONS_MS)}
+          pointerEvents={buttonsShown ? 'auto' : 'none'}
+        >
           <AppButton
             title={t('swipe_keep_swiping')}
             variant="secondary"

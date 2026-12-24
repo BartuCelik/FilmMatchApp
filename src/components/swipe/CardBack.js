@@ -71,7 +71,7 @@ export function CardBack({ movie, details, paper, width, height, ownSource, onPr
         </Pressable>
       </ScrollView>
       <Pressable
-        style={[styles.flip]}
+        style={styles.flip}
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={t('swipe_flip')}
@@ -87,7 +87,12 @@ export function CardBack({ movie, details, paper, width, height, ownSource, onPr
             <View style={styles.providers}>
               {providers.slice(0, MAX_PROVIDERS).map((name) => (
                 <View key={name} style={styles.provider}>
-                  <AppText variant="strong" style={styles.providerName} numberOfLines={1}>
+                  <AppText
+                    variant="strong"
+                    style={styles.providerName}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.3}
+                  >
                     {name}
                   </AppText>
                 </View>
@@ -99,7 +104,7 @@ export function CardBack({ movie, details, paper, width, height, ownSource, onPr
               ) : null}
             </View>
             {/* TMDB requires naming JustWatch wherever its provider data is shown (#38). */}
-            <AppText variant="caption" style={styles.source}>
+            <AppText variant="caption" style={styles.source} maxFontSizeMultiplier={1.3}>
               {t('swipe_source')}
             </AppText>
           </>

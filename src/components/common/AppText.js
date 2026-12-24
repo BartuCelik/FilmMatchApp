@@ -17,7 +17,12 @@ const VARIANTS = StyleSheet.create({
 /** @param {'display'|'title'|'question'|'body'|'strong'|'button'|'caption'|'ticket'} variant */
 export function AppText({ variant = 'body', style, children, ...rest }) {
   return (
-    <Text style={[styles.text, VARIANTS[variant], style]} {...rest}>
+    // Tickets have a fixed height, so their lettering grows only a little with the system setting.
+    <Text
+      maxFontSizeMultiplier={variant === 'ticket' ? 1.1 : undefined}
+      style={[styles.text, VARIANTS[variant], style]}
+      {...rest}
+    >
       {children}
     </Text>
   );

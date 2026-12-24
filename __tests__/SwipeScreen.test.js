@@ -85,6 +85,12 @@ const drag = async (id, x) => {
   await act(async () => jest.advanceTimersByTime(500));
 };
 
+/** Presses a button of the match, once the ticket has come together and the buttons are shown. */
+const pressInMatch = async (name) => {
+  await act(async () => jest.advanceTimersByTime(1500));
+  await fireEvent.press(screen.getByRole('button', { name }));
+};
+
 /** Taps the card and waits until it has turned over. */
 const flipCard = async () => {
   await fireEvent.press(screen.getByText('Heat'));
@@ -252,7 +258,7 @@ it('lists the matches at the end of the deck', async () => {
   expect(screen.queryByText(t.swipe_results_title)).toBeNull();
 
   await vote(t.swipe_like);
-  await fireEvent.press(screen.getByRole('button', { name: t.swipe_keep_swiping }));
+  await pressInMatch(t.swipe_keep_swiping);
   await vote(t.swipe_dislike);
 
   expect(screen.getByText(t.swipe_results_title)).toBeTruthy();
@@ -267,10 +273,10 @@ it('opens the list from a match and leads back to the same film', async () => {
   fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like' } });
   await openRoom();
   await vote(t.swipe_like);
-  await fireEvent.press(screen.getByRole('button', { name: t.swipe_watch }));
+  await pressInMatch(t.swipe_watch);
   expect(screen.getByText(t.swipe_results_title)).toBeTruthy();
 
-  await fireEvent.press(screen.getByRole('button', { name: t.swipe_keep_swiping }));
+  await pressInMatch(t.swipe_keep_swiping);
   await layOut();
   await vote(t.swipe_dislike);
 
@@ -371,7 +377,7 @@ it('shows a placeholder for a film without a poster, on the card and in the resu
   expect(screen.getByRole('image', { name: 'Heat' })).toBeTruthy();
 
   await vote(t.swipe_like);
-  await fireEvent.press(screen.getByRole('button', { name: t.swipe_keep_swiping }));
+  await pressInMatch(t.swipe_keep_swiping);
   expect(screen.getByText(t.swipe_results_title)).toBeTruthy();
   expect(screen.getByRole('image', { name: 'Heat' })).toBeTruthy();
 });
@@ -394,4 +400,15 @@ it('says that the connection is lost until it is back', async () => {
 
   await act(async () => fakeFirestore.setOffline(false));
   expect(screen.queryByText(t.swipe_offline)).toBeNull();
+});
+
+it('ignores a tap on the buttons of a match before they are shown', async () => {
+  fakeFirestore.write('sessions/room/votes/partner', { votes: { heat: 'like' } });
+  await openRoom();
+  await vote(t.swipe_like);
+  await fireEvent.press(screen.getByRole('button', { name: t.swipe_watch }));
+  expect(screen.getByText(t.swipe_match_title)).toBeTruthy();
+
+  await pressInMatch(t.swipe_watch);
+  expect(screen.queryByText(t.swipe_match_title)).toBeNull();
 });

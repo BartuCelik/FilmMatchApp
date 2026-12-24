@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { AlertStrip } from '../components/common/AlertStrip';
 import { AppButton } from '../components/common/AppButton';
 import { AppText } from '../components/common/AppText';
@@ -56,57 +63,57 @@ export default function NameScreen({ navigation, route }) {
   return (
     <Room palette={FilmPalettes.romance}>
       <RoomHeader onBack={() => navigation.goBack()} />
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-      >
-        <AppText variant="title" accessibilityRole="header">
-          {t('name_title')}
-        </AppText>
-        <View style={styles.ticket}>
-          <TicketPaper
-            width={ticketWidth}
-            height={TICKET_HEIGHT}
-            notchY={TEAR_Y}
-            tearY={TEAR_Y}
-            color={Colors.personA}
-          />
-          <AppText variant="strong" style={styles.onTicket}>
-            {t('name_label')}
+      <KeyboardAvoidingView style={styles.screen} behavior="padding">
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <AppText variant="title" accessibilityRole="header">
+            {t('name_title')}
           </AppText>
-          <TextInput
-            style={[styles.name, { fontSize: nameSize }]}
-            value={name}
-            onChangeText={setName}
-            onSubmitEditing={handleContinue}
-            maxLength={MAX_NAME_LENGTH}
-            autoFocus
-            autoCorrect={false}
-            autoComplete="given-name"
-            returnKeyType="next"
-            editable={!creating}
-            selectionColor={Colors.ink}
-            accessibilityLabel={t('name_label')}
+          <View style={styles.ticket}>
+            <TicketPaper
+              width={ticketWidth}
+              height={TICKET_HEIGHT}
+              notchY={TEAR_Y}
+              tearY={TEAR_Y}
+              color={Colors.personA}
+            />
+            <AppText variant="strong" style={styles.onTicket}>
+              {t('name_label')}
+            </AppText>
+            <TextInput
+              style={[styles.name, { fontSize: nameSize }]}
+              value={name}
+              onChangeText={setName}
+              onSubmitEditing={handleContinue}
+              maxLength={MAX_NAME_LENGTH}
+              maxFontSizeMultiplier={1}
+              autoFocus
+              autoCorrect={false}
+              autoComplete="given-name"
+              returnKeyType="next"
+              editable={!creating}
+              selectionColor={Colors.ink}
+              accessibilityLabel={t('name_label')}
+            />
+            <AppText variant="strong" style={[styles.onTicket, styles.hint]}>
+              {t('name_hint')}
+            </AppText>
+          </View>
+          {error ? <AlertStrip message={error} style={styles.error} /> : null}
+          <AppButton
+            title={t('home_continue')}
+            onPress={handleContinue}
+            loading={creating}
+            disabled={!username}
+            style={styles.button}
           />
-          <AppText variant="strong" style={[styles.onTicket, styles.hint]}>
-            {t('name_hint')}
-          </AppText>
-        </View>
-        {error ? <AlertStrip message={error} style={styles.error} /> : null}
-        <AppButton
-          title={t('home_continue')}
-          onPress={handleContinue}
-          loading={creating}
-          disabled={!username}
-          style={styles.button}
-        />
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Room>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   content: { paddingHorizontal: MARGIN, paddingTop: 22, paddingBottom: 24 },
   ticket: { height: TICKET_HEIGHT, marginTop: 28, paddingHorizontal: 24, paddingTop: 24 },
   onTicket: { color: Colors.ink },

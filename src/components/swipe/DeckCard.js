@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -20,8 +20,6 @@ import { useFilmDetails } from './useFilmDetails';
 const VOTE_DISTANCE = 115;
 const SPEED_WEIGHT = 0.16;
 const MIN_LEAVE_SPEED = 500;
-const GONE_X = 640;
-const HIDDEN_X = 560;
 /** The next card has come up most of the way once the top one is dragged this far. */
 const RISE_DISTANCE = 190;
 const RISE = 0.8;
@@ -36,6 +34,10 @@ const tear = { duration: 420, easing: Easing.bezier(0.3, 0.1, 0.6, 1) };
 export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, onSwipe }) {
   const { top, depth, drag } = deck;
   const { width, height } = size;
+  const { width: windowWidth } = useWindowDimensions();
+  // The tilt makes a card wider than it is.
+  const hiddenX = (windowWidth + width) / 2 + 120;
+  const goneX = hiddenX + 80;
   const { paper } = paletteOf(movie);
   const details = useFilmDetails(movie);
   const [flipped, setFlipped] = useState(false);
@@ -43,7 +45,7 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
   const [backDrawn, setBackDrawn] = useState(false);
 
   // Coming back from the list, a card that has left must not fly off again.
-  const x = useSharedValue(exit ? GONE_X : 0);
+  const x = useSharedValue(exit ? goneX : 0);
   const y = useSharedValue(0);
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
@@ -60,7 +62,7 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
     const sign = direction === 'right' ? 1 : -1;
     const velocity = Math.abs(speed) > MIN_LEAVE_SPEED ? speed : sign * MIN_LEAVE_SPEED;
     leaving.set(true);
-    x.set(withSpring(sign * GONE_X, { ...Springs.leave, velocity }));
+    x.set(withSpring(sign * goneX, { ...Springs.leave, velocity }));
     y.set(withSpring(y.get() + 45, Springs.leave));
     if (direction === 'right') torn.set(withTiming(1, tear));
     depth.set(withSpring(position + 1, Springs.next));
@@ -88,7 +90,9 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
     failOffsetY: flipped ? [-12, 12] : undefined,
     testID: `card-${movie.id}`,
     enabled: isTop,
+    // A card that has been voted on ignores a finger that is still on it.
     onBegin: (e) => {
+      if (leaving.get()) return;
       held.set(true);
       cancelAnimation(x);
       cancelAnimation(y);
@@ -97,6 +101,7 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
       side.set(e.y < height / 2 ? 1 : -1);
     },
     onUpdate: (e) => {
+      if (leaving.get()) return;
       const nextX = startX.get() + e.translationX;
       x.set(nextX);
       y.set(startY.get() + e.translationY * 0.4);
@@ -105,6 +110,7 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
     },
     onDeactivate: (e) => {
       held.set(false);
+      if (leaving.get()) return;
       const speed = e.velocityX;
       const aim = x.get() + speed * SPEED_WEIGHT;
       if (e.canceled || Math.abs(aim) <= VOTE_DISTANCE || aim * x.get() <= 0) {
@@ -119,7 +125,7 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
     onFinalize: () => {
       if (!held.get()) return;
       held.set(false);
-      settle(0);
+      if (!leaving.get()) settle(0);
     },
   });
 
@@ -145,7 +151,7 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
     const distance = Math.abs(x.get());
     const degrees = Math.min(distance, 130) * 0.04 + Math.max(0, distance - 130) * 0.012;
     return {
-      opacity: distance >= HIDDEN_X ? 0 : Math.min(1, Math.max(0, 2.6 - behind)),
+      opacity: distance >= hiddenX ? 0 : Math.min(1, Math.max(0, 2.6 - behind)),
       transform: [
         { translateX: x.get() },
         { translateY: y.get() - behind * 30 },

@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppButton } from '../components/common/AppButton';
 import { AppText } from '../components/common/AppText';
 import { Room } from '../components/room/Room';
@@ -10,11 +10,11 @@ import { useI18n } from '../hooks/useI18n';
 /** The partner left ('ended') or the room was deleted ('missing'). Home lies below it. */
 export default function RoomEndedScreen({ navigation, route }) {
   const { t } = useI18n();
-  const { reason } = route.params;
+  const { reason, isHost } = route.params;
   return (
     <Room palette={FilmPalettes.mystery}>
-      <View style={styles.content}>
-        <TornTicket isHost missing="guest" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <TornTicket isHost={isHost} missing={isHost ? 'guest' : 'host'} />
         <AppText variant="title" style={styles.title} accessibilityRole="header">
           {t(`session_${reason}_title`)}
         </AppText>
@@ -30,14 +30,14 @@ export default function RoomEndedScreen({ navigation, route }) {
             onPress={() => navigation.popToTop()}
           />
         </View>
-      </View>
+      </ScrollView>
     </Room>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flex: 1, paddingHorizontal: 22, paddingTop: 80, paddingBottom: 12 },
+  content: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 80, paddingBottom: 12 },
   title: { marginTop: 40, textAlign: 'center' },
   text: { marginTop: 14, marginHorizontal: 20, textAlign: 'center' },
-  buttons: { marginTop: 'auto', gap: 10 },
+  buttons: { marginTop: 'auto', paddingTop: 24, gap: 10 },
 });
