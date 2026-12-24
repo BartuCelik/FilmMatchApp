@@ -97,6 +97,7 @@ export default function SwipeScreen({ navigation }) {
           <MatchList
             movies={matchedMovies}
             partnerDone={partnerDone}
+            partnerAway={partnerAway}
             nextRound={nextRound}
             onContinue={deckDone ? undefined : () => setListOpen(false)}
             onLeave={goHome}

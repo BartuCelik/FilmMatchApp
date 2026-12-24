@@ -491,6 +491,15 @@ describe('a partner who goes quiet', () => {
     expect(screen.queryByText(t.swipe_partner_away)).toBeNull();
   });
 
+  it('is not also said to be swiping still', async () => {
+    await openRoom({ moviePool: [heat] });
+    await vote(t.swipe_like);
+    expect(screen.getByText(t.swipe_partner_still)).toBeTruthy();
+    await pass(90000);
+    expect(screen.getByText(t.swipe_partner_away)).toBeTruthy();
+    expect(screen.queryByText(t.swipe_partner_still)).toBeNull();
+  });
+
   it('is not reported when they have finished the list', async () => {
     await openRoom();
     await partnerGivesSign({ heat: 'like', alien: 'like' });

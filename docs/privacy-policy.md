@@ -15,7 +15,7 @@ FilmMatch, iki kişinin birlikte izleyecekleri filmi seçmesine yardım eden bir
 | Anonim kullanıcı kimliği (rastgele bir kimlik, adınız veya e-postanız değil) | Firebase Authentication (Google) | Oturumda kimin hangi oyu verdiğini ayırt etmek |
 | Oturum bilgileri: oda kodu, katılımcıların anonim kimlikleri, seçtiğiniz avatar, mod ve platformlar, telefonunuzun ayarlarından anlaşılan ülke | Cloud Firestore (Google) | İki telefonu aynı oturumda eşzamanlı tutmak |
 | "Bize Seç" cevaplarınız: ruh hali, film zevkiniz, sevdiğiniz bir film, istemediğiniz temalar ve yazdığınız serbest metin | Cloud Firestore; öneri üretmek için Cloudflare Workers AI'a gönderilir | Size ve partnerinize film önermek |
-| Film oylarınız (beğendim / geçtim) | Cloud Firestore | Karşılıklı beğenileri bulmak |
+| Film oylarınız (beğendim / geçtim) ve telefonunuzun film listesini en son ne zaman gösterdiği | Cloud Firestore | Karşılıklı beğenileri bulmak ve size ulaşılamadığında partnerinize bildirmek |
 | Dil tercihiniz | Yalnızca cihazınızda | Uygulamayı seçtiğiniz dilde göstermek |
 
 Girdiğiniz ad yalnızca cihazınızda kullanılır, sunucularımıza gönderilmez.
