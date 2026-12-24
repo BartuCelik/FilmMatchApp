@@ -2,11 +2,9 @@ import axios from 'axios';
 import { AppError } from './errors';
 
 const API_KEY = process.env.EXPO_PUBLIC_TMDB_API_KEY;
-const BASE_URL = process.env.EXPO_PUBLIC_TMDB_API_URL || 'https://api.themoviedb.org/3';
-const IMAGE_BASE_URL =
-  process.env.EXPO_PUBLIC_TMDB_IMAGE_BASE_URL || 'https://image.tmdb.org/t/p/w500';
-const SMALL_IMAGE_BASE_URL =
-  process.env.EXPO_PUBLIC_TMDB_PROVIDER_LOGO_BASE_URL || 'https://image.tmdb.org/t/p/w92';
+const BASE_URL = 'https://api.themoviedb.org/3';
+const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
+const SMALL_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w92';
 const REQUEST_TIMEOUT_MS = 10000;
 const WATCH_REGION = 'TR';
 const FALLBACK_WATCH_REGION = 'US';
