@@ -95,6 +95,17 @@ describe('generating the AI pool', () => {
     expect(session('room')).toMatchObject({ aiStatus: 'ready', moviePool: pool });
   });
 
+  it('asks for films on the platforms of the room, in its country', async () => {
+    answeredSession({ platforms: [8, 119], region: 'DE' });
+    respondWith(200, { moviePool: pool });
+    await generateAiPool('room', 'host', 'en');
+
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({
+      platforms: '8|119|9',
+      region: 'DE',
+    });
+  });
+
   it('calls the worker once when both devices start at the same time', async () => {
     answeredSession();
     respondWith(200, { moviePool: pool });

@@ -5,7 +5,7 @@ A mobile app that ends the "what should we watch?" argument. Two people join the
 ## How it works
 
 1. **Start or join a session.** No sign-up: one person creates a session and shares a 6-digit code, the other joins with it. Sessions use anonymous Firebase auth.
-2. **Pick a mode.** *Movies* or *Series* pull popular titles you can watch at home from TMDB, on the platforms you choose. *In Cinemas* lists what is showing now. *Pick for Us* ("Bize Seç") builds a pool just for the two of you.
+2. **Pick a mode.** *Movies* or *Series* pull popular titles you can watch at home from TMDB, on the platforms you choose. *In Cinemas* lists what is showing now. *Pick for Us* ("Bize Seç") builds a pool just for the two of you, on the same platforms.
 3. **Answer four questions** (Pick for Us). Mood, how well-known the films should be, a recent favourite and deal-breakers, set by each person separately.
 4. **Get a shared pool.** A Cloudflare Worker running Workers AI (Llama 3.3 70B) picks up to 8 films from both sets of answers: ideally 2 for each person's taste and 4 on common ground. Every pick is looked up on TMDB, so posters, details and streaming providers are real data.
 5. **Swipe.** Each vote is written to Firestore and both phones listen to the session in real time, so a mutual like shows up on both screens as soon as it happens.

@@ -306,3 +306,106 @@ test('a failure of the model after more than 20 seconds is not retried', async (
   assert.equal((await worker.fetch(post(valid), env({ AI }))).status, 502);
   assert.equal(calls, 1);
 });
+
+const onNetflix = { ...valid, platforms: '8', region: 'TR' };
+/** TMDB with `total` films on the platform; each page holds 20. */
+const stubCatalog = (total, requests = [], votes = 5000) => {
+  globalThis.fetch = async (url) => {
+    const { pathname, searchParams } = new URL(url);
+    assert.ok(pathname.endsWith('/discover/movie'), `unexpected request ${pathname}`);
+    requests.push(searchParams);
+    const page = Number(searchParams.get('page'));
+    const start = (page - 1) * 20;
+    const length = Math.min(20, total - start);
+    return Response.json({
+      total_results: total,
+      total_pages: Math.ceil(total / 20),
+      results: Array.from({ length }, (_, i) => ({
+        id: start + i + 1,
+        title: `Yerel ${start + i}`,
+        original_title: `Film ${start + i}`,
+        release_date: `${2000 + i}-01-01`,
+        overview: 'Plot',
+        vote_count: votes,
+      })),
+    });
+  };
+};
+
+test('with platforms the model picks from films on them, and others are dropped', async () => {
+  const requests = [];
+  stubCatalog(200, requests);
+  let signals;
+  const AI = {
+    run: async (_m, { messages }) => {
+      signals = JSON.parse(messages[1].content);
+      const { movies } = picks(6);
+      movies[0].originalTitle = 'Film 0 (2000)';
+      movies.push({ ...movies[1], originalTitle: 'Not On Netflix' });
+      return { response: JSON.stringify({ movies }) };
+    },
+  };
+  const res = await worker.fetch(post(onNetflix), env({ AI }));
+  const { moviePool } = await res.json();
+
+  assert.equal(signals.availableFilms.length, 100);
+  assert.equal(new Set(signals.availableFilms).size, 100);
+  assert.equal(signals.availableFilms[0], 'Film 0 (2000)');
+  assert.deepEqual(moviePool.map(({ tmdbId }) => tmdbId).sort(), [1, 2, 3, 4, 5, 6]);
+  assert.equal(requests[0].get('with_watch_providers'), '8');
+  assert.equal(requests[0].get('watch_region'), 'TR');
+});
+
+test('a platform with few well known films also offers lesser known ones', async () => {
+  const requests = [];
+  stubCatalog(30, requests, 60);
+  const popular = { ...onNetflix, userA: { taste: 'popular' }, userB: { taste: 'popular' } };
+  const res = await worker.fetch(post(popular), env());
+  assert.equal(res.status, 200);
+  assert.deepEqual(
+    requests.map((params) => [params.get('page'), params.get('vote_count.gte')]),
+    [
+      ['1', '1500'],
+      ['1', '50'],
+      ['2', '50'],
+    ],
+  );
+  assert.equal((await res.json()).moviePool.length, 8);
+});
+
+test('platforms or a country in another format are ignored', async () => {
+  okTmdb();
+  for (const wrong of [{ platforms: '8&x=1' }, { region: 'tr' }]) {
+    const res = await worker.fetch(post({ ...onNetflix, ...wrong }), env());
+    assert.equal(res.status, 200);
+  }
+});
+
+test('one failed page of the platform does not lose the others', async () => {
+  stubCatalog(200);
+  const stubbed = globalThis.fetch;
+  globalThis.fetch = (url) =>
+    new URL(url).searchParams.get('page') === '1'
+      ? stubbed(url)
+      : new Response('', { status: 500 });
+  assert.equal((await worker.fetch(post(onNetflix), env())).status, 200);
+});
+
+test('the model is not asked when the platform has too few films', async () => {
+  stubCatalog(3);
+  let calls = 0;
+  const AI = { run: async () => (calls += 1) };
+  assert.equal((await worker.fetch(post(onNetflix), env({ AI }))).status, 502);
+  assert.equal(calls, 0);
+});
+
+test('a viewer who likes popular films gets no little known ones from the platform', async () => {
+  stubCatalog(200, [], 60);
+  const { movies } = picks(8);
+  movies.slice(0, 2).forEach((movie) => (movie.source = 'userA'));
+  const AI = { run: async () => ({ response: JSON.stringify({ movies }) }) };
+  const body = { ...onNetflix, userA: { taste: 'popular' } };
+  const { moviePool } = await (await worker.fetch(post(body), env({ AI }))).json();
+  assert.equal(moviePool.length, 6);
+  assert.ok(moviePool.every(({ source }) => source === 'common'));
+});

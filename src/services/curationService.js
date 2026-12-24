@@ -1,4 +1,6 @@
 import { doc, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { providerFilter } from '../constants/platforms';
+import { DEFAULT_REGION } from './deviceRegion';
 import { db } from './firebaseConfig';
 
 /** Saves one person's answers in a single write. */
@@ -86,6 +88,12 @@ const requestPool = async (session, locale) => {
         userA: session.curationResponses[a],
         userB: session.curationResponses[b],
         locale,
+        ...(session.platforms?.length > 0
+          ? {
+              platforms: providerFilter(session.platforms),
+              region: session.region ?? DEFAULT_REGION,
+            }
+          : {}),
       }),
     });
     if (response.ok) return { moviePool: (await response.json()).moviePool };

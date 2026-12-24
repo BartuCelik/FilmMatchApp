@@ -1,4 +1,5 @@
 import {
+  shuffle,
   curatorSystem,
   LANGUAGES,
   resolveLocale,
@@ -8,11 +9,18 @@ import {
   toPoolItem,
   finalizePool,
   minVotesFor,
+  MIN_POOL_SIZE,
+  MIN_VOTES,
+  pickAvailability,
+  catalogEntry,
+  findInCatalog,
 } from './curation.js';
 
 const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 
 const RETRY_WINDOW_MS = 20000;
+const CATALOG_PAGES = 5;
+const MIN_CATALOG_SIZE = 40;
 
 const messageOf = (error) => String(error?.message ?? error);
 
@@ -41,6 +49,40 @@ async function resolveOnTmdb(env, pick, language) {
     (await searchTmdb(env, pick.originalTitle, pick.year, language)) ??
     (await searchTmdb(env, pick.originalTitle, null, language));
   return movie ? toPoolItem(pick, movie) : null;
+}
+
+/**
+ * Films on the chosen platforms (`widened` if few are well known): the best known ones and some random pages, so that rooms differ.
+ * The model picks from these, because few of the films it thinks of itself are on one platform.
+ */
+async function fetchCatalog(env, { platforms, region }, minVotes, language) {
+  const fetchPage = (page, votes) =>
+    getFromTmdb(env, '/discover/movie', {
+      language,
+      page,
+      sort_by: 'vote_count.desc',
+      'vote_count.gte': votes,
+      watch_region: region,
+      with_watch_monetization_types: 'flatrate|free|ads|rent|buy',
+      with_watch_providers: platforms,
+    });
+  let votes = minVotes;
+  let first = await fetchPage(1, votes);
+  const widened = first.total_results < MIN_CATALOG_SIZE;
+  if (widened) {
+    votes = MIN_VOTES.arthouse;
+    first = await fetchPage(1, votes);
+  }
+  const otherPages = shuffle(Array.from({ length: first.total_pages - 1 }, (_, i) => i + 2));
+  const others = await Promise.all(
+    otherPages
+      .slice(0, CATALOG_PAGES - 1)
+      .map((page) => fetchPage(page, votes).catch(() => ({ results: [] }))),
+  );
+  const films = [first, ...others].flatMap(({ results }) => results);
+  // Asking the model would only waste quota.
+  if (films.length < MIN_POOL_SIZE) throw new Error(`Only ${films.length} films on ${platforms}`);
+  return { films, widened };
 }
 
 /** One quick failure is usually a hiccup of the model; the app gives up after 60 s (#47). */
@@ -73,12 +115,12 @@ async function withOverview(env, item) {
   }
 }
 
-/** The suggested films that exist on TMDB; one failed lookup does not lose the others. */
-async function resolveAllOnTmdb(env, picks, language) {
+/** The suggested films that `resolve` finds; one failed lookup does not lose the others. */
+async function resolveAll(picks, resolve) {
   let tmdbError = null;
   const resolved = await Promise.all(
     picks.map((pick) =>
-      resolveOnTmdb(env, pick, language).catch((error) => {
+      resolve(pick).catch((error) => {
         tmdbError ??= messageOf(error);
         return null;
       }),
@@ -96,17 +138,31 @@ async function resolveAllOnTmdb(env, picks, language) {
   return found;
 }
 
-async function buildPool(env, signals, locale) {
+async function buildPool(env, signals, locale, availability) {
+  const language = LANGUAGES[locale].tmdb;
+  const catalog =
+    availability &&
+    (await fetchCatalog(env, availability, minVotesFor('common', signals), language));
+  const request = catalog
+    ? { ...signals, availableFilms: catalog.films.map(catalogEntry) }
+    : signals;
   const picks = await askForPicks(env, {
     messages: [
       { role: 'system', content: curatorSystem(locale) },
-      { role: 'user', content: JSON.stringify(signals) },
+      { role: 'user', content: JSON.stringify(request) },
     ],
     response_format: { type: 'json_schema', json_schema: POOL_SCHEMA },
     max_tokens: 2000,
   });
-  const found = await resolveAllOnTmdb(env, picks, LANGUAGES[locale].tmdb);
-  const popular = found.filter((item) => item.voteCount >= minVotesFor(item.source, signals));
+  const found = await resolveAll(picks, async (pick) => {
+    if (!catalog) return resolveOnTmdb(env, pick, language);
+    const movie = findInCatalog(catalog.films, pick);
+    return movie && toPoolItem(pick, movie);
+  });
+  // A widened catalog has lesser known films on purpose.
+  const popular = catalog?.widened
+    ? found
+    : found.filter((item) => item.voteCount >= minVotesFor(item.source, signals));
   const obscure = found.filter((item) => !popular.includes(item));
   if (obscure.length) console.log(`dropped ${obscure.length} low-vote films`);
   const pool = finalizePool(popular, obscure).map(({ voteCount, ...item }) => item);
@@ -133,7 +189,13 @@ export default {
       });
       if (!success) return json({ error: 'rate_limited' }, 429);
       const signals = { userA: pickSignals(body.userA), userB: pickSignals(body.userB) };
-      return json({ moviePool: await buildPool(env, signals, resolveLocale(body.locale)) });
+      const moviePool = await buildPool(
+        env,
+        signals,
+        resolveLocale(body.locale),
+        pickAvailability(body),
+      );
+      return json({ moviePool });
     } catch (error) {
       console.error('curate failed:', messageOf(error).slice(0, 200));
       return isQuotaError(error)
