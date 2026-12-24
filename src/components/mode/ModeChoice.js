@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: Colors.glass,
   },
-  platformChosen: { backgroundColor: Colors.personA },
+  platformChosen: { backgroundColor: Colors.accent },
   platformTextChosen: { color: Colors.ink },
   error: { marginTop: 16 },
   modes: { marginTop: 22, gap: 12 },

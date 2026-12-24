@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   fanRight: { position: 'absolute', top: 14, transform: [{ translateX: 52 }, { rotate: '10deg' }] },
   fanTop: { transform: [{ rotate: '-1deg' }] },
   bars: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 34 },
-  bar: { width: 28, height: 8, borderRadius: 4, backgroundColor: Colors.personA },
+  bar: { width: 28, height: 8, borderRadius: 4, backgroundColor: Colors.accent },
   buttons: { marginTop: 30, gap: 10 },
   modes: { flexDirection: 'row', gap: 10 },
   mode: { flex: 1 },

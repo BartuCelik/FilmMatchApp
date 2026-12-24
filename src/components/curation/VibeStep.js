@@ -36,7 +36,7 @@ export function VibeStep({ answers, onChange, onFieldFocus }) {
   return (
     <View>
       {username ? (
-        <AppText variant="strong" style={{ color: Colors.personA }}>
+        <AppText variant="strong" style={{ color: Colors.accent }}>
           {t('curation_title')}, {username}
         </AppText>
       ) : null}

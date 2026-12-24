@@ -72,6 +72,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  itemSelected: { backgroundColor: Colors.personA },
+  itemSelected: { backgroundColor: Colors.accent },
   textSelected: { color: Colors.ink },
 });

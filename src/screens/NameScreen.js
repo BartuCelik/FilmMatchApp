@@ -74,7 +74,7 @@ export default function NameScreen({ navigation, route }) {
               height={TICKET_HEIGHT}
               notchY={TEAR_Y}
               tearY={TEAR_Y}
-              color={Colors.personA}
+              color={Colors.accent}
             />
             <AppText variant="strong" style={styles.onTicket}>
               {t('name_label')}

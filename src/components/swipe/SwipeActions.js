@@ -40,5 +40,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10, marginTop: 20, marginBottom: 12 },
   button: { flex: 1 },
   pass: { backgroundColor: Colors.room, transformOrigin: 'right' },
-  like: { backgroundColor: Colors.personA, transformOrigin: 'left' },
+  like: { backgroundColor: Colors.accent, transformOrigin: 'left' },
 });

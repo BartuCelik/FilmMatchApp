@@ -10,6 +10,7 @@ export const Colors = {
   room: '#0D0E14',
   ink: '#15161C',
   text: '#FFFFFF',
+  accent: '#FFD166',
   personA: '#FFD166',
   personB: '#FFB9C8',
   personRing: '#2A2230',

@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: Colors.glass,
   },
-  digitFilled: { backgroundColor: Colors.personA },
+  digitFilled: { backgroundColor: Colors.accent },
   digitWrong: { backgroundColor: Colors.alert },
   digitText: { color: Colors.ink, fontSize: 46, lineHeight: 52 },
   input: {
