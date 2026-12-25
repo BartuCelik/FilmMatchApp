@@ -14,6 +14,10 @@ import {
   pickAvailability,
   catalogEntry,
   findInCatalog,
+  parseFavorite,
+  isFavorite,
+  similarFilms,
+  favoriteDetails,
 } from './curation.js';
 
 export { DailyLimit } from './dailyLimit.js';
@@ -49,33 +53,88 @@ async function searchTmdb(env, title, year, language) {
 
 async function resolveOnTmdb(env, pick, language) {
   // Year from the model can be off by one; retry without it before giving up.
-  const movie =
+  return (
     (await searchTmdb(env, pick.originalTitle, pick.year, language)) ??
-    (await searchTmdb(env, pick.originalTitle, null, language));
-  return movie ? toPoolItem(pick, movie) : null;
+    (await searchTmdb(env, pick.originalTitle, null, language))
+  );
+}
+
+/** TMDB's filter for films on the chosen platforms; none without platforms. */
+const onPlatforms = (availability) =>
+  availability
+    ? {
+        watch_region: availability.region,
+        with_watch_monetization_types: 'flatrate|free|ads|rent|buy',
+        with_watch_providers: availability.platforms,
+      }
+    : {};
+
+/**
+ * What TMDB knows about the favourite film of `viewer`, with `films` in its language and genre and
+ * `recommended` ones, or null if there is none. A failed request only makes the answer smaller.
+ */
+async function fetchFavorite(env, viewer, signals, availability, language) {
+  const text = signals[viewer].favoriteFilm;
+  if (!text) return null;
+  const favorite = parseFavorite(text);
+  try {
+    const { titles, year } = favorite;
+    const found =
+      (await searchTmdb(env, titles[0], year, language)) ??
+      (year && (await searchTmdb(env, titles.at(-1), null, language)));
+    if (!found) return favorite;
+    favorite.id = found.id;
+    const movie = await getFromTmdb(env, `/movie/${found.id}`, {
+      language,
+      append_to_response: 'recommendations,similar,translations',
+    });
+    const genres = movie.genres.map(({ id }) => id);
+    const discover = (withGenres, page) =>
+      getFromTmdb(env, '/discover/movie', {
+        language,
+        page,
+        sort_by: 'vote_count.desc',
+        'vote_count.gte': minVotesFor(viewer, signals, movie.original_language),
+        with_original_language: movie.original_language,
+        with_genres: withGenres,
+        ...onPlatforms(availability),
+      }).catch(() => ({ results: [] }));
+    // The films that share all its genres, then those that share any.
+    const pages = await Promise.all([
+      discover(genres.join(','), 1),
+      discover(genres.join('|'), genres.length > 1 ? 1 : 2),
+    ]);
+    const recommended = [movie.recommendations, movie.similar]
+      .flatMap((list) => list?.results ?? [])
+      .filter((film) => film.vote_count >= minVotesFor(viewer, signals, film.original_language));
+    return { ...favorite, movie, films: pages.flatMap(({ results }) => results), recommended };
+  } catch (error) {
+    console.warn('favourite film skipped:', messageOf(error).slice(0, 200));
+    return favorite;
+  }
 }
 
 /**
  * Films on the chosen platforms (`widened` if few are well known): the best known ones and some random pages, so that rooms differ.
  * The model picks from these, because few of the films it thinks of itself are on one platform.
  */
-async function fetchCatalog(env, { platforms, region }, minVotes, language) {
+async function fetchCatalog(env, availability, minVotes, language) {
   const fetchPage = (page, votes) =>
     getFromTmdb(env, '/discover/movie', {
       language,
       page,
       sort_by: 'vote_count.desc',
       'vote_count.gte': votes,
-      watch_region: region,
-      with_watch_monetization_types: 'flatrate|free|ads|rent|buy',
-      with_watch_providers: platforms,
+      ...onPlatforms(availability),
     });
+  // Nothing can be suggested without the first page, so it gets a second try.
+  const fetchFirst = (minimum) => fetchPage(1, minimum).catch(() => fetchPage(1, minimum));
   let votes = minVotes;
-  let first = await fetchPage(1, votes);
+  let first = await fetchFirst(votes);
   const widened = first.total_results < MIN_CATALOG_SIZE;
   if (widened) {
     votes = MIN_VOTES.arthouse;
-    first = await fetchPage(1, votes);
+    first = await fetchFirst(votes);
   }
   const otherPages = shuffle(Array.from({ length: first.total_pages - 1 }, (_, i) => i + 2));
   const others = await Promise.all(
@@ -84,8 +143,6 @@ async function fetchCatalog(env, { platforms, region }, minVotes, language) {
       .map((page) => fetchPage(page, votes).catch(() => ({ results: [] }))),
   );
   const films = [first, ...others].flatMap(({ results }) => results);
-  // Asking the model would only waste quota.
-  if (films.length < MIN_POOL_SIZE) throw new Error(`Only ${films.length} films on ${platforms}`);
   return { films, widened };
 }
 
@@ -154,32 +211,64 @@ async function resolveAll(picks, resolve) {
 
 async function buildPool(env, signals, locale, availability) {
   const language = LANGUAGES[locale].tmdb;
-  const catalog =
-    availability &&
-    (await fetchCatalog(env, availability, minVotesFor('common', signals), language));
-  const request = catalog
-    ? { ...signals, availableFilms: catalog.films.map(catalogEntry) }
-    : signals;
+  const [catalog, ...favorites] = await Promise.all([
+    availability && fetchCatalog(env, availability, minVotesFor('common', signals), language),
+    ...['userA', 'userB'].map((viewer) =>
+      fetchFavorite(env, viewer, signals, availability, language),
+    ),
+  ]);
+  const isAllowed = (movie) =>
+    !favorites.some((favorite) => favorite && isFavorite(movie, favorite));
+  const catalogFilms = catalog?.films ?? [];
+  const catalogIds = new Set(catalogFilms.map(({ id }) => id));
+  const request = { ...signals };
+  const similar = favorites.flatMap((favorite, i) => {
+    if (!favorite?.movie) return [];
+    const { movie, films, recommended } = favorite;
+    // TMDB cannot limit recommendations to a platform, so only those in the catalog count.
+    const watchable = catalog ? recommended.filter(({ id }) => catalogIds.has(id)) : recommended;
+    const close = similarFilms([...watchable, ...films].filter(isAllowed), movie.original_language);
+    const viewer = i === 0 ? 'userA' : 'userB';
+    request[viewer] = { ...signals[viewer], favoriteDetails: favoriteDetails(movie, close) };
+    return close;
+  });
+  const films = [
+    ...new Map([...catalogFilms, ...similar].map((movie) => [movie.id, movie])).values(),
+  ].filter(isAllowed);
+  if (catalog) {
+    // Asking the model would only waste quota.
+    if (films.length < MIN_POOL_SIZE) throw new Error(`Only ${films.length} films on platforms`);
+    request.availableFilms = films.map(catalogEntry);
+  }
   const picks = await askForPicks(env, {
     messages: [
-      { role: 'system', content: curatorSystem(locale) },
+      {
+        role: 'system',
+        content: curatorSystem(
+          locale,
+          favorites.some((favorite) => favorite?.movie),
+        ),
+      },
       { role: 'user', content: JSON.stringify(request) },
     ],
     response_format: { type: 'json_schema', json_schema: POOL_SCHEMA },
     max_tokens: 2000,
   });
   const found = await resolveAll(picks, async (pick) => {
-    if (!catalog) return resolveOnTmdb(env, pick, language);
-    const movie = findInCatalog(catalog.films, pick);
-    return movie && toPoolItem(pick, movie);
+    let movie = findInCatalog(films, pick);
+    // Without platforms the model may also mean another film with the same title.
+    if (!catalog && !movie?.release_date?.startsWith(String(pick.year))) {
+      movie = await resolveOnTmdb(env, pick, language);
+    }
+    return movie && isAllowed(movie) ? toPoolItem(pick, movie) : null;
   });
   // A widened catalog has lesser known films on purpose.
   const popular = catalog?.widened
     ? found
-    : found.filter((item) => item.voteCount >= minVotesFor(item.source, signals));
+    : found.filter((item) => item.voteCount >= minVotesFor(item.source, signals, item.language));
   const obscure = found.filter((item) => !popular.includes(item));
   if (obscure.length) console.log(`dropped ${obscure.length} low-vote films`);
-  const pool = finalizePool(popular, obscure).map(({ voteCount, ...item }) => item);
+  const pool = finalizePool(popular, obscure).map(({ voteCount, language: _, ...item }) => item);
   return Promise.all(pool.map((item) => withOverview(env, item)));
 }
 

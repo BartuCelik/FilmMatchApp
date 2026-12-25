@@ -471,3 +471,200 @@ test('a viewer who likes popular films gets no little known ones from the platfo
   assert.equal(moviePool.length, 6);
   assert.ok(moviePool.every(({ source }) => source === 'common'));
 });
+
+const FAVORITE = 'Hababam Sınıfı Askerde (2005)';
+const lovesIt = { taste: 'popular', favoriteFilm: FAVORITE };
+const film = (id, over = {}) => ({
+  id,
+  title: `Yerli ${id}`,
+  original_title: `Yerli ${id}`,
+  original_language: 'tr',
+  release_date: '2004-01-01',
+  overview: 'Plot',
+  vote_count: 90,
+  ...over,
+});
+const favorite = film(500, { title: 'Hababam Sınıfı Askerde', release_date: '2005-01-01' });
+favorite.original_title = favorite.title;
+const foreign = film(900, { original_title: 'Foreign', original_language: 'en', vote_count: 9000 });
+/** TMDB knowing the favourite and eight films like it; `respond` can answer a request itself. */
+const stubFavorite = (requests = [], respond = () => null) => {
+  globalThis.fetch = async (url) => {
+    const { pathname, searchParams } = new URL(url);
+    requests.push({ pathname, searchParams });
+    const own = respond(pathname, searchParams);
+    if (own) return own;
+    if (pathname.endsWith('/movie/500')) {
+      return Response.json({
+        ...favorite,
+        overview: '',
+        origin_country: ['TR'],
+        genres: [{ id: 35, name: 'Komedi' }],
+        translations: { translations: [{ iso_639_1: 'en', data: { overview: 'In the army' } }] },
+        recommendations: {
+          results: [foreign, film(901, { original_title: 'Unknown', vote_count: 3 })],
+        },
+        similar: { results: [] },
+      });
+    }
+    if (pathname.endsWith('/discover/movie')) {
+      const local = [favorite, ...Array.from({ length: 8 }, (_, i) => film(i + 1))];
+      const results = searchParams.has('with_original_language') ? local : [];
+      return Response.json({ results, total_results: 100, total_pages: 1 });
+    }
+    const isFavoriteSearch = searchParams.get('query') === 'Hababam Sınıfı Askerde';
+    return Response.json({ results: isFavoriteSearch ? [favorite] : [] });
+  };
+};
+/** A model that picks the favourite itself and then the films with these titles. */
+const pickingAi = (titles, seen = {}) => ({
+  run: async (_m, { messages }) => {
+    seen.system = messages[0].content;
+    seen.request = JSON.parse(messages[1].content);
+    const all = ['Hababam Sınıfı Askerde', ...titles];
+    const movies = all.map((originalTitle, i) => ({
+      originalTitle,
+      year: i ? 2004 : 2005,
+      source: 'common',
+      reason: 'r',
+    }));
+    return { response: JSON.stringify({ movies }) };
+  },
+});
+const localTitles = Array.from({ length: 8 }, (_, i) => `Yerli ${i + 1}`);
+const bothLoveIt = { userA: lovesIt, userB: lovesIt };
+
+test('the model gets the details of a favourite film and films like it', async () => {
+  stubFavorite();
+  const seen = {};
+  const res = await worker.fetch(post(bothLoveIt), env({ AI: pickingAi(localTitles, seen) }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(seen.request.userA.favoriteDetails, {
+    title: FAVORITE,
+    language: 'Turkish',
+    countries: ['TR'],
+    genres: ['Komedi'],
+    plot: 'In the army',
+    similarFilms: [...localTitles.map((title) => `${title} (2004)`), 'Foreign (2004)'],
+  });
+  assert.match(seen.system, /favoriteDetails/);
+  const { moviePool } = await res.json();
+  // 90 votes are enough for a Turkish film, and the favourite itself is left out.
+  assert.deepEqual(moviePool.map(({ tmdbId }) => tmdbId).sort(), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(Object.keys(moviePool[0]).sort(), [
+    'genreIds',
+    'id',
+    'image',
+    'overview',
+    'reason',
+    'score',
+    'source',
+    'title',
+    'tmdbId',
+    'type',
+  ]);
+});
+
+test('with platforms only films on them are offered as similar', async () => {
+  const requests = [];
+  stubFavorite(requests);
+  const seen = {};
+  const body = { ...bothLoveIt, platforms: '8', region: 'TR' };
+  const AI = pickingAi([...localTitles, 'Foreign'], seen);
+  const { moviePool } = await (await worker.fetch(post(body), env({ AI }))).json();
+  const discovers = requests.filter(({ pathname }) => pathname.endsWith('/discover/movie'));
+  assert.ok(
+    discovers.every(({ searchParams }) => searchParams.get('with_watch_providers') === '8'),
+  );
+  assert.deepEqual(
+    seen.request.availableFilms,
+    localTitles.map((title) => `${title} (2004)`),
+  );
+  assert.deepEqual(seen.request.userA.favoriteDetails.similarFilms, seen.request.availableFilms);
+  assert.ok(moviePool.every(({ tmdbId }) => tmdbId <= 8));
+});
+
+test('the pool still comes, without the favourite, when TMDB fails on it', async () => {
+  const failing = [
+    (pathname) => pathname.endsWith('/movie/500'),
+    (pathname) => pathname.endsWith('/discover/movie'),
+    (pathname, params) => params.get('query') === 'Hababam Sınıfı Askerde' && params.has('year'),
+  ];
+  for (const fails of failing) {
+    stubFavorite([], (pathname, params) => {
+      if (fails(pathname, params)) return new Response('', { status: 500 });
+      const query = params.get('query');
+      if (query?.startsWith('Yerli')) {
+        return Response.json({ results: [film(Number(query.split(' ')[1]))] });
+      }
+      return null;
+    });
+    const res = await worker.fetch(post(bothLoveIt), env({ AI: pickingAi(localTitles) }));
+    assert.equal(res.status, 200);
+    const { moviePool } = await res.json();
+    assert.equal(moviePool.length, 8);
+    assert.ok(moviePool.every(({ tmdbId }) => tmdbId !== 500));
+  }
+});
+
+test('a favourite film TMDB does not know changes nothing for the model', async () => {
+  okTmdb();
+  const stubbed = globalThis.fetch;
+  globalThis.fetch = (url) =>
+    new URL(url).searchParams.get('query') === 'asdf'
+      ? Response.json({ results: [] })
+      : stubbed(url);
+  const seen = {};
+  const run = async (_m, { messages }) => {
+    seen.system = messages[0].content;
+    seen.request = JSON.parse(messages[1].content);
+    return { response: JSON.stringify(picks(8)) };
+  };
+  const body = { userA: { favoriteFilm: 'asdf' }, userB: {} };
+  assert.equal((await worker.fetch(post(body), env({ AI: { run } }))).status, 200);
+  assert.ok(!seen.system.includes('favoriteDetails'));
+  assert.deepEqual(Object.keys(seen.request.userA).sort(), Object.keys(seen.request.userB).sort());
+});
+
+test('the first page of the platform gets a second try', async () => {
+  stubCatalog(200);
+  const stubbed = globalThis.fetch;
+  let failed = false;
+  globalThis.fetch = (url) => {
+    if (failed) return stubbed(url);
+    failed = true;
+    return new Response('', { status: 500 });
+  };
+  assert.equal((await worker.fetch(post(onNetflix), env())).status, 200);
+});
+
+test('the slowest path stays within the 50 subrequests of the free plan', async () => {
+  let subrequests = 1; // the rate limiter
+  let answers = 0;
+  globalThis.fetch = async (url) => {
+    subrequests += 1;
+    const { pathname, searchParams } = new URL(url);
+    if (pathname.endsWith('/discover/movie')) return Response.json({ results: [] });
+    if (pathname.includes('/3/movie/')) {
+      return Response.json({ ...film(1), genres: [{ id: 35, name: 'Komedi' }], overview: '' });
+    }
+    if (searchParams.has('year')) return Response.json({ results: [] });
+    const id = Number(searchParams.get('query').split(' ')[1]) + 1;
+    return Response.json({ results: [film(id, { overview: '', vote_count: 5000 })] });
+  };
+  const AI = {
+    run: async () => {
+      subrequests += 2; // the daily counter and the model
+      answers += 1;
+      return { response: answers < 3 ? '{"movies":[]}' : JSON.stringify(picks(20)) };
+    },
+  };
+  const body = {
+    userA: { favoriteFilm: 'Sevilen 700 (2001)' },
+    userB: { favoriteFilm: 'Sevilen 800 (2002)' },
+  };
+  const res = await worker.fetch(post(body), env({ AI }));
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).moviePool.length, 8);
+  assert.equal(subrequests, 49);
+});

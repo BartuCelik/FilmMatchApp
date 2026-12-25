@@ -7,6 +7,8 @@ import {
   toPoolItem,
   finalizePool,
   minVotesFor,
+  parseFavorite,
+  isFavorite,
 } from '../src/curation.js';
 
 test('pickSignals clamps input and fills defaults', () => {
@@ -129,4 +131,40 @@ test('finalizePool tops up from fallback items, most voted first', () => {
   assert.equal(pool.length, 4);
   assert.ok(pool.some((p) => p.tmdbId === 8));
   assert.ok(!pool.some((p) => p.tmdbId === 7));
+});
+
+test('minVotesFor asks for fewer votes in other languages and never fewer in English', () => {
+  const signals = { userA: { taste: 'popular' }, userB: { taste: 'arthouse' } };
+  assert.equal(minVotesFor('userA', signals, 'en'), 1500);
+  assert.equal(minVotesFor('userB', signals, 'en'), 50);
+  assert.equal(minVotesFor('userA', signals, 'fr'), 300);
+  assert.equal(minVotesFor('userA', signals, 'tr'), 75);
+  assert.equal(minVotesFor('userB', signals, 'tr'), 20);
+});
+
+test('parseFavorite reads every form the app writes', () => {
+  assert.deepEqual(parseFavorite('Vizontele (2001)'), { titles: ['Vizontele'], year: 2001 });
+  assert.deepEqual(parseFavorite('İyi, Kötü ve Çirkin (Il buono, il brutto, il cattivo, 1966)'), {
+    titles: ['İyi, Kötü ve Çirkin', 'Il buono, il brutto, il cattivo'],
+    year: 1966,
+  });
+  assert.deepEqual(parseFavorite('hababam'), { titles: ['hababam'], year: null });
+});
+
+test('isFavorite matches the id, or the title and year', () => {
+  const heat = {
+    id: 1,
+    title: 'Büyük Hesaplaşma',
+    original_title: 'Heat',
+    release_date: '1995-12-15',
+  };
+  assert.ok(isFavorite(heat, { id: 1, titles: ['x'], year: null }));
+  assert.ok(isFavorite(heat, { titles: ['heat'], year: null }));
+  assert.ok(isFavorite(heat, { titles: ['Heat'], year: 1995 }));
+  assert.ok(!isFavorite(heat, { titles: ['Heat'], year: 1986 }));
+});
+
+test('the prompt has favourite rules only when details are sent', () => {
+  assert.ok(!curatorSystem('tr').includes('favoriteDetails'));
+  assert.match(curatorSystem('tr', true), /favoriteDetails[^]*Red lines still come first/);
 });
