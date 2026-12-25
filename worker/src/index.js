@@ -20,6 +20,8 @@ export { DailyLimit } from './dailyLimit.js';
 
 const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 
+const MAX_ATTEMPTS = 3;
+// The app gives up after 60 s.
 const RETRY_WINDOW_MS = 20000;
 const CATALOG_PAGES = 5;
 const MIN_CATALOG_SIZE = 40;
@@ -94,7 +96,7 @@ async function countAiCall(env) {
   if (!allowed) throw new Error('own daily AI quota used up');
 }
 
-/** One quick failure is usually a hiccup of the model; the app gives up after 60 s (#47). */
+/** The model sometimes answers with an empty list, so quick failures are retried (#47). */
 async function askForPicks(env, input) {
   const ask = async () => {
     await countAiCall(env);
@@ -105,12 +107,14 @@ async function askForPicks(env, input) {
     return picks;
   };
   const startedAt = Date.now();
-  try {
-    return await ask();
-  } catch (error) {
-    if (isQuotaError(error) || Date.now() - startedAt > RETRY_WINDOW_MS) throw error;
-    console.warn('retrying the model:', messageOf(error).slice(0, 200));
-    return ask();
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await ask();
+    } catch (error) {
+      const tooLate = Date.now() - startedAt > RETRY_WINDOW_MS;
+      if (attempt === MAX_ATTEMPTS || tooLate || isQuotaError(error)) throw error;
+      console.warn('retrying the model:', messageOf(error).slice(0, 200));
+    }
   }
 }
 

@@ -213,18 +213,21 @@ test('missing or unknown locale falls back to Turkish', async () => {
   assert.ok(languages.every((l) => l === 'tr-TR'));
 });
 
-test('a single unusable answer of the model is retried', async () => {
+test('unusable answers of the model are retried twice', async () => {
   okTmdb();
-  let calls = 0;
-  const AI = {
-    run: async () => {
-      calls += 1;
-      if (calls === 1) return { response: '{"movies":[]}' };
-      return { response: JSON.stringify(picks(8)) };
-    },
+  const asking = async (emptyAnswers) => {
+    let calls = 0;
+    const AI = {
+      run: async () => {
+        calls += 1;
+        return { response: calls <= emptyAnswers ? '{"movies":[]}' : JSON.stringify(picks(8)) };
+      },
+    };
+    const { status } = await worker.fetch(post(valid), env({ AI }));
+    return { status, calls };
   };
-  assert.equal((await worker.fetch(post(valid), env({ AI }))).status, 200);
-  assert.equal(calls, 2);
+  assert.deepEqual(await asking(2), { status: 200, calls: 3 });
+  assert.deepEqual(await asking(3), { status: 502, calls: 3 });
 });
 
 test('a used up quota is not retried', async () => {
