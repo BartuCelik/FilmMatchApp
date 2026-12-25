@@ -24,6 +24,7 @@ import { useBackButton } from '../hooks/useBackButton';
 import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { getCurrentUserId } from '../services/authService';
+import { saveLeft } from '../services/voteService';
 import { getSessionParams } from '../store/sessionStore';
 
 export default function SwipeScreen({ navigation }) {
@@ -44,13 +45,21 @@ export default function SwipeScreen({ navigation }) {
     region: session?.region,
     moviePool: session?.moviePool,
   });
-  const { matchedMovies, partnerDone, partnerSeenAt, synced, offline, newMatch, dismissNewMatch } =
-    useMatches({
-      sessionId,
-      userId,
-      partnerId: participants.find((uid) => uid !== userId),
-      movies,
-    });
+  const {
+    matchedMovies,
+    partnerDone,
+    partnerSeenAt,
+    partnerLeft,
+    synced,
+    offline,
+    newMatch,
+    dismissNewMatch,
+  } = useMatches({
+    sessionId,
+    userId,
+    partnerId: participants.find((uid) => uid !== userId),
+    movies,
+  });
   const partnerAway = usePartnerAway({
     sessionId,
     userId,
@@ -76,7 +85,11 @@ export default function SwipeScreen({ navigation }) {
   };
 
   // Once both have finished, the partner may still be reading the list.
-  const goHome = () => leave({ endRoom: !(deckDone && partnerDone) });
+  const goHome = () => {
+    const endRoom = !(deckDone && partnerDone);
+    if (!endRoom) saveLeft({ sessionId, userId, expiresAt: session?.expiresAt }).catch(() => {});
+    leave({ endRoom });
+  };
   useBackButton(goHome);
   const isHost = session?.hostId === userId;
   const swiping = movies.length > 0 && !deckLeft && !listOpen;
@@ -98,6 +111,7 @@ export default function SwipeScreen({ navigation }) {
             movies={matchedMovies}
             partnerDone={partnerDone}
             partnerAway={partnerAway}
+            partnerLeft={partnerLeft}
             nextRound={nextRound}
             onContinue={deckDone ? undefined : () => setListOpen(false)}
             onLeave={goHome}

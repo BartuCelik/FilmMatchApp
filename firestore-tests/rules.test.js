@@ -203,6 +203,9 @@ test('votes: own vote only, readable by both participants', async () => {
   await assertSucceeds(
     setDoc(vote('guest', 'guest'), { votes: { 'movie-1': 'like' } }, { merge: true }),
   );
+  // Leaving the finished list; the partner may have ended the room by then.
+  await updateDoc(room('host'), { isDisbanded: true, sessionStatus: 'completed' });
+  await assertSucceeds(setDoc(vote('guest', 'guest'), { left: true }, { merge: true }));
   await assertSucceeds(getDocs(collection(as('host'), 'sessions/room/votes')));
   await assertFails(setDoc(vote('guest', 'host'), { votes: {} }));
   await assertFails(getDocs(collection(as('other'), 'sessions/room/votes')));

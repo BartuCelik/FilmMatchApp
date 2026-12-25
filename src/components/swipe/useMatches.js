@@ -10,6 +10,7 @@ export function useMatches({ sessionId, userId, partnerId, movies }) {
   const [partnerVoteCount, setPartnerVoteCount] = useState(0);
   const [newMatch, setNewMatch] = useState(null);
   const [partnerSeenAt, setPartnerSeenAt] = useState(null);
+  const [partnerLeft, setPartnerLeft] = useState(false);
   const [synced, setSynced] = useState(true);
   const [offline, setOffline] = useState(false);
   const previousMatchIdsRef = useRef([]);
@@ -21,9 +22,10 @@ export function useMatches({ sessionId, userId, partnerId, movies }) {
 
   // Room updates replace `movies`. Subscribing again would drop votes from Firestore's cache while
   // offline, and announce an old match once more on reconnecting.
-  const handleVotes = useEffectEvent((votesByUser, isSynced, seenAtByUser) => {
+  const handleVotes = useEffectEvent((votesByUser, isSynced, seenAtByUser, leftByUser) => {
     setSynced(isSynced);
     setPartnerSeenAt(seenAtByUser[partnerId] ?? null);
+    setPartnerLeft(leftByUser[partnerId] ?? false);
     const ownVotes = votesByUser[userId] ?? {};
     const partnerVotes = votesByUser[partnerId] ?? {};
     const ids = Object.keys(ownVotes).filter(
@@ -59,6 +61,7 @@ export function useMatches({ sessionId, userId, partnerId, movies }) {
     matchedMovies: movies.filter((movie) => matchIds.includes(String(movie.id))),
     partnerDone: movies.length > 0 && partnerVoteCount >= movies.length,
     partnerSeenAt,
+    partnerLeft,
     synced,
     offline,
     newMatch,
