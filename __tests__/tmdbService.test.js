@@ -130,7 +130,10 @@ describe('fetchDeck', () => {
     const { params } = axios.get.mock.calls[0][1];
 
     expect(params).toMatchObject({ page: 1, region: 'DE', with_release_type: '2|3' });
-    expect(params['release_date.lte']).toBe(new Date().toISOString().slice(0, 10));
+    const daysAgo = (days) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+    expect(params['release_date.gte']).toBe(daysAgo(35));
+    expect(params['release_date.lte']).toBe(daysAgo(0));
+    expect(params['primary_release_date.gte']).toBe(daysAgo(90));
     expect(params).not.toHaveProperty('with_watch_providers');
   });
 
