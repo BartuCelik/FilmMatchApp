@@ -61,6 +61,14 @@ npx expo start
 5. Put the printed URL in `.env` as `EXPO_PUBLIC_CURATION_URL`.
 6. Deploy the Firestore rules (works on the free Spark plan): `npx firebase-tools login`, `npx firebase-tools use --add`, `npx firebase-tools deploy --only firestore:rules`. Automatic deletion of old rooms (TTL, `deploy --only firestore:indexes`) needs billing enabled on the Firebase project (Blaze plan)
 
+### Store builds
+
+`eas.json` has two profiles: `preview` makes an app to install directly (an APK on Android), `production` the one for the stores. The app's name and store IDs are in `app.json`.
+
+- **Version:** raise `version` in `app.json` for each release. Build numbers are counted by EAS.
+- **Keys:** cloud builds do not see `.env`. Send its values once with `npx eas-cli env:push production --path .env`, and again after changing them. Both profiles use them.
+- **Build:** `npx eas-cli build --profile preview --platform android`
+
 ### Checks
 
 | Command | What it covers |

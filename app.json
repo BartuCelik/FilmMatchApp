@@ -1,15 +1,25 @@
 {
   "expo": {
-    "name": "FilmMatchApp",
+    "name": "FilmMatch",
     "slug": "FilmMatchApp",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": false
+      "bundleIdentifier": "com.bartucelik.placeholder",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "com.bartucelik.placeholder",
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0D0E14"
@@ -31,7 +41,7 @@
           "imageWidth": 180
         }
       ],
-      "expo-localization"
+      ["expo-localization", { "supportedLocales": ["tr", "en", "de", "es", "fr", "it"] }]
     ]
   }
 }

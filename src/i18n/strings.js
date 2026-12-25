@@ -1,3 +1,7 @@
+import { expo } from '../../app.json';
+
+const APP_NAME = expo.name;
+
 export const STRINGS = {
   tr: {
     person_you: 'Sen',
@@ -20,7 +24,7 @@ export const STRINGS = {
     wait_code: 'Oda kodu',
     wait_hint: 'Partnerin bu kodu girince oda açılır.',
     wait_share: 'Kodu gönder',
-    wait_message: 'FilmMatch oda kodum:',
+    wait_message: `${APP_NAME} oda kodum:`,
     join_title: 'Oda kodunu yaz',
     join_subtitle: '6 haneli oda kodu',
     join_confirm: 'Odaya katıl',
@@ -161,7 +165,7 @@ export const STRINGS = {
     wait_code: 'Room code',
     wait_hint: 'The room opens once your partner enters this code.',
     wait_share: 'Send the code',
-    wait_message: 'My FilmMatch room code:',
+    wait_message: `My ${APP_NAME} room code:`,
     join_title: 'Enter the room code',
     join_subtitle: '6-digit room code',
     join_confirm: 'Join the room',
@@ -302,7 +306,7 @@ export const STRINGS = {
     wait_code: 'Raumcode',
     wait_hint: 'Der Raum öffnet sich, sobald dein Partner diesen Code eingibt.',
     wait_share: 'Code senden',
-    wait_message: 'Mein FilmMatch-Raumcode:',
+    wait_message: `Mein ${APP_NAME}-Raumcode:`,
     join_title: 'Raumcode eingeben',
     join_subtitle: '6-stelliger Raumcode',
     join_confirm: 'Raum beitreten',
@@ -449,7 +453,7 @@ export const STRINGS = {
     wait_code: 'Código de la sala',
     wait_hint: 'La sala se abre cuando tu pareja introduce este código.',
     wait_share: 'Enviar el código',
-    wait_message: 'Mi código de sala de FilmMatch:',
+    wait_message: `Mi código de sala de ${APP_NAME}:`,
     join_title: 'Escribe el código',
     join_subtitle: 'Código de sala de 6 dígitos',
     join_confirm: 'Unirse a la sala',
@@ -592,7 +596,7 @@ export const STRINGS = {
     wait_code: 'Code de la salle',
     wait_hint: 'La salle s’ouvre dès que ton partenaire saisit ce code.',
     wait_share: 'Envoyer le code',
-    wait_message: 'Mon code de salle FilmMatch :',
+    wait_message: `Mon code de salle ${APP_NAME} :`,
     join_title: 'Saisis le code',
     join_subtitle: 'Code de salle à 6 chiffres',
     join_confirm: 'Rejoindre la salle',
@@ -735,7 +739,7 @@ export const STRINGS = {
     wait_code: 'Codice della stanza',
     wait_hint: 'La stanza si apre quando il tuo partner inserisce questo codice.',
     wait_share: 'Invia il codice',
-    wait_message: 'Il mio codice stanza di FilmMatch:',
+    wait_message: `Il mio codice stanza di ${APP_NAME}:`,
     join_title: 'Scrivi il codice',
     join_subtitle: 'Codice stanza di 6 cifre',
     join_confirm: 'Entra nella stanza',
