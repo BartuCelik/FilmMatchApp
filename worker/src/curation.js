@@ -10,6 +10,12 @@ const SOURCES = Object.keys(QUOTA);
 const TASTES = ['popular', 'mixed', 'arthouse'];
 // Minimum TMDB vote_count per taste: a cheap "has anyone actually seen this?" proxy.
 export const MIN_VOTES = { popular: 1500, mixed: 300, arthouse: 50 };
+// TMDB's voters mostly watch English films: only one Turkish film has 1500 votes. So a hit in
+// another language needs a fraction of them.
+const VOTE_DIVISORS = { en: 1, fr: 5, es: 5, it: 5, de: 5, ja: 5, ko: 5 };
+const OTHER_VOTE_DIVISOR = 20;
+const LOWEST_MIN_VOTES = 20;
+const MAX_SIMILAR_FILMS = 40;
 const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
 
 /** App locale → TMDB language code and the language the model writes reasons in. */
@@ -26,8 +32,20 @@ const DEFAULT_LOCALE = 'tr';
 export const resolveLocale = (locale) =>
   Object.hasOwn(LANGUAGES, locale) ? locale : DEFAULT_LOCALE;
 
+/** Only sent along with details of a favourite film; without them the prompt has no such rules. */
+const FAVORITE_RULES = `
+
+favoriteDetails describes a viewer's favoriteFilm: its original language, countries, year, genres and plot, and similarFilms, a list of real films close to it. It is the strongest sign of that viewer's taste:
+- Match its original language, its style of humour or tone, and its era. This outweighs the preference for the last 30 years.
+- userA picks follow viewer A's favourite, userB picks follow viewer B's favourite, and common picks suit both.
+- If both favourites have the same original language, at least 9 of the ${CANDIDATE_COUNT} picks, common ones included, must be in that language. If the languages differ, neither may take over: userA and userB picks each stay with that viewer's favourite, and common picks mix both.
+- For a favourite that is not in English, take most picks from its similarFilms and copy their titles exactly. For an English one the list is only a hint: pick the films closest in spirit, on the list or not, unless availableFilms limits you. Skip listed films whose language, humour or era does not fit.
+- "Widely seen" means in the film's own country: a local hit counts as popular.
+- Red lines still come first: skip every similar film that violates one.`;
+
 export const curatorSystem = (
   locale,
+  hasFavoriteDetails = false,
 ) => `You are the film curator of FilmMatch, an app where two people swipe on films to find one they will watch together tonight.
 
 You receive two viewers' signals:
@@ -44,7 +62,7 @@ Pick exactly ${CANDIDATE_COUNT} real feature films that exist on TMDB:
 - ${CANDIDATES.userB} with source "userB": lean toward viewer B's taste, still acceptable for A.
 - ${CANDIDATES.common} with source "common": the overlap both are likely to enjoy.
 
-Red lines from either viewer are hard constraints: never pick a film that violates one. Strongly prefer films that many people have actually seen and rated well; only go obscure if a viewer's taste is "arthouse". Unless the signals ask for older films, favour films from roughly the last 30 years. Avoid repeats of the same franchise.
+Red lines from either viewer are hard constraints: never pick a film that violates one. Strongly prefer films that many people have actually seen and rated well; only go obscure if a viewer's taste is "arthouse". Unless the signals ask for older films, favour films from roughly the last 30 years. Avoid repeats of the same franchise.${hasFavoriteDetails ? FAVORITE_RULES : ''}
 
 For each film give its original title, release year, the source, and a one-sentence reason in ${LANGUAGES[locale].name} addressed to both viewers.
 
@@ -117,10 +135,57 @@ export function findInCatalog(catalog, pick) {
   return named.find((movie) => yearOf(movie) === pick.year) ?? named[0] ?? null;
 }
 
-/** userA/userB picks use that viewer's threshold; common picks use the looser of the two. */
-export function minVotesFor(source, signals) {
-  const a = MIN_VOTES[signals.userA?.taste] ?? MIN_VOTES.mixed;
-  const b = MIN_VOTES[signals.userB?.taste] ?? MIN_VOTES.mixed;
+/** The favourite film as the app writes it: "Title (2005)", "Title (Original, 2005)" or typed text. */
+export function parseFavorite(text) {
+  const [, title, original, year] = text.match(/^(.+) \((?:(.+), )?(\d{4})\)$/) ?? [null, text];
+  return { titles: [title, original].filter(Boolean), year: Number(year) || null };
+}
+
+/** `favorite` is what parseFavorite returns, with the TMDB `id` if the film was found. */
+export function isFavorite(movie, { id, titles, year }) {
+  if (movie.id === id) return true;
+  const names = [movie.title, movie.original_title].map((name) => name?.toLowerCase());
+  return (
+    titles.some((title) => names.includes(title.toLowerCase())) && (!year || yearOf(movie) === year)
+  );
+}
+
+/** The films without repeats, those in `language` first; the prompt has room for only so many. */
+export function similarFilms(films, language) {
+  const unique = [...new Map(films.map((movie) => [movie.id, movie])).values()];
+  const isSame = (movie) => movie.original_language === language;
+  return [...unique.filter(isSame), ...unique.filter((movie) => !isSame(movie))].slice(
+    0,
+    MAX_SIMILAR_FILMS,
+  );
+}
+
+/** What the model gets to know about a favourite film; `movie` is TMDB's details response. */
+export function favoriteDetails(movie, films) {
+  const english = movie.translations?.translations?.find(({ iso_639_1: code }) => code === 'en');
+  return {
+    title: catalogEntry(movie),
+    language: new Intl.DisplayNames(['en'], { type: 'language' }).of(movie.original_language),
+    countries: movie.origin_country ?? [],
+    genres: movie.genres.map(({ name }) => name),
+    plot: (movie.overview || english?.data?.overview || '').slice(0, 400),
+    similarFilms: films.map(catalogEntry),
+  };
+}
+
+const votesNeeded = (taste, language) => {
+  const votes = MIN_VOTES[taste] ?? MIN_VOTES.mixed;
+  const divisor = VOTE_DIVISORS[language] ?? OTHER_VOTE_DIVISOR;
+  return divisor === 1 ? votes : Math.max(votes / divisor, LOWEST_MIN_VOTES);
+};
+
+/**
+ * userA/userB picks use that viewer's threshold; common picks use the looser of the two.
+ * `language` is the film's original one.
+ */
+export function minVotesFor(source, signals, language = 'en') {
+  const a = votesNeeded(signals.userA?.taste, language);
+  const b = votesNeeded(signals.userB?.taste, language);
   if (source === 'userA') return a;
   if (source === 'userB') return b;
   return Math.min(a, b);
@@ -153,7 +218,8 @@ export function parsePicks(text) {
       reason: typeof m.reason === 'string' ? m.reason.trim() : '',
     });
   }
-  return picks;
+  // Every pick costs up to two TMDB requests, and Cloudflare allows 50 in total.
+  return picks.slice(0, CANDIDATE_COUNT);
 }
 
 /** Same shape as the client's TMDB items (src/services/tmdbService.js) plus source/reason. */
@@ -171,6 +237,7 @@ export function toPoolItem(pick, tmdbMovie) {
     source: pick.source,
     reason: pick.reason,
     voteCount: tmdbMovie.vote_count ?? 0,
+    language: tmdbMovie.original_language,
   };
 }
 

@@ -24,6 +24,7 @@ phone A ──┐                         ┌── phone B
 ## Decisions
 
 - **The AI picks from a list when platforms are chosen.** The Worker first asks TMDB for about 100 films on them. Checking the AI's own ideas afterwards would leave too few films.
+- **A favourite film is looked up before the AI is asked.** The Worker sends the AI its language, genres, plot and similar films, because the title alone led to mostly American suggestions. The vote minimum depends on a film's original language: few people on TMDB rate Turkish films. The favourite itself is filtered out in code.
 - **A Worker instead of Cloud Functions.** Functions need Firebase's paid plan. Workers AI has a free daily quota, and no AI key reaches the app.
 - **A daily cap of our own on AI calls.** The Worker's address is open to anyone, and on a paid Cloudflare plan every call past the free quota costs money. A Durable Object counts the calls of all users and stops at 60 per UTC day (`worker/src/dailyLimit.js`). If the counter fails, the AI is not called.
 - **The phone writes the film pool, not the Worker.** This keeps Firestore credentials out of the Worker. The cost is that a participant can write any pool into their own room.
