@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -25,7 +26,8 @@ export function HomeScene({ width, height }) {
       height={height}
       viewBox="0 0 390 470"
       preserveAspectRatio="xMidYMax slice"
-      accessible
+      // On web react-native-svg passes this to the DOM, where React rejects a boolean.
+      accessible={Platform.OS === 'web' ? undefined : true}
       accessibilityRole="image"
       accessibilityLabel={t('home_scene')}
     >
