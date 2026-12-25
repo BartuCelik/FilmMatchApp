@@ -183,7 +183,7 @@ it('turns the card over for the story, cast and platforms, and back again', asyn
     heat.overview,
     'Al Pacino',
     'Netflix',
-    '+2',
+    '+3',
     t.swipe_source,
   ]) {
     expect(screen.getByText(text)).toBeTruthy();
@@ -263,6 +263,17 @@ it('lists the matches at the end of the deck', async () => {
   await fireEvent.press(screen.getByRole('button', { name: t.session_home }));
   expect(navigation.popToTop).toHaveBeenCalledTimes(1);
   expect(fakeFirestore.read('sessions/room').sessionStatus).toBe('active');
+});
+
+it('lists the matches in the order of the deck, whatever the order of the votes', async () => {
+  const votes = { alien: 'like', heat: 'like' };
+  fakeFirestore.write('sessions/room/votes/me', { votes });
+  fakeFirestore.write('sessions/room/votes/partner', { votes });
+  await openRoom();
+  await pressInMatch(t.swipe_watch);
+
+  const titles = screen.getAllByText(/^(Heat|Alien)$/).map((node) => node.props.children);
+  expect(titles).toEqual(['Heat', 'Alien']);
 });
 
 describe('another round', () => {

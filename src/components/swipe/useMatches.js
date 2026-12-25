@@ -55,7 +55,8 @@ export function useMatches({ sessionId, userId, partnerId, movies }) {
   const dismissNewMatch = useCallback(() => setNewMatch(null), []);
 
   return {
-    matchedMovies: matchIds.map((id) => movieById.get(id)).filter(Boolean),
+    // In the order of the deck, so both phones show the same list.
+    matchedMovies: movies.filter((movie) => matchIds.includes(String(movie.id))),
     partnerDone: movies.length > 0 && partnerVoteCount >= movies.length,
     partnerSeenAt,
     synced,

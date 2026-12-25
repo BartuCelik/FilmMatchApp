@@ -8,7 +8,8 @@ import { AppText } from '../common/AppText';
 import { TicketPaper } from '../ticket/TicketPaper';
 import { cardStyles, STUB_HEIGHT } from './cardStyles';
 
-const MAX_PROVIDERS = 3;
+/** More would not fit in one row without cutting the names off. */
+const MAX_PROVIDERS = 2;
 
 /** Why this film is in the pool of "choose for us"; films of the other modes have no source. */
 function sourceKey(source, ownSource) {

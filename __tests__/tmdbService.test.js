@@ -146,6 +146,18 @@ describe('fetchDeck', () => {
     expect(deck.map(({ overview }) => overview)).toEqual(['English', 'tr-TR']);
   });
 
+  it('uses the English title when the original one is in another script', async () => {
+    axios.get.mockImplementation(async (_url, { params }) => ({
+      data: pageOf([
+        { id: 1, title: params.language === 'en-US' ? 'King' : 'किंग', overview: 'x' },
+        { id: 2, title: params.language === 'en-US' ? 'Shrek' : 'Şrek', overview: 'x' },
+      ]),
+    }));
+    const deck = await loadService().fetchDeck('cinema', 'tr', 'room');
+
+    expect(deck.map(({ title }) => title)).toEqual(['King', 'Şrek']);
+  });
+
   it('still returns the titles when the English descriptions cannot be loaded', async () => {
     axios.get
       .mockResolvedValueOnce({ data: pageOf([{ id: 1, name: 'Dark', overview: '' }]) })
