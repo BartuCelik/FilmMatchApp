@@ -5,6 +5,7 @@ import { getCurrentUserId } from '../services/authService';
 import { disbandSession, subscribeToSession } from '../services/sessionService';
 import { clearSessionParams } from '../store/sessionStore';
 import { useI18n } from './useI18n';
+import { useOffline } from './useOffline';
 
 // This phone is on its way out, so what still happens in the room no longer matters. Shared by all
 // screens: the question of `leave` can stay open while the room moves on to the next screen.
@@ -40,16 +41,16 @@ export function useLiveSession(navigation, sessionId) {
     };
     return subscribeToSession(
       sessionId,
-      (session) => {
+      (session, synced) => {
         if (left) return;
-        setSnapshot({ sessionId, session });
+        setSnapshot({ sessionId, session, synced });
         hostId = session?.hostId ?? hostId;
         if (!session) end('missing');
         else if (session.isDisbanded || session.sessionStatus === 'completed') end('ended');
       },
       () => {
         if (left) return;
-        setSnapshot({ sessionId, session: null });
+        setSnapshot({ sessionId, session: null, synced: true });
         end('missing');
       },
     );
@@ -58,6 +59,8 @@ export function useLiveSession(navigation, sessionId) {
   // A snapshot of the previous room must not be shown for a new one.
   const current = snapshot?.sessionId === sessionId ? snapshot : null;
   const session = current?.session ?? null;
+  const loading = Boolean(sessionId) && !current;
+  const offline = useOffline(current ? current.synced : !loading);
 
   const leave = ({ endRoom = true } = {}) => {
     const goHome = () => {
@@ -78,5 +81,5 @@ export function useLiveSession(navigation, sessionId) {
     ]);
   };
 
-  return { session, loading: Boolean(sessionId) && !current, leave };
+  return { session, loading, offline, leave };
 }

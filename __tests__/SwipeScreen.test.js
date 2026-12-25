@@ -477,6 +477,7 @@ it('says that the connection is lost until it is back', async () => {
   expect(screen.queryByText(t.swipe_offline)).toBeNull();
   await act(async () => jest.advanceTimersByTime(8000));
   expect(screen.getByText(t.swipe_offline)).toBeTruthy();
+  expect(screen.queryByText(t.room_offline)).toBeNull();
 
   await act(async () => fakeFirestore.setOffline(false));
   expect(screen.queryByText(t.swipe_offline)).toBeNull();

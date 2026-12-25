@@ -44,7 +44,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   const { t, locale } = useI18n();
   const { sessionId } = useSessionParams();
   const userId = getCurrentUserId();
-  const { session, leave } = useLiveSession(navigation, sessionId);
+  const { session, offline, leave } = useLiveSession(navigation, sessionId);
   const generation = useAiGeneration({ session, sessionId, userId, locale });
   const { consent, giveConsent } = useAiConsent();
   const { scrollViewRef, onScroll, onFieldFocus } = useKeyboardScroll();
@@ -103,7 +103,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   if (answered) {
     return (
       <Room palette={FilmPalettes.scifi}>
-        <RoomHeader leavesRoom onBack={goBack}>
+        <RoomHeader leavesRoom offline={offline} onBack={goBack}>
           <People isHost={isHost} />
         </RoomHeader>
         {switchErrorKey ? <AlertStrip message={t(switchErrorKey)} style={styles.error} /> : null}
@@ -122,7 +122,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   if (!consent) {
     return (
       <Room>
-        <RoomHeader leavesRoom onBack={goBack} />
+        <RoomHeader leavesRoom offline={offline} onBack={goBack} />
         {switchErrorKey ? <AlertStrip message={t(switchErrorKey)} style={styles.error} /> : null}
         {consent === false ? (
           <AiConsent
@@ -141,6 +141,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
     <Room>
       <RoomHeader
         leavesRoom={currentStep === 0}
+        offline={offline}
         onBack={goBack}
         title={`${t('curation_step')} ${currentStep + 1} / ${STEPS.length}`}
       />
