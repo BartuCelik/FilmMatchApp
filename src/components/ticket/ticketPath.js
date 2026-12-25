@@ -24,6 +24,10 @@ export function ticketPath({ width: w, height: h, radius = 16, notchY, tornTop, 
   ].join('');
 }
 
+/** Length of the outline of a ticket with round corners and a notch in both sides. */
+export const ticketLength = ({ width, height, radius }) =>
+  2 * (width + height) - 8 * radius + 2 * Math.PI * radius + 2 * (Math.PI - 2) * NOTCH;
+
 /** Half of a ticket torn down the middle: round outer corners, half holes along the torn edge. */
 export function halfTicketPath({ width: w, height: h, side, radius: r, holes }) {
   const left = side === 'left';

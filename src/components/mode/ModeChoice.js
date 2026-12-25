@@ -8,8 +8,9 @@ import { DEFAULT_REGION } from '../../services/deviceRegion';
 import { AlertStrip } from '../common/AlertStrip';
 import { AppText } from '../common/AppText';
 import { TicketRow } from '../ticket/TicketRow';
+import { FeaturedTicket } from './FeaturedTicket';
 
-const MODES = ['ai', 'movie', 'tv', 'cinema'];
+const OTHER_MODES = ['movie', 'tv', 'cinema'];
 
 export function ModeChoice({
   region = DEFAULT_REGION,
@@ -60,16 +61,24 @@ export function ModeChoice({
       </AppText>
       {error ? <AlertStrip message={error} style={styles.error} /> : null}
 
+      <View style={styles.featured}>
+        <FeaturedTicket
+          title={t('mode_ai_title')}
+          hint={t('mode_ai_subtitle')}
+          selected={pressedMode === 'ai'}
+          onPress={() => onSelectMode('ai')}
+        />
+      </View>
       <View style={styles.modes}>
-        {MODES.map((mode) => (
+        {OTHER_MODES.map((mode) => (
           <TicketRow
             key={mode}
             title={t(`mode_${mode}_title`)}
             hint={t(`mode_${mode}_subtitle`)}
             selected={pressedMode === mode}
             onPress={() => onSelectMode(mode)}
-            minHeight={104}
-            titleSize={32}
+            minHeight={76}
+            titleSize={24}
             withArrow
           />
         ))}
@@ -96,5 +105,6 @@ const styles = StyleSheet.create({
   platformTextChosen: { color: Colors.ink },
   source: { marginTop: 8 },
   error: { marginTop: 16 },
-  modes: { marginTop: 22, gap: 12 },
+  featured: { marginTop: 28 },
+  modes: { marginTop: 28, gap: 10 },
 });

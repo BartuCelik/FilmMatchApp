@@ -78,6 +78,18 @@ it.each([
   expect(navigation.replace.mock.calls.map(([name]) => name)).toEqual([target]);
 });
 
+it('draws the ticket of the AI mode once its size is known', async () => {
+  await openRoom();
+  const ticket = screen.getByRole('button', { name: new RegExp(t.mode_ai_title) });
+  expect(screen.queryByTestId('glowing-paper')).toBeNull();
+
+  await fireEvent(ticket, 'layout', { nativeEvent: { layout: { width: 346, height: 136 } } });
+
+  expect(screen.getByTestId('glowing-paper')).toBeTruthy();
+  await press(t.mode_ai_title);
+  expect(storedMode()).toBe('ai');
+});
+
 it('follows the choice of the partner', async () => {
   await openRoom();
 
