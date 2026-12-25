@@ -54,12 +54,22 @@ const toItem = (item, type) => {
 export const pageForRoom = (sessionId) =>
   1 + ([...sessionId].reduce((sum, char) => sum + char.charCodeAt(0), 0) % DECK_PAGES);
 
-/** TMDB leaves the description empty when it has none in the language asked for (#49). */
-const fillOverviews = async (results, fetchEnglish) => {
-  if (results.every((item) => item.overview)) return results;
+const hasReadableTitle = (item) => /[a-z]/i.test(item.title ?? item.name);
+
+/**
+ * Where TMDB has no translation, the description is empty (#49) and the title is the original one,
+ * which may be in another script, such as Hindi.
+ */
+const fillFromEnglish = async (results, fetchEnglish) => {
+  if (results.every((item) => item.overview && hasReadableTitle(item))) return results;
   try {
-    const english = new Map((await fetchEnglish()).results.map((item) => [item.id, item.overview]));
-    return results.map((item) => ({ ...item, overview: item.overview || english.get(item.id) }));
+    const english = new Map((await fetchEnglish()).results.map((item) => [item.id, item]));
+    return results.map((item) => {
+      const translation = english.get(item.id);
+      if (!translation) return item;
+      const { title, name } = hasReadableTitle(item) ? item : translation;
+      return { ...item, title, name, overview: item.overview || translation.overview };
+    });
   } catch {
     return results;
   }
@@ -116,7 +126,7 @@ export const fetchDeck = async (
       page = ((page - 1) % fullPages) + 1;
       response = await fetchPage(page);
     }
-    const items = await fillOverviews(response.results, () => fetchPage(page, TMDB_LANGUAGES.en));
+    const items = await fillFromEnglish(response.results, () => fetchPage(page, TMDB_LANGUAGES.en));
     return items.map((item) => toItem(item, type));
   } catch (error) {
     throw new AppError('content_load_failed', error);
