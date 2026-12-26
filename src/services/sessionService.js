@@ -102,9 +102,10 @@ const nextRoomRef = (sessionId) => {
 
 /**
  * Another round is a new room, so votes and answers start empty. Whoever asks first creates it and
- * the other one joins it. Returns what the next screen needs; only the creator gets a code.
+ * the other one joins it. Returns what the next screen needs; only the creator gets a code. Returns
+ * null without joining when `isStillHere` says that this person has gone home meanwhile.
  */
-export const startNextRound = async (sessionId, userId) => {
+export const startNextRound = async (sessionId, userId, isStillHere = () => true) => {
   const code = await generateUniqueCode();
   const ref = doc(db, 'sessions', sessionId);
   const ownRef = nextRoomRef(sessionId);
@@ -121,6 +122,7 @@ export const startNextRound = async (sessionId, userId) => {
       await rememberRoom(nextId);
       return { sessionId: nextId, code };
     }
+    if (!isStillHere()) return null;
     try {
       await joinRoom(nextId, userId);
       return { sessionId: nextId };

@@ -363,6 +363,22 @@ describe('another round', () => {
     expect(getSessionParams()).not.toMatchObject({ sessionId: nextSessionId });
   });
 
+  it('stays open for the partner who started it when this person went home meanwhile', async () => {
+    await finishDeck({ heat: 'like' });
+    let sessionId;
+    await act(async () => {
+      ({ sessionId } = await startNextRound('room', 'partner'));
+    });
+    navigation.isFocused.mockReturnValueOnce(false);
+    await press(t.round_new);
+
+    expect(fakeFirestore.read(`sessions/${sessionId}`)).toMatchObject({
+      participants: ['partner'],
+      sessionStatus: 'waiting_for_partner',
+    });
+    expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
   it('can be tried again when it could not be started', async () => {
     await finishDeck({ heat: 'like' });
     fakeFirestore.failNext('runTransaction');
