@@ -118,10 +118,13 @@ describe('session updates', () => {
     const onChange = jest.fn();
     const unsubscribe = subscribeToSession(sessionId, onChange);
     await setSessionSelectedMode(sessionId, 'tv');
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ selectedMode: 'tv' }));
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ selectedMode: 'tv' }),
+      true,
+    );
 
     fakeFirestore.remove(`sessions/${sessionId}`);
-    expect(onChange).toHaveBeenLastCalledWith(null);
+    expect(onChange).toHaveBeenLastCalledWith(null, true);
 
     unsubscribe();
     expect(fakeFirestore.listenerCount()).toBe(0);
@@ -136,7 +139,10 @@ describe('session updates', () => {
 
     fakeFirestore.setOffline(false);
     fakeFirestore.write('sessions/room', { code: '123456' });
-    expect(onChange.mock.calls).toEqual([[null], [{ code: '123456' }]]);
+    expect(onChange.mock.calls).toEqual([
+      [null, true],
+      [{ code: '123456' }, true],
+    ]);
   });
 
   it('marks a disbanded room as completed', async () => {

@@ -66,25 +66,25 @@ export function PoolStatus({ generation, isHost, switchingMode, onSwitchMode }) 
 
   if (!generation.bothAnswered) {
     return (
-      <View style={styles.center}>
+      <ScrollView contentContainerStyle={styles.center}>
         <TornTicket isHost={isHost} missing={isHost ? 'guest' : 'host'} />
         <AppText variant="question" style={styles.title}>
           {t('curation_partner_waiting')}
         </AppText>
-      </View>
+      </ScrollView>
     );
   }
 
   if (!generation.stopped) {
     return (
-      <View style={styles.center}>
+      <ScrollView contentContainerStyle={styles.center}>
         <TicketFan />
         <AppText variant="question" style={styles.title}>
           {t('curation_generating_title')}
         </AppText>
         <AppText style={styles.text}>{t('curation_generating')}</AppText>
         <TicketBars />
-      </View>
+      </ScrollView>
     );
   }
 

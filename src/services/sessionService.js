@@ -132,15 +132,19 @@ export const startNextRound = async (sessionId, userId) => {
   }
 };
 
-/** Calls onData with the room, or null once the room no longer exists. */
+/**
+ * Calls onData with the room, or null once the room no longer exists, and whether the server has
+ * confirmed that.
+ */
 export const subscribeToSession = (sessionId, onData, onError) =>
   onSnapshot(
     doc(db, 'sessions', sessionId),
     // Without this, "missing from the cache" turning into "deleted on the server" sends no event.
     { includeMetadataChanges: true },
     (docSnap) => {
-      if (docSnap.exists()) onData(docSnap.data());
-      else if (!docSnap.metadata.fromCache) onData(null);
+      const { fromCache, hasPendingWrites } = docSnap.metadata;
+      if (docSnap.exists()) onData(docSnap.data(), !fromCache && !hasPendingWrites);
+      else if (!fromCache) onData(null, true);
     },
     onError,
   );

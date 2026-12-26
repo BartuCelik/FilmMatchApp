@@ -18,7 +18,7 @@ import { useSessionParams } from '../store/sessionStore';
 export default function ModeSelectionScreen({ navigation }) {
   const { t } = useI18n();
   const { sessionId, code } = useSessionParams();
-  const { session, leave } = useLiveSession(navigation, sessionId);
+  const { session, offline, leave } = useLiveSession(navigation, sessionId);
   useBackButton(leave);
   const [pressedMode, setPressedMode] = useState(null);
   const [error, setError] = useState('');
@@ -56,7 +56,7 @@ export default function ModeSelectionScreen({ navigation }) {
   const step = isPartnerReady ? 'choose' : 'wait';
   return (
     <Room>
-      <RoomHeader leavesRoom onBack={leave}>
+      <RoomHeader leavesRoom offline={offline} onBack={leave}>
         {isPartnerReady ? <People isHost={session.hostId === getCurrentUserId()} /> : null}
       </RoomHeader>
       {session ? (

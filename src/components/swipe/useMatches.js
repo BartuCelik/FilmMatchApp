@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useOffline } from '../../hooks/useOffline';
 import { subscribeToVotes } from '../../services/voteService';
-
-/** Saving a vote takes a moment, so only a longer wait counts as a lost connection. */
-const OFFLINE_AFTER_MS = 8000;
 
 /** Follows both people's votes: the films both liked, and the newest match to celebrate. */
 export function useMatches({ sessionId, userId, partnerId, movies }) {
@@ -12,7 +10,7 @@ export function useMatches({ sessionId, userId, partnerId, movies }) {
   const [partnerSeenAt, setPartnerSeenAt] = useState(null);
   const [partnerLeft, setPartnerLeft] = useState(false);
   const [synced, setSynced] = useState(true);
-  const [offline, setOffline] = useState(false);
+  const offline = useOffline(synced);
   const previousMatchIdsRef = useRef([]);
 
   const movieById = useMemo(
@@ -44,15 +42,6 @@ export function useMatches({ sessionId, userId, partnerId, movies }) {
     if (!sessionId || !userId || !partnerId) return undefined;
     return subscribeToVotes(sessionId, (...args) => handleVotes(...args));
   }, [sessionId, userId, partnerId]);
-
-  useEffect(() => {
-    if (synced) return undefined;
-    const timer = setTimeout(() => setOffline(true), OFFLINE_AFTER_MS);
-    return () => {
-      clearTimeout(timer);
-      setOffline(false);
-    };
-  }, [synced]);
 
   const dismissNewMatch = useCallback(() => setNewMatch(null), []);
 

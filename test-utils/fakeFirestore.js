@@ -8,6 +8,7 @@ const listeners = new Set();
 const pendingFailures = [];
 let nextId = 1;
 let offline = false;
+let pendingWrites = false;
 
 export class Timestamp {
   constructor(millis) {
@@ -94,7 +95,7 @@ const documentSnapshot = (path) => ({
   ref: { type: 'document', path, id: path.split('/').pop() },
   exists: () => documents.has(path),
   data: () => clone(documents.get(path)),
-  metadata: { fromCache: offline },
+  metadata: { fromCache: offline, hasPendingWrites: pendingWrites },
 });
 
 const querySnapshot = ({ path, filters = [] }) => {
@@ -234,6 +235,7 @@ export const fakeFirestore = {
     pendingFailures.length = 0;
     nextId = 1;
     offline = false;
+    pendingWrites = false;
   },
   read: (path) => clone(documents.get(path)),
   list: (path) => querySnapshot({ path }).docs.map((entry) => ({ id: entry.id, ...entry.data() })),
@@ -262,6 +264,10 @@ export const fakeFirestore = {
     [...listeners]
       .filter((listener) => listener.includeMetadataChanges)
       .forEach((listener) => listener.onNext(snapshotOf(listener.target)));
+  },
+  /** Later snapshots contain writes the server has not confirmed, as before the SDK notices an outage. */
+  setPendingWrites(value) {
+    pendingWrites = value;
   },
   /** Ends every subscription with an error, as Firestore does when access is lost. */
   failListeners(error = new Error('permission-denied')) {
