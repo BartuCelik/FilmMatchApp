@@ -76,6 +76,7 @@ npx expo start
 | `npm test` | App services and screens |
 | `npm run test:worker` | Curation worker |
 | `npm run test:rules` | Firestore rules (needs Java 21+ and `npm install` in `firestore-tests/`) |
+| `npm run typecheck` | TypeScript types |
 | `npm run lint`, `npm run format:check` | Code style |
 | `npm run check:theme` | No hex or rgb colours outside `Colors.js` |
 

@@ -1,22 +1,21 @@
-// Fails when a colour is written outside src/constants/Colors.js.
+// Fails when a colour is written outside src/constants/Colors.
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 
 const root = process.cwd();
-const palette = join(root, 'src', 'constants', 'Colors.js');
+const SOURCE = /\.(js|tsx?)$/;
+const palette = join('src', 'constants', 'Colors.');
 const COLOR = /#[0-9a-fA-F]{3,8}\b|\brgba?\(/g;
 
 const sources = readdirSync(join(root, 'src'), { recursive: true })
-  .filter((name) => name.endsWith('.js'))
-  .map((name) => join(root, 'src', name))
-  .filter((file) => file !== palette);
+  .map((name) => join('src', name))
+  .filter((file) => SOURCE.test(file) && !file.startsWith(palette));
+const app = readdirSync(root).filter((name) => /^App\./.test(name));
 
-const hits = [join(root, 'App.js'), ...sources].flatMap((file) =>
-  readFileSync(file, 'utf8')
+const hits = [...app, ...sources].flatMap((file) =>
+  readFileSync(join(root, file), 'utf8')
     .split(/\r?\n/)
-    .flatMap((line, i) =>
-      (line.match(COLOR) ?? []).map((color) => `${relative(root, file)}:${i + 1}: ${color}`),
-    ),
+    .flatMap((line, i) => (line.match(COLOR) ?? []).map((color) => `${file}:${i + 1}: ${color}`)),
 );
 
 if (hits.length) {

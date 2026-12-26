@@ -9,7 +9,7 @@ const expoModulesCore = path.dirname(
 
 module.exports = {
   preset: 'jest-expo',
-  testMatch: ['<rootDir>/__tests__/**/*.test.js'],
+  testMatch: ['<rootDir>/__tests__/**/*.test.{js,ts,tsx}'],
   resolver: 'react-native-reanimated/jest/resolver',
   setupFiles: ['react-native-gesture-handler/jestSetup', '<rootDir>/jest.setup.js'],
   moduleNameMapper: { '^expo-modules-core$': expoModulesCore },
