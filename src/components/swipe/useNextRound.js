@@ -11,7 +11,8 @@ export function useNextRound({ session, sessionId, userId, navigation }) {
     setError(false);
     setStarting(true);
     try {
-      const next = await startNextRound(sessionId, userId);
+      const next = await startNextRound(sessionId, userId, () => navigation.isFocused());
+      if (!next) return;
       if (!navigation.isFocused()) {
         // The person went home meanwhile, so the partner must not wait for them there.
         disbandSession(next.sessionId).catch(() => {});
