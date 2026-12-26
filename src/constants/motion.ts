@@ -12,7 +12,7 @@ export const Springs = {
 const settle = Easing.bezier(0.2, 0.8, 0.2, 1);
 
 /** Something appears from slightly below. */
-export const riseIn = (delay, duration = 380, from = 24) =>
+export const riseIn = (delay: number, duration = 380, from = 24) =>
   new Keyframe({
     0: { opacity: 0, transform: [{ translateY: from }] },
     100: { opacity: 1, transform: [{ translateY: 0 }], easing: settle },
