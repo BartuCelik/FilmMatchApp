@@ -222,7 +222,7 @@ export function parsePicks(text) {
   return picks.slice(0, CANDIDATE_COUNT);
 }
 
-/** Same shape as the client's TMDB items (src/services/tmdbService.js) plus source/reason. */
+/** Same shape as the client's TMDB items (src/services/tmdbService.ts) plus source/reason. */
 export function toPoolItem(pick, tmdbMovie) {
   const posterPath = tmdbMovie.poster_path || tmdbMovie.backdrop_path;
   return {

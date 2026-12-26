@@ -11,5 +11,5 @@ export const deviceRegion = () => {
   if (getCalendars()[0]?.timeZone === 'Europe/Istanbul') return 'TR';
   const region = getLocales()[0]?.regionCode;
   // Some locales name a whole area, such as '419' for Latin America.
-  return /^[A-Z]{2}$/.test(region) ? region : DEFAULT_REGION;
+  return region && /^[A-Z]{2}$/.test(region) ? region : DEFAULT_REGION;
 };

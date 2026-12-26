@@ -1,11 +1,21 @@
-import { doc, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
+import type { DocumentReference, Timestamp, UpdateData } from 'firebase/firestore';
 import { providerFilter } from '../constants/platforms';
+import type { Locale } from '../i18n/strings';
+import type { CurationAnswers } from '../models/curation';
+import type { PoolFilm } from '../models/film';
+import type { AiStatus, Session } from '../models/session';
 import { DEFAULT_REGION } from './deviceRegion';
 import { db } from './firebaseConfig';
+import { sessionRef } from './sessionRef';
 
 /** Saves one person's answers in a single write. */
-export const updateCurationResponses = async (sessionId, userId, curationPayload) => {
-  await updateDoc(doc(db, 'sessions', sessionId), {
+export const updateCurationResponses = async (
+  sessionId: string,
+  userId: string,
+  curationPayload: CurationAnswers,
+) => {
+  await updateDoc(sessionRef(sessionId), {
     [`curationResponses.${userId}`]: {
       ...curationPayload,
       submittedAt: serverTimestamp(),
@@ -19,24 +29,27 @@ const REQUEST_TIMEOUT_MS = 60000;
 export const AI_STALE_MS = 90000;
 
 /** Null for a missing timestamp, or one the server has not set yet. */
-export const toMillis = (timestamp) => timestamp?.toMillis?.() ?? null;
+export const toMillis = (timestamp: Timestamp | null | undefined) =>
+  timestamp?.toMillis?.() ?? null;
 
 /**
  * Did the generating device disappear? Without aiStartedAt (old rooms, or a write that has not
  * reached the server yet) a generation is never considered stalled.
  */
-export const isAiGenerationStale = (session, now = Date.now()) => {
+export const isAiGenerationStale = (session: Session | null | undefined, now = Date.now()) => {
   if (session?.aiStatus !== 'generating') return false;
   const started = toMillis(session.aiStartedAt);
   return started != null && now - started > AI_STALE_MS;
 };
 
+const STOPPED_STATUSES: (AiStatus | undefined)[] = ['error', 'failed', 'limit'];
+
 /** Generation ended without films, or the generating device disappeared. */
-export const isAiGenerationStopped = (session) =>
-  ['error', 'failed', 'limit'].includes(session?.aiStatus) || isAiGenerationStale(session);
+export const isAiGenerationStopped = (session: Session | null | undefined) =>
+  STOPPED_STATUSES.includes(session?.aiStatus) || isAiGenerationStale(session);
 
 /** When the generation will count as stalled (epoch ms), or null if unknown. */
-export const aiGenerationStaleAt = (session) => {
+export const aiGenerationStaleAt = (session: Session | null | undefined) => {
   const started = toMillis(session?.aiStartedAt);
   return started == null ? null : started + AI_STALE_MS;
 };
@@ -45,7 +58,7 @@ export const aiGenerationStaleAt = (session) => {
  * Claims the generation for this device; null if another device is already on it.
  * When both phones press "Try again" at once, only one wins.
  */
-const claimAiGeneration = async (ref, userId) =>
+const claimAiGeneration = async (ref: DocumentReference<Session>, userId: string) =>
   runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
     const data = snap.data();
@@ -62,7 +75,12 @@ const claimAiGeneration = async (ref, userId) =>
   });
 
 /** Store the outcome only while this device still owns the generation; a late result is dropped. */
-const finishAiGeneration = async (ref, userId, claimedAt, result) => {
+const finishAiGeneration = async (
+  ref: DocumentReference<Session>,
+  userId: string,
+  claimedAt: number,
+  result: UpdateData<Session>,
+) => {
   // Past the stale limit the same user may have restarted, which aiGeneratorId cannot tell apart.
   if (Date.now() - claimedAt > AI_STALE_MS) return;
   await runTransaction(db, async (tx) => {
@@ -72,8 +90,13 @@ const finishAiGeneration = async (ref, userId, claimedAt, result) => {
   });
 };
 
+interface PoolAnswer {
+  moviePool?: PoolFilm[];
+  quotaReached?: boolean;
+}
+
 /** Asks the Worker for films. Never throws: any failure is an answer without films. */
-const requestPool = async (session, locale) => {
+const requestPool = async (session: Session, locale: Locale): Promise<PoolAnswer> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
@@ -85,10 +108,10 @@ const requestPool = async (session, locale) => {
       signal: controller.signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        userA: session.curationResponses[a],
-        userB: session.curationResponses[b],
+        userA: session.curationResponses?.[a],
+        userB: session.curationResponses?.[b],
         locale,
-        ...(session.platforms?.length > 0
+        ...(session.platforms?.length
           ? {
               platforms: providerFilter(session.platforms),
               region: session.region ?? DEFAULT_REGION,
@@ -107,7 +130,7 @@ const requestPool = async (session, locale) => {
   }
 };
 
-const failureStatus = (quotaReached, attempts) => {
+const failureStatus = (quotaReached: boolean | undefined, attempts: number): AiStatus => {
   if (quotaReached) return 'limit';
   return attempts >= MAX_AI_ATTEMPTS ? 'failed' : 'error';
 };
@@ -116,8 +139,8 @@ const failureStatus = (quotaReached, attempts) => {
  * Fetches the film pool from the Cloudflare Worker and stores it in the room.
  * Both phones may call it; claimAiGeneration lets only one of them generate (#14).
  */
-export const generateAiPool = async (sessionId, userId, locale) => {
-  const ref = doc(db, 'sessions', sessionId);
+export const generateAiPool = async (sessionId: string, userId: string, locale: Locale) => {
+  const ref = sessionRef(sessionId);
   const claimedAt = Date.now();
   const session = await claimAiGeneration(ref, userId);
   if (!session) return;
