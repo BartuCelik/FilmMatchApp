@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { saveSignOfLife } from '../../services/voteService';
 
-const BEAT_MS = 30000;
+const BEAT_MS = 20000;
 /** A single beat can get lost on a slow connection. */
 const MISSED_BEATS = 3;
 
