@@ -542,7 +542,7 @@ describe('a partner who goes quiet', () => {
     await openRoom();
     await pass(60000);
     await partnerGivesSign();
-    await pass(89000);
+    await pass(59000);
     expect(screen.queryByText(t.swipe_partner_away)).toBeNull();
     await pass(1000);
     expect(screen.getByText(t.swipe_partner_away)).toBeTruthy();
@@ -555,7 +555,7 @@ describe('a partner who goes quiet', () => {
     await openRoom({ moviePool: [heat] });
     await vote(t.swipe_like);
     expect(screen.getByText(t.swipe_partner_still)).toBeTruthy();
-    await pass(90000);
+    await pass(60000);
     expect(screen.getByText(t.swipe_partner_away)).toBeTruthy();
     expect(screen.queryByText(t.swipe_partner_still)).toBeNull();
   });
@@ -577,14 +577,14 @@ describe('a partner who goes quiet', () => {
 
   it('hears from this phone while it is on the screen', async () => {
     await openRoom();
-    await pass(30000);
+    await pass(20000);
     const first = fakeFirestore.read('sessions/room/votes/me').updatedAt.toMillis();
-    await pass(30000);
+    await pass(20000);
     const second = fakeFirestore.read('sessions/room/votes/me').updatedAt.toMillis();
-    expect(second - first).toBe(30000);
+    expect(second - first).toBe(20000);
 
     await screen.unmount();
-    await pass(30000);
+    await pass(20000);
     expect(fakeFirestore.read('sessions/room/votes/me').updatedAt.toMillis()).toBe(second);
   });
 });
