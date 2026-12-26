@@ -37,13 +37,23 @@ it("reports everyone's votes by user and passes on a lost subscription", async (
   const onError = jest.fn();
   subscribeToVotes('room', onVotes, onError);
   await saveVote({ sessionId: 'room', userId: 'me', movieId: 'movie-1', vote: 'like' });
-  expect(onVotes).toHaveBeenLastCalledWith({ me: { 'movie-1': 'like' }, partner: {} }, true, {
-    me: expect.any(Number),
-    partner: null,
-  });
+  expect(onVotes).toHaveBeenLastCalledWith(
+    { me: { 'movie-1': 'like' }, partner: {} },
+    true,
+    {
+      me: expect.any(Number),
+      partner: null,
+    },
+    { me: false, partner: false },
+  );
 
   fakeFirestore.setOffline(true);
-  expect(onVotes).toHaveBeenLastCalledWith(expect.anything(), false, expect.anything());
+  expect(onVotes).toHaveBeenLastCalledWith(
+    expect.anything(),
+    false,
+    expect.anything(),
+    expect.anything(),
+  );
 
   fakeFirestore.failListeners();
   expect(onError).toHaveBeenCalledTimes(1);

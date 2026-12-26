@@ -40,7 +40,15 @@ function MatchRow({ movie }) {
  * The films both people want to watch. `onContinue` is left out once the deck is finished; another
  * round can start when both have finished.
  */
-export function MatchList({ movies, partnerDone, partnerAway, nextRound, onContinue, onLeave }) {
+export function MatchList({
+  movies,
+  partnerDone,
+  partnerAway,
+  partnerLeft,
+  nextRound,
+  onContinue,
+  onLeave,
+}) {
   const { t } = useI18n();
   return (
     <View style={styles.list}>
@@ -59,8 +67,11 @@ export function MatchList({ movies, partnerDone, partnerAway, nextRound, onConti
       ) : (
         <View style={styles.buttons}>
           {nextRound.error ? <AlertStrip message={t('round_failed')} /> : null}
-          {nextRound.partnerStarted ? (
-            <AppText style={styles.partnerStarted}>{t('round_partner_started')}</AppText>
+          {partnerLeft || nextRound.partnerStarted ? (
+            <AppText style={styles.partnerNews}>
+              {/* A round they had started is closed or empty by now. */}
+              {t(partnerLeft ? 'session_ended_title' : 'round_partner_started')}
+            </AppText>
           ) : null}
           {partnerDone ? (
             <AppButton
@@ -85,7 +96,7 @@ const styles = StyleSheet.create({
   list: { flex: 1, paddingBottom: 12 },
   content: { gap: 14, paddingTop: 22, paddingBottom: 22 },
   buttons: { gap: 10 },
-  partnerStarted: { textAlign: 'center' },
+  partnerNews: { textAlign: 'center' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

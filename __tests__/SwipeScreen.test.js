@@ -276,13 +276,60 @@ it('lists the matches in the order of the deck, whatever the order of the votes'
   expect(titles).toEqual(['Heat', 'Alien']);
 });
 
-describe('another round', () => {
-  const finishDeck = async (partnerVotes) => {
-    fakeFirestore.write('sessions/room/votes/partner', { votes: partnerVotes });
-    await openRoom({ moviePool: [heat] });
-    await vote(t.swipe_dislike);
-  };
+const finishDeck = async (partnerVotes) => {
+  fakeFirestore.write('sessions/room/votes/partner', { votes: partnerVotes });
+  await openRoom({ moviePool: [heat] });
+  await vote(t.swipe_dislike);
+};
 
+describe('leaving the finished list', () => {
+  const goHome = () => press(t.session_home);
+  const partnerLeaves = () =>
+    act(async () => voteService.saveLeft({ sessionId: 'room', userId: 'partner' }));
+
+  it('tells the partner, also when a sign of life follows', async () => {
+    await finishDeck({ heat: 'like' });
+    await goHome();
+    // The screen is still closing.
+    await act(async () => jest.advanceTimersByTime(30000));
+
+    expect(fakeFirestore.read('sessions/room/votes/me')).toMatchObject({
+      votes: { heat: 'dislike' },
+      left: true,
+    });
+    expect(fakeFirestore.read('sessions/room').sessionStatus).toBe('active');
+  });
+
+  it('works when the partner cannot be told', async () => {
+    await finishDeck({ heat: 'like' });
+    fakeFirestore.failNext('setDoc');
+    await goHome();
+
+    expect(fakeFirestore.read('sessions/room/votes/me')).not.toHaveProperty('left');
+    expect(navigation.popToTop).toHaveBeenCalledTimes(1);
+  });
+
+  it('is shown to this person when the partner does it, and leaves both ways open', async () => {
+    await finishDeck({ heat: 'like' });
+    expect(screen.queryByText(t.session_ended_title)).toBeNull();
+    await partnerLeaves();
+
+    expect(screen.getByText(t.session_ended_title)).toBeTruthy();
+    expect(screen.getByRole('button', { name: t.round_new })).toBeTruthy();
+    expect(screen.getByRole('button', { name: t.session_home })).toBeTruthy();
+  });
+
+  it('is shown instead of a round the partner had started', async () => {
+    await finishDeck({ heat: 'like' });
+    await act(async () => startNextRound('room', 'partner'));
+    await partnerLeaves();
+
+    expect(screen.getByText(t.session_ended_title)).toBeTruthy();
+    expect(screen.queryByText(t.round_partner_started)).toBeNull();
+  });
+});
+
+describe('another round', () => {
   it('starts in a new room, where the partner can follow', async () => {
     await finishDeck({ heat: 'like' });
     await press(t.round_new);
@@ -345,6 +392,7 @@ it('asks before going home from the list while the partner is still swiping', as
 
   expect(navigation.popToTop).toHaveBeenCalledTimes(1);
   expect(fakeFirestore.read('sessions/room').sessionStatus).toBe('completed');
+  expect(fakeFirestore.read('sessions/room/votes/me')).not.toHaveProperty('left');
 });
 
 it('opens the list from a match and leads back to the same film', async () => {
