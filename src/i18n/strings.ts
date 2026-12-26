@@ -2,6 +2,8 @@ import { expo } from '../../app.json';
 
 const APP_NAME = expo.name;
 
+export type Locale = keyof typeof STRINGS;
+
 export const STRINGS = {
   tr: {
     person_you: 'Sen',
