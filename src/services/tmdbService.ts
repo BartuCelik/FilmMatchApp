@@ -1,5 +1,8 @@
 import axios from 'axios';
 import { providerFilter } from '../constants/platforms';
+import type { Locale } from '../i18n/strings';
+import type { Film, FilmDetails, FilmSuggestion, FilmType } from '../models/film';
+import type { SessionMode } from '../models/session';
 import { DEFAULT_REGION, deviceRegion } from './deviceRegion';
 import { AppError } from './errors';
 
@@ -18,7 +21,7 @@ const CINEMA_RUN_DAYS = 35;
 const NEW_FILM_DAYS = 90;
 const MAX_SEARCH_RESULTS = 4;
 const MAX_CAST = 4;
-const TMDB_LANGUAGES = {
+const TMDB_LANGUAGES: Record<Locale, string> = {
   tr: 'tr-TR',
   en: 'en-US',
   de: 'de-DE',
@@ -27,10 +30,58 @@ const TMDB_LANGUAGES = {
   it: 'it-IT',
 };
 
-const languageOf = (locale) => TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr;
+/** A film or series in a TMDB list. Films have a `title`, series a `name`. */
+interface TmdbItem {
+  id: number;
+  title?: string;
+  name?: string;
+  overview: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  vote_average: number;
+  genre_ids?: number[];
+}
 
-const request = async (path, params) => {
-  const { data } = await axios.get(`${BASE_URL}${path}`, {
+interface TmdbPage {
+  results: TmdbItem[];
+  total_results: number;
+}
+
+interface TmdbSearchPage {
+  results: {
+    id: number;
+    title: string;
+    original_title: string;
+    release_date?: string;
+    poster_path: string | null;
+  }[];
+}
+
+interface TmdbProvider {
+  provider_name: string;
+}
+
+/** By country (ISO 3166). */
+type TmdbProviders = Record<
+  string,
+  { flatrate?: TmdbProvider[]; rent?: TmdbProvider[]; buy?: TmdbProvider[] }
+>;
+
+interface TmdbDetails {
+  release_date?: string;
+  first_air_date?: string;
+  genres?: { name: string }[];
+  runtime?: number;
+  credits?: { cast?: { name: string }[] };
+  'watch/providers'?: { results?: TmdbProviders };
+}
+
+type Params = Record<string, string | number | boolean>;
+
+const languageOf = (locale: Locale) => TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr;
+
+const request = async <T>(path: string, params: Params) => {
+  const { data } = await axios.get<T>(`${BASE_URL}${path}`, {
     params: { api_key: API_KEY, ...params },
     timeout: REQUEST_TIMEOUT_MS,
   });
@@ -38,13 +89,13 @@ const request = async (path, params) => {
 };
 
 /** Films and series share one shape; the Worker's pool items match it (worker/src/curation.js). */
-const toItem = (item, type) => {
+const toItem = (item: TmdbItem, type: FilmType): Film => {
   const imagePath = item.poster_path || item.backdrop_path;
   return {
     id: `${type}-${item.id}`,
     tmdbId: item.id,
     type,
-    title: type === 'tv' ? item.name : item.title,
+    title: (type === 'tv' ? item.name : item.title) ?? '',
     score: item.vote_average,
     overview: item.overview,
     genreIds: item.genre_ids ?? [],
@@ -53,16 +104,16 @@ const toItem = (item, type) => {
 };
 
 /** Rooms differ in which page of the most popular titles they get; both phones get the same one. */
-export const pageForRoom = (sessionId) =>
+export const pageForRoom = (sessionId: string) =>
   1 + ([...sessionId].reduce((sum, char) => sum + char.charCodeAt(0), 0) % DECK_PAGES);
 
-const hasReadableTitle = (item) => /[a-z]/i.test(item.title ?? item.name);
+const hasReadableTitle = (item: TmdbItem) => /[a-z]/i.test(item.title ?? item.name ?? '');
 
 /**
  * Where TMDB has no translation, the description is empty (#49) and the title is the original one,
  * which may be in another script, such as Hindi.
  */
-const fillFromEnglish = async (results, fetchEnglish) => {
+const fillFromEnglish = async (results: TmdbItem[], fetchEnglish: () => Promise<TmdbPage>) => {
   if (results.every((item) => item.overview && hasReadableTitle(item))) return results;
   try {
     const english = new Map((await fetchEnglish()).results.map((item) => [item.id, item]));
@@ -80,7 +131,7 @@ const fillFromEnglish = async (results, fetchEnglish) => {
 const isoDate = (daysAgo = 0) => new Date(Date.now() - daysAgo * DAY_MS).toISOString().slice(0, 10);
 
 /** Released titles that can be watched at home, on one of the platforms if any are chosen. */
-const homeFilters = (type, region, platforms) => ({
+const homeFilters = (type: FilmType, region: string, platforms: number[]): Params => ({
   'vote_count.gte': MIN_VOTES,
   watch_region: region,
   with_watch_monetization_types: 'flatrate|free|ads|rent|buy',
@@ -89,7 +140,7 @@ const homeFilters = (type, region, platforms) => ({
 });
 
 /** New films that opened in the country's cinemas lately; TMDB does not know when a run ends. */
-const cinemaFilters = (region) => ({
+const cinemaFilters = (region: string): Params => ({
   region,
   with_release_type: '2|3',
   'release_date.gte': isoDate(CINEMA_RUN_DAYS),
@@ -102,18 +153,18 @@ const cinemaFilters = (region) => ({
  * `region` is the country of the room, not of the phone.
  */
 export const fetchDeck = async (
-  mode,
-  locale,
-  sessionId,
-  { platforms = [], region = DEFAULT_REGION } = {},
-) => {
+  mode: SessionMode,
+  locale: Locale,
+  sessionId: string,
+  { platforms = [], region = DEFAULT_REGION }: { platforms?: number[]; region?: string } = {},
+): Promise<Film[]> => {
   try {
     if (!API_KEY) throw new Error('EXPO_PUBLIC_TMDB_API_KEY is not set');
-    const type = mode === 'tv' ? 'tv' : 'movie';
+    const type: FilmType = mode === 'tv' ? 'tv' : 'movie';
     const filters =
       mode === 'cinema' ? cinemaFilters(region) : homeFilters(type, region, platforms);
-    const fetchPage = (page, language = languageOf(locale)) =>
-      request(`/discover/${type}`, {
+    const fetchPage = (page: number, language = languageOf(locale)) =>
+      request<TmdbPage>(`/discover/${type}`, {
         language,
         page,
         sort_by: 'popularity.desc',
@@ -136,9 +187,9 @@ export const fetchDeck = async (
 };
 
 /** Films for the search field, best match first. Optional help, so a failure is an empty list. */
-export const searchFilms = async (query, locale) => {
+export const searchFilms = async (query: string, locale: Locale): Promise<FilmSuggestion[]> => {
   try {
-    const { results } = await request('/search/movie', {
+    const { results } = await request<TmdbSearchPage>('/search/movie', {
       query,
       language: languageOf(locale),
       include_adult: false,
@@ -156,16 +207,20 @@ export const searchFilms = async (query, locale) => {
 };
 
 /** Every provider in this phone's country once, with those of the subscription first. */
-const providersOf = (results) => {
+const providersOf = (results?: TmdbProviders) => {
   const { flatrate = [], rent = [], buy = [] } = results?.[deviceRegion()] ?? {};
   return [...new Set([...flatrate, ...rent, ...buy].map((provider) => provider.provider_name))];
 };
 
 /** What a ticket shows beyond the list. Optional information, so a failure is null. */
-export const fetchFilmDetails = async (type, tmdbId, locale) => {
+export const fetchFilmDetails = async (
+  type: FilmType,
+  tmdbId: number,
+  locale: Locale,
+): Promise<FilmDetails | null> => {
   if (!tmdbId) return null;
   try {
-    const film = await request(`/${type}/${tmdbId}`, {
+    const film = await request<TmdbDetails>(`/${type}/${tmdbId}`, {
       language: languageOf(locale),
       append_to_response: 'credits,watch/providers',
     });
