@@ -20,7 +20,7 @@ const VIBES = [
   { signal: 'switching off', labelKey: 'curation_vibe_switch_off' },
 ];
 
-export function VibeStep({ answers, onChange, onFieldFocus }) {
+export function VibeStep({ answers, onChange }) {
   const { t } = useI18n();
   const { username } = useSessionParams();
   const { vibes, moodText } = answers;
@@ -61,7 +61,6 @@ export function VibeStep({ answers, onChange, onFieldFocus }) {
         placeholder={t('curation_mood_placeholder')}
         value={moodText}
         onChangeText={(text) => onChange({ moodText: text })}
-        onFieldFocus={onFieldFocus}
       />
     </View>
   );

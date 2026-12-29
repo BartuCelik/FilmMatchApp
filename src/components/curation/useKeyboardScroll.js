@@ -1,72 +1,50 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { Dimensions, Keyboard, Platform } from 'react-native';
+import { Keyboard, TextInput } from 'react-native';
 
-/** The field is measured a moment after the focus or the keyboard event. */
-const SCROLL_DELAY_MS = Platform.OS === 'ios' ? 90 : 160;
-/** Used until the keyboard has reported its real height. */
-const ASSUMED_KEYBOARD_HEIGHT = 300;
-const KEYBOARD_GAP = 8;
-/** The button below the questions stays above the keyboard too. */
-const BUTTON_SPACE = 96;
-/** A smaller overlap is not worth a scroll. */
-const TOLERANCE = 2;
-
-/** Scrolls the focused text field above the keyboard. */
+/**
+ * Keeps the focused text field above the keyboard, with as much as fits of what follows it. Each
+ * change of size counts: the keyboard makes the visible part smaller, typing the content longer.
+ */
 export function useKeyboardScroll() {
   const scrollViewRef = useRef(null);
-  const scrollYRef = useRef(0);
-  const keyboardHeightRef = useRef(0);
-  const activeFieldRef = useRef(null);
-  const timerRef = useRef(null);
+  const visibleHeightRef = useRef(0);
+  const contentHeightRef = useRef(0);
 
-  const scheduleScroll = useCallback(() => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
-      const field = activeFieldRef.current?.current;
-      if (!field || !scrollViewRef.current) return;
-
-      const keyboardHeight = keyboardHeightRef.current || ASSUMED_KEYBOARD_HEIGHT;
-      const visibleBottom =
-        Dimensions.get('window').height - keyboardHeight - KEYBOARD_GAP - BUTTON_SPACE;
-
-      field.measureInWindow((_x, y, _width, height) => {
-        const overflow = y + height - visibleBottom;
-        if (overflow <= TOLERANCE) return;
-        const nextY = Math.max(0, scrollYRef.current + overflow);
-        scrollViewRef.current?.scrollTo({ y: nextY, animated: true });
-      });
-    }, SCROLL_DELAY_MS);
+  const showField = useCallback(() => {
+    // The field of the previous question loses the focus before its keyboard is gone.
+    const field = Keyboard.isVisible() && TextInput.State.currentlyFocusedInput();
+    if (!field || !scrollViewRef.current) return;
+    field.measureLayout(scrollViewRef.current.getInnerViewRef(), (_x, top, _width, height) => {
+      const visible = visibleHeightRef.current;
+      const end = Math.max(0, contentHeightRef.current - visible);
+      // In a text longer than the visible part, the last line matters more than the first.
+      const y = Math.min(end, Math.max(top, top + height - visible));
+      scrollViewRef.current?.scrollTo({ y, animated: true });
+    });
   }, []);
 
   useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, (e) => {
-      keyboardHeightRef.current = e.endCoordinates.height;
-      scheduleScroll();
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      keyboardHeightRef.current = 0;
-    });
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, [scheduleScroll]);
+    // iOS shrinks the scroll view along with the keyboard and stops any earlier scroll at the end
+    // it has at that moment, so this waits until the keyboard is all the way up.
+    const subscription = Keyboard.addListener('keyboardDidShow', showField);
+    return () => subscription.remove();
+  }, [showField]);
 
-  const onScroll = useCallback((e) => {
-    scrollYRef.current = e.nativeEvent.contentOffset.y;
-  }, []);
-
-  const onFieldFocus = useCallback(
-    (fieldRef) => {
-      activeFieldRef.current = fieldRef;
-      scheduleScroll();
+  const onLayout = useCallback(
+    (e) => {
+      visibleHeightRef.current = e.nativeEvent.layout.height;
+      showField();
     },
-    [scheduleScroll],
+    [showField],
   );
 
-  return { scrollViewRef, onScroll, onFieldFocus };
+  const onContentSizeChange = useCallback(
+    (_width, height) => {
+      contentHeightRef.current = height;
+      showField();
+    },
+    [showField],
+  );
+
+  return { scrollViewRef, onLayout, onContentSizeChange };
 }
