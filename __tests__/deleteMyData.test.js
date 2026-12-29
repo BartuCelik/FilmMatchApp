@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { act, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import HomeScreen from '../src/screens/HomeScreen';
@@ -72,6 +72,19 @@ it('deletes the answers and votes in every room, the user and what is on the pho
   expect(getAuth().currentUser).toBeNull();
   expect(await AsyncStorage.getAllKeys()).toEqual([]);
   expect(Alert.alert).toHaveBeenLastCalledWith(t.delete_done);
+});
+
+it('asks and reports in the dialogs of the browser on the web', async () => {
+  const sessionId = await playRoom();
+  jest.replaceProperty(Platform, 'OS', 'web');
+  window.confirm = jest.fn(() => true);
+  window.alert = jest.fn();
+  await renderScreen(<HomeScreen navigation={{ navigate: jest.fn() }} />);
+  await press(t.delete_link);
+
+  expect(window.confirm).toHaveBeenCalledWith(`${t.delete_title}\n\n${t.delete_body}`);
+  expectDeleted(sessionId);
+  expect(window.alert.mock.calls).toEqual([[t.delete_done]]);
 });
 
 it('works in a room joined with a code, and skips a room that no longer exists', async () => {

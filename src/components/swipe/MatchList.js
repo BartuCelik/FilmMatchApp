@@ -50,6 +50,18 @@ export function MatchList({
   onLeave,
 }) {
   const { t } = useI18n();
+  const partnerNews = () => {
+    // A round they had started is closed or empty by now.
+    if (partnerLeft) return 'session_ended_title';
+    // Whoever starts a round goes quiet in this room, so this comes before being away.
+    if (nextRound.partnerStarted) return 'round_partner_started';
+    // On the way to the next round it no longer matters who is quiet in this one.
+    if (nextRound.starting) return null;
+    // While they still swipe, the screen itself says that they are away.
+    return partnerDone && partnerAway ? 'swipe_partner_away' : null;
+  };
+  const newsKey = partnerNews();
+
   return (
     <View style={styles.list}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -67,10 +79,9 @@ export function MatchList({
       ) : (
         <View style={styles.buttons}>
           {nextRound.error ? <AlertStrip message={t('round_failed')} /> : null}
-          {partnerLeft || nextRound.partnerStarted ? (
-            <AppText style={styles.partnerNews}>
-              {/* A round they had started is closed or empty by now. */}
-              {t(partnerLeft ? 'session_ended_title' : 'round_partner_started')}
+          {newsKey ? (
+            <AppText variant="question" style={styles.partnerNews} accessibilityLiveRegion="polite">
+              {t(newsKey)}
             </AppText>
           ) : null}
           {partnerDone ? (
@@ -96,7 +107,7 @@ const styles = StyleSheet.create({
   list: { flex: 1, paddingBottom: 12 },
   content: { gap: 14, paddingTop: 22, paddingBottom: 22 },
   buttons: { gap: 10 },
-  partnerNews: { textAlign: 'center' },
+  partnerNews: { color: Colors.accent, fontSize: 22, lineHeight: 28, textAlign: 'center' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,7 +1,9 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants/Colors';
 import { useI18n } from '../../hooks/useI18n';
+import { useSessionParams } from '../../store/sessionStore';
 import { AppText } from '../common/AppText';
 
 /** Who is who: the host is always yellow and on the left, the one who joined pink. */
@@ -12,19 +14,29 @@ export function usePeople(isHost) {
   return isHost ? { host: you, guest: partner } : { host: partner, guest: you };
 }
 
+/** Your own initial. The partner is a figure, because their name never leaves their phone. */
+function Face({ isYou }) {
+  const { t, locale } = useI18n();
+  const { username } = useSessionParams();
+  if (!isYou) return <Ionicons name="person" size={18} color={Colors.ink} />;
+  // The name is already forgotten while the screen of a room you left fades out.
+  const [initial] = username || t('person_you');
+  return (
+    <AppText variant="strong" style={styles.initial} maxFontSizeMultiplier={1}>
+      {initial.toLocaleUpperCase(locale)}
+    </AppText>
+  );
+}
+
 export function People({ isHost }) {
   const { host, guest } = usePeople(isHost);
   return (
     <View style={styles.row} accessible accessibilityLabel={`${host}, ${guest}`}>
       <View style={[styles.person, styles.host]}>
-        <AppText variant="strong" style={styles.initial}>
-          {host[0]}
-        </AppText>
+        <Face isYou={isHost} />
       </View>
       <View style={[styles.person, styles.guest]}>
-        <AppText variant="strong" style={styles.initial}>
-          {guest[0]}
-        </AppText>
+        <Face isYou={!isHost} />
       </View>
     </View>
   );

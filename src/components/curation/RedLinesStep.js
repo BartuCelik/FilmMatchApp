@@ -14,7 +14,7 @@ const RED_LINES = [
   { signal: 'long films', labelKey: 'curation_red_long' },
 ];
 
-export function RedLinesStep({ answers, onChange, onFieldFocus }) {
+export function RedLinesStep({ answers, onChange }) {
   const { t } = useI18n();
   const { redLines, redLinesText } = answers;
 
@@ -50,7 +50,6 @@ export function RedLinesStep({ answers, onChange, onFieldFocus }) {
         placeholder={t('curation_red_note_placeholder')}
         value={redLinesText}
         onChangeText={(text) => onChange({ redLinesText: text })}
-        onFieldFocus={onFieldFocus}
       />
     </View>
   );

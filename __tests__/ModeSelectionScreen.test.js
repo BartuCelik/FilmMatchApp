@@ -13,7 +13,7 @@ import { press, renderScreen } from '../test-utils/renderScreen';
 const navigation = { replace: jest.fn(), popToTop: jest.fn(), dispatch: jest.fn() };
 const t = STRINGS.tr;
 
-const openRoom = async (room) => {
+const openRoom = async (room, params) => {
   fakeFirestore.write('sessions/room', {
     hostId: 'host',
     participants: ['host', 'partner'],
@@ -21,7 +21,7 @@ const openRoom = async (room) => {
     aiStatus: 'idle',
     ...room,
   });
-  await renderScreen(<ModeSelectionScreen navigation={navigation} />);
+  await renderScreen(<ModeSelectionScreen navigation={navigation} route={{ params }} />);
 };
 
 const storedMode = () => fakeFirestore.read('sessions/room').selectedMode;
@@ -53,6 +53,18 @@ it('shows the code to send until a partner joins, then the modes', async () => {
   expect(storedMode()).toBe('movie');
 });
 
+it('says in a next round that the partner has to press the button too', async () => {
+  await openRoom(
+    { participants: ['host'], sessionStatus: 'waiting_for_partner' },
+    { nextRound: true },
+  );
+
+  expect(screen.getByRole('header', { name: t.round_wait_title })).toBeTruthy();
+  expect(screen.getByText(t.round_wait_hint)).toBeTruthy();
+  expect(screen.queryByText(t.wait_title)).toBeNull();
+  expect(screen.queryByText(t.wait_hint)).toBeNull();
+});
+
 it.each([
   ['host', `${t.person_you}, ${t.person_partner}`],
   ['partner', `${t.person_partner}, ${t.person_you}`],
@@ -61,6 +73,16 @@ it.each([
   await openRoom();
 
   expect(screen.getByLabelText(label)).toBeTruthy();
+});
+
+it.each(['host', 'partner'])('shows only your own initial on the phone of the %s', async (uid) => {
+  signInAs(uid);
+  setSessionParams({ username: 'irem' });
+  await openRoom();
+
+  // Turkish has a dotted capital letter of its own.
+  expect(screen.getByText('İ')).toBeTruthy();
+  expect(screen.queryByText(t.person_partner[0])).toBeNull();
 });
 
 it.each([

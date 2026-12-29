@@ -19,7 +19,7 @@ export function useNextRound({ session, sessionId, userId, navigation }) {
         return;
       }
       setSessionParams(next);
-      navigation.replace('ModeSelection');
+      navigation.replace('ModeSelection', { nextRound: true });
     } catch {
       setError(true);
       setStarting(false);

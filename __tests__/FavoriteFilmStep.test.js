@@ -22,7 +22,7 @@ const field = () => screen.getByPlaceholderText(STRINGS.tr.curation_favorite_pla
 
 function Step() {
   const [answers, setAnswers] = useState({ favoriteFilm: '' });
-  return <FavoriteFilmStep answers={answers} onChange={setAnswers} onFieldFocus={() => {}} />;
+  return <FavoriteFilmStep answers={answers} onChange={setAnswers} />;
 }
 
 const type = async (text, wait = 500) => {
@@ -59,6 +59,17 @@ it('searches once typing pauses, and not for a single letter', async () => {
   await type('heat');
 
   expect(searchFilms.mock.calls).toEqual([['heat', 'tr']]);
+});
+
+it('keeps the films while the next letters are searched, so the list does not jump', async () => {
+  await type('hea');
+  await type('heat', 100);
+  expect(screen.getByText('Heat (1995)')).toBeTruthy();
+
+  searchFilms.mockResolvedValueOnce([interstellar]);
+  await act(async () => jest.advanceTimersByTime(500));
+  expect(screen.queryByText('Heat (1995)')).toBeNull();
+  expect(screen.getByText('Yıldızlararası (2014)')).toBeTruthy();
 });
 
 it('drops the results of an earlier text and keeps free text as the answer', async () => {

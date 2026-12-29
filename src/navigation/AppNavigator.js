@@ -52,7 +52,8 @@ export default function AppNavigator() {
       screenOptions={{
         // Screens draw their own header.
         headerShown: false,
-        cardStyle: { backgroundColor: Colors.room },
+        // `flex` keeps a long list inside the window in the browser, where the page does not scroll.
+        cardStyle: { flex: 1, backgroundColor: Colors.room },
         animation: reduceMotion ? 'none' : 'default',
         transitionSpec,
         cardStyleInterpolator: riseTransition,

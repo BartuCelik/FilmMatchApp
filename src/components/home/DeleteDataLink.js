@@ -1,8 +1,9 @@
 import React from 'react';
-import { Alert, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { useI18n } from '../../hooks/useI18n';
 import { deleteMyData } from '../../services/myDataService';
 import { AppText } from '../common/AppText';
+import { showAlert } from '../common/showAlert';
 
 /** The screen holds `deleting`, because no room may be started meanwhile. */
 export function DeleteDataLink({ deleting, setDeleting }) {
@@ -12,16 +13,16 @@ export function DeleteDataLink({ deleting, setDeleting }) {
     setDeleting(true);
     try {
       await deleteMyData();
-      Alert.alert(t('delete_done'));
+      showAlert(t('delete_done'));
     } catch {
-      Alert.alert(t('delete_failed'));
+      showAlert(t('delete_failed'));
     } finally {
       setDeleting(false);
     }
   };
 
   const ask = () =>
-    Alert.alert(t('delete_title'), t('delete_body'), [
+    showAlert(t('delete_title'), t('delete_body'), [
       { text: t('leave_cancel'), style: 'cancel' },
       { text: t('delete_confirm'), style: 'destructive', onPress: deleteData },
     ]);
