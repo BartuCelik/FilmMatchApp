@@ -7,6 +7,7 @@ import { setSessionParams } from '../src/store/sessionStore';
 import { STRINGS } from '../src/i18n/strings';
 import { signInAs } from '../test-utils/fakeAuth';
 import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
+import { setConnected } from '../test-utils/fakeNetwork';
 import { press, renderScreen } from '../test-utils/renderScreen';
 
 jest.mock('../src/services/tmdbService', () => ({ searchFilms: jest.fn(async () => []) }));
@@ -32,6 +33,7 @@ const notice = () => screen.queryByText(t.room_offline);
 beforeEach(async () => {
   jest.useFakeTimers();
   fakeFirestore.reset();
+  setConnected(true);
   await AsyncStorage.clear();
   signInAs('host');
   setSessionParams({ sessionId: 'room', code: '123456' });
@@ -76,6 +78,29 @@ it.each([
   expect(screen.getByText(t[visibleKey])).toBeTruthy();
 
   await setOffline(false);
+  expect(notice()).toBeNull();
+});
+
+it('says so when the phone loses its network, which Firestore does not notice there', async () => {
+  await open(ModeSelectionScreen, {});
+
+  await act(async () => setConnected(false));
+  await pass(7999);
+  expect(notice()).toBeNull();
+  await pass(1);
+  expect(notice()).toBeTruthy();
+
+  await act(async () => setConnected(true));
+  expect(notice()).toBeNull();
+});
+
+it('does not warn about a network that is back within seconds', async () => {
+  await open(ModeSelectionScreen, {});
+  await act(async () => setConnected(false));
+  await pass(5000);
+  await act(async () => setConnected(true));
+  await pass(20000);
+
   expect(notice()).toBeNull();
 });
 

@@ -12,6 +12,7 @@ import { STRINGS } from '../src/i18n/strings';
 import { pressInAlert } from '../test-utils/alerts';
 import { signInAs } from '../test-utils/fakeAuth';
 import { Timestamp, fakeFirestore } from '../test-utils/fakeFirestore';
+import { setConnected } from '../test-utils/fakeNetwork';
 import { press, renderScreen } from '../test-utils/renderScreen';
 
 jest.mock('../src/services/tmdbService', () => ({
@@ -95,6 +96,7 @@ const votesOf = (uid) => fakeFirestore.read(`sessions/room/votes/${uid}`)?.votes
 beforeEach(() => {
   jest.useFakeTimers();
   fakeFirestore.reset();
+  setConnected(true);
   jest.clearAllMocks();
   clearSessionParams();
   signInAs('me');
@@ -588,6 +590,18 @@ describe('a partner who goes quiet', () => {
     await act(async () => fakeFirestore.setOffline(true));
     await pass(120000);
     await act(async () => fakeFirestore.setOffline(false));
+    expect(screen.queryByText(t.swipe_partner_away)).toBeNull();
+  });
+
+  it('is not blamed when only this phone knows that its network is gone', async () => {
+    await openRoom();
+    await act(async () => setConnected(false));
+    await pass(8000);
+    await pass(112000);
+    expect(screen.getByText(t.swipe_offline)).toBeTruthy();
+    await act(async () => setConnected(true));
+
+    expect(screen.queryByText(t.swipe_offline)).toBeNull();
     expect(screen.queryByText(t.swipe_partner_away)).toBeNull();
   });
 
