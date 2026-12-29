@@ -51,7 +51,7 @@ export function useMatches({ sessionId, userId, partnerId, movies }) {
     partnerDone: movies.length > 0 && partnerVoteCount >= movies.length,
     partnerSeenAt,
     partnerLeft,
-    synced,
+    synced: synced && !offline,
     offline,
     newMatch,
     dismissNewMatch,
