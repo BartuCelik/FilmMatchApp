@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, BackHandler } from 'react-native';
+import { Alert, BackHandler, DeviceEventEmitter, ScrollView, TextInput } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import AiCurationQuestionsScreen from '../src/screens/AiCurationQuestionsScreen';
@@ -356,4 +356,65 @@ it('does not move on to the films of a room that has ended', async () => {
 
   expect(navigation.replace).not.toHaveBeenCalled();
   expect(navigation.dispatch).toHaveBeenCalledTimes(1);
+});
+
+describe('the text field above the keyboard', () => {
+  const t = STRINGS.tr;
+  const { scrollTo } = ScrollView.prototype;
+  const keyboard = (event) => act(async () => DeviceEventEmitter.emit(event, {}));
+  const focus = (field) =>
+    jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue(field);
+  /** A focused field at this place in the questions. */
+  const fieldAt = (top, height) =>
+    focus({ measureLayout: (_content, onMeasured) => onMeasured(0, top, 346, height) });
+  // The events of the list around the field, which is the nearest one to handle them.
+  const send = (event, ...args) =>
+    fireEvent(screen.getByLabelText(t.curation_mood_label), event, ...args);
+  const showUpTo = (height) => send('layout', { nativeEvent: { layout: { height } } });
+  const growTo = (height) => send('contentSizeChange', 390, height);
+
+  beforeEach(async () => {
+    await openAs('host');
+    scrollTo.mockClear();
+  });
+
+  afterEach(async () => {
+    await keyboard('keyboardDidHide');
+    jest.restoreAllMocks();
+  });
+
+  it('is scrolled into view once the keyboard is up, not while it still rises', async () => {
+    fieldAt(412, 80);
+    await growTo(560);
+    await keyboard('keyboardWillShow');
+    await showUpTo(318);
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    await keyboard('keyboardDidShow');
+    expect(scrollTo.mock.calls).toEqual([[{ y: 560 - 318, animated: true }]]);
+  });
+
+  it.each([
+    ['a note that grows is followed', 412, 140, 620, 620 - 318],
+    ['a note longer than the visible part shows its last line', 412, 400, 880, 412 + 400 - 318],
+    ['a search field stays at the top when its results do not fit', 156, 58, 610, 156],
+    ['a search field stays where it is while everything fits', 156, 58, 238, 0],
+  ])('%s', async (_what, top, height, content, y) => {
+    await showUpTo(318);
+    await keyboard('keyboardDidShow');
+    fieldAt(top, height);
+    await growTo(content);
+
+    expect(scrollTo).toHaveBeenLastCalledWith({ y, animated: true });
+  });
+
+  it('does not move a question whose field is not being typed in', async () => {
+    fieldAt(412, 80);
+    await growTo(560);
+    focus(null);
+    await keyboard('keyboardDidShow');
+    await growTo(620);
+
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
 });

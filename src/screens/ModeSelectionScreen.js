@@ -15,7 +15,7 @@ import { errorKey } from '../services/errors';
 import { setSessionPlatform, setSessionSelectedMode } from '../services/sessionService';
 import { useSessionParams } from '../store/sessionStore';
 
-export default function ModeSelectionScreen({ navigation }) {
+export default function ModeSelectionScreen({ navigation, route }) {
   const { t } = useI18n();
   const { sessionId, code } = useSessionParams();
   const { session, offline, leave } = useLiveSession(navigation, sessionId);
@@ -71,7 +71,7 @@ export default function ModeSelectionScreen({ navigation }) {
               onTogglePlatform={togglePlatform}
             />
           ) : (
-            <WaitingForPartner code={code} />
+            <WaitingForPartner code={code} nextRound={route.params?.nextRound} />
           )}
         </Animated.View>
       ) : null}

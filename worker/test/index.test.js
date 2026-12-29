@@ -145,6 +145,58 @@ test('405 on GET', async () => {
   assert.equal((await worker.fetch(new Request('https://x/curate'), env())).status, 405);
 });
 
+const corsHeaders = (res) =>
+  [...res.headers.keys()].filter((name) => name.startsWith('access-control-'));
+const from = (origin, method, body) =>
+  new Request('https://x/curate', { method, body, headers: { Origin: origin } });
+
+test('the preflight of the local web build passes without using any quota', async () => {
+  const unused = () => assert.fail('must not be called');
+  for (const origin of ['http://localhost:8081', 'http://127.0.0.1:19006', 'http://localhost']) {
+    const res = await worker.fetch(
+      from(origin, 'OPTIONS'),
+      env({ AI: { run: unused }, LIMITER: { limit: unused }, DAILY_LIMIT: { get: unused } }),
+    );
+    assert.equal(res.status, 204);
+    assert.equal(res.headers.get('access-control-allow-origin'), origin);
+    assert.equal(res.headers.get('access-control-allow-methods'), 'POST');
+    assert.equal(res.headers.get('access-control-allow-headers'), 'Content-Type');
+  }
+});
+
+test('the local web build can read results and errors', async () => {
+  okTmdb();
+  const origin = 'http://localhost:8081';
+  const limited = env({ LIMITER: { limit: async () => ({ success: false }) } });
+  for (const [body, environment, status] of [
+    [JSON.stringify(valid), env(), 200],
+    ['nope', env(), 400],
+    [JSON.stringify(valid), limited, 429],
+  ]) {
+    const res = await worker.fetch(from(origin, 'POST', body), environment);
+    assert.equal(res.status, status);
+    assert.equal(res.headers.get('access-control-allow-origin'), origin);
+  }
+});
+
+test('other origins and the phones get no CORS headers', async () => {
+  okTmdb();
+  for (const origin of [
+    'https://example.com',
+    'http://localhost.example.com',
+    'http://localhost:8081.example.com',
+    'https://localhost:8081',
+    'null',
+  ]) {
+    const res = await worker.fetch(from(origin, 'OPTIONS'), env());
+    assert.equal(res.status, 405);
+    assert.deepEqual(corsHeaders(res), []);
+  }
+  const phone = await worker.fetch(post(valid), env());
+  assert.equal(phone.status, 200);
+  assert.deepEqual(corsHeaders(phone), []);
+});
+
 test('obscure films are dropped when enough popular ones resolve', async () => {
   stubTmdb((q) => ({
     id: 1 + Number(q.split(' ')[1]),

@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { STRINGS } from '../src/i18n/strings';
 import { AppPreferencesProvider } from '../src/context/AppPreferencesContext';
 import { useLiveSession } from '../src/hooks/useLiveSession';
@@ -24,6 +24,10 @@ beforeEach(() => {
   signInAs('me');
   jest.clearAllMocks();
   setSessionParams({ sessionId: 'room' });
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
 });
 
 it('follows the room with one subscription until the screen closes', async () => {
@@ -101,6 +105,22 @@ it('does not blame the partner when the question outlived its screen', async () 
   expect(fakeFirestore.read('sessions/room').isDisbanded).toBe(true);
   expect(navigation.popToTop).toHaveBeenCalledTimes(1);
   expect(navigation.dispatch).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['leaves the room when the question is confirmed', true, 1],
+  ['stays in the room when the question is cancelled', false, 0],
+])('in a browser, %s', async (_what, confirmed, timesHome) => {
+  jest.replaceProperty(Platform, 'OS', 'web');
+  window.confirm = jest.fn(() => confirmed);
+  fakeFirestore.write('sessions/room', { participants: ['me', 'partner'] });
+  const { result } = await openRoom();
+  await act(async () => result.current.leave());
+
+  const { leave_title, leave_body } = STRINGS.tr;
+  expect(window.confirm.mock.calls).toEqual([[`${leave_title}\n\n${leave_body}`]]);
+  expect(navigation.popToTop).toHaveBeenCalledTimes(timesHome);
+  expect(Boolean(fakeFirestore.read('sessions/room').isDisbanded)).toBe(confirmed);
 });
 
 it('tells the guest apart from the host when the room ends', async () => {

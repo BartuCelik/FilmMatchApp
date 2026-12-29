@@ -26,14 +26,17 @@ phone A ──┐                         ┌── phone B
 - **The AI picks from a list when platforms are chosen.** The Worker first asks TMDB for about 100 films on them. Checking the AI's own ideas afterwards would leave too few films.
 - **A favourite film is looked up before the AI is asked.** The Worker sends the AI its language, genres, plot and similar films, because the title alone led to mostly American suggestions. The vote minimum depends on a film's original language: few people on TMDB rate Turkish films. The favourite itself is filtered out in code.
 - **A Worker instead of Cloud Functions.** Functions need Firebase's paid plan. Workers AI has a free daily quota, and no AI key reaches the app.
+- **Of all web pages, only those on `localhost` can read the Worker's answers.** The web build is for development, so CORS headers go to `http://localhost` and `http://127.0.0.1` alone. This does not stop other callers. The phones send no origin and need none.
 - **A daily cap of our own on AI calls.** The Worker's address is open to anyone, and on a paid Cloudflare plan every call past the free quota costs money. A Durable Object counts the calls of all users and stops at 60 per UTC day (`worker/src/dailyLimit.js`). If the counter fails, the AI is not called.
+- **Films and series of the room's country are mixed in.** Popular titles need 200 votes on TMDB, which few outside the big film countries reach. So up to 8 of the 20 come from a second request for that country with a minimum of 50. The room's id and country decide which, never the phone's language, because votes are matched by title. If that request fails twice, the phone shows the error with a retry button, because a list without them would not match the partner's.
+- **"In Cinemas" means opened in the last 28 days.** TMDB knows when a film opens in a country, not when its run ends, and we found no free source that does.
 - **The phone writes the film pool, not the Worker.** This keeps Firestore credentials out of the Worker. The cost is that a participant can write any pool into their own room.
 - **The model suggests, TMDB decides.** Every suggested film must be in the list of the chosen platforms or, without platforms, be found on TMDB. Films with too few votes for the chosen taste are only used when fewer than four others are left.
 - **Services throw translation keys.** `AppError.code` is a key in `src/i18n/strings.ts`, so screens choose the language.
 - **Dark theme only.** All colours live in `src/constants/Colors.ts`; `npm run check:theme` fails on a hex or rgb colour anywhere else.
 - **Motion runs on the UI thread.** The deck and the match use Reanimated shared values, so they stay smooth while React renders. Shared springs and transitions live in `src/constants/motion.ts`.
 - **Each phone remembers its rooms.** The rules let nobody list past rooms, so "Delete my data" works through the room ids saved on the phone. The room document itself stays, because the partner's data is in it.
-- **Names stay on the phone.** The other phone only sees "You" and "Your partner", so the name is never sent to Firestore.
+- **Names stay on the phone.** The other phone only sees "Your partner" and the figure of a person, so the name is never sent to Firestore.
 
 ## Known limits
 

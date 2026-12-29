@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { Alert } from 'react-native';
 import { CommonActions } from '@react-navigation/native';
+import { showAlert } from '../components/common/showAlert';
 import { getCurrentUserId } from '../services/authService';
 import { disbandSession, subscribeToSession } from '../services/sessionService';
 import { clearSessionParams } from '../store/sessionStore';
@@ -75,7 +75,7 @@ export function useLiveSession(navigation, sessionId) {
       goHome();
       return;
     }
-    Alert.alert(t('leave_title'), t('leave_body'), [
+    showAlert(t('leave_title'), t('leave_body'), [
       { text: t('leave_cancel'), style: 'cancel' },
       { text: t('room_leave'), style: 'destructive', onPress: goHome },
     ]);

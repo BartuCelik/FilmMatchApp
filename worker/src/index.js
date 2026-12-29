@@ -29,6 +29,8 @@ const MAX_ATTEMPTS = 3;
 const RETRY_WINDOW_MS = 20000;
 const CATALOG_PAGES = 5;
 const MIN_CATALOG_SIZE = 40;
+// The web build is only for development, so no other site gets CORS headers.
+const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 const messageOf = (error) => String(error?.message ?? error);
 
@@ -272,38 +274,52 @@ async function buildPool(env, signals, locale, availability) {
   return Promise.all(pool.map((item) => withOverview(env, item)));
 }
 
+async function curate(request, env) {
+  if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: 'invalid JSON' }, 400);
+  }
+  if (!isObject(body) || !isObject(body.userA) || !isObject(body.userB)) {
+    return json({ error: 'userA and userB required' }, 400);
+  }
+
+  try {
+    const { success } = await env.LIMITER.limit({
+      key: request.headers.get('CF-Connecting-IP') ?? 'unknown',
+    });
+    if (!success) return json({ error: 'rate_limited' }, 429);
+    const signals = { userA: pickSignals(body.userA), userB: pickSignals(body.userB) };
+    const moviePool = await buildPool(
+      env,
+      signals,
+      resolveLocale(body.locale),
+      pickAvailability(body),
+    );
+    return json({ moviePool });
+  } catch (error) {
+    console.error('curate failed:', messageOf(error).slice(0, 200));
+    return isQuotaError(error)
+      ? json({ error: 'quota' }, 429)
+      : json({ error: 'curation failed' }, 502);
+  }
+}
+
 export default {
   async fetch(request, env) {
-    if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-
-    let body;
-    try {
-      body = await request.json();
-    } catch {
-      return json({ error: 'invalid JSON' }, 400);
-    }
-    if (!isObject(body) || !isObject(body.userA) || !isObject(body.userB)) {
-      return json({ error: 'userA and userB required' }, 400);
-    }
-
-    try {
-      const { success } = await env.LIMITER.limit({
-        key: request.headers.get('CF-Connecting-IP') ?? 'unknown',
-      });
-      if (!success) return json({ error: 'rate_limited' }, 429);
-      const signals = { userA: pickSignals(body.userA), userB: pickSignals(body.userB) };
-      const moviePool = await buildPool(
-        env,
-        signals,
-        resolveLocale(body.locale),
-        pickAvailability(body),
-      );
-      return json({ moviePool });
-    } catch (error) {
-      console.error('curate failed:', messageOf(error).slice(0, 200));
-      return isQuotaError(error)
-        ? json({ error: 'quota' }, 429)
-        : json({ error: 'curation failed' }, 502);
-    }
+    const origin = request.headers.get('Origin');
+    if (!LOCAL_ORIGIN.test(origin)) return curate(request, env);
+    const response =
+      request.method === 'OPTIONS'
+        ? new Response(null, { status: 204 })
+        : await curate(request, env);
+    response.headers.set('Access-Control-Allow-Origin', origin);
+    response.headers.set('Access-Control-Allow-Methods', 'POST');
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type');
+    response.headers.set('Vary', 'Origin');
+    return response;
   },
 };

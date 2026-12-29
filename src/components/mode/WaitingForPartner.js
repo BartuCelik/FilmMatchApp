@@ -6,14 +6,15 @@ import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
 import { TornTicket } from '../room/TornTicket';
 
-export function WaitingForPartner({ code }) {
+/** In a next round the partner has a button for it, so the code is only for one who went home. */
+export function WaitingForPartner({ code, nextRound = false }) {
   const { t } = useI18n();
   const shareCode = () => Share.share({ message: `${t('wait_message')} ${code}` }).catch(() => {});
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <AppText variant="title" accessibilityRole="header">
-        {t('wait_title')}
+        {t(nextRound ? 'round_wait_title' : 'wait_title')}
       </AppText>
       <TornTicket isHost missing="guest" style={styles.ticket} />
       <View style={styles.code}>
@@ -21,7 +22,7 @@ export function WaitingForPartner({ code }) {
         <AppText variant="ticket" style={styles.digits} selectable>
           {code.slice(0, 3)} {code.slice(3)}
         </AppText>
-        <AppText style={styles.hint}>{t('wait_hint')}</AppText>
+        <AppText style={styles.hint}>{t(nextRound ? 'round_wait_hint' : 'wait_hint')}</AppText>
       </View>
       <AppButton title={t('wait_share')} onPress={shareCode} style={styles.button} />
     </ScrollView>
