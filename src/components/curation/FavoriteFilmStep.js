@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppText } from '../common/AppText';
 import { Poster } from '../swipe/Poster';
@@ -14,9 +14,8 @@ const answerFor = ({ title, originalTitle, year }) => {
   return details.length > 0 ? `${title} (${details.join(', ')})` : title;
 };
 
-export function FavoriteFilmStep({ answers, onChange, onFieldFocus }) {
+export function FavoriteFilmStep({ answers, onChange }) {
   const { t, locale } = useI18n();
-  const fieldRef = useRef(null);
   // Only typing searches, not picking a film or coming back to this step.
   const [typedText, setTypedText] = useState('');
   const films = useFilmSearch(typedText, locale);
@@ -32,7 +31,7 @@ export function FavoriteFilmStep({ answers, onChange, onFieldFocus }) {
         {t('curation_favorite_question')}
       </AppText>
       <AppText style={curationStyles.hint}>{t('curation_favorite_hint')}</AppText>
-      <View ref={fieldRef} collapsable={false} style={styles.search}>
+      <View style={styles.search}>
         <View>
           <TextInput
             style={[curationStyles.field, styles.input]}
@@ -44,7 +43,6 @@ export function FavoriteFilmStep({ answers, onChange, onFieldFocus }) {
               setTypedText(text);
               onChange({ favoriteFilm: text });
             }}
-            onFocus={() => onFieldFocus(fieldRef)}
             maxLength={120}
             autoCorrect={false}
             returnKeyType="done"
@@ -52,10 +50,7 @@ export function FavoriteFilmStep({ answers, onChange, onFieldFocus }) {
           <Ionicons name="search" size={22} color={Colors.text} style={styles.searchIcon} />
         </View>
         {films.length > 0 ? (
-          <View
-            style={styles.results}
-            onLayout={() => Keyboard.isVisible() && onFieldFocus(fieldRef)}
-          >
+          <View style={styles.results}>
             {films.map((film) => (
               <Pressable
                 key={film.id}

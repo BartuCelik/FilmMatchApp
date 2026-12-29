@@ -47,7 +47,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   const { session, offline, leave } = useLiveSession(navigation, sessionId);
   const generation = useAiGeneration({ session, sessionId, userId, locale });
   const { consent, giveConsent } = useAiConsent();
-  const { scrollViewRef, onScroll, onFieldFocus } = useKeyboardScroll();
+  const { scrollViewRef, onLayout, onContentSizeChange } = useKeyboardScroll();
 
   const [currentStep, setCurrentStep] = useState(0);
   const { answers, changeAnswers, submit, submitting, submitted, submitErrorKey } =
@@ -155,11 +155,11 @@ export default function AiCurationQuestionsScreen({ navigation }) {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
-          scrollEventThrottle={16}
-          onScroll={onScroll}
+          onLayout={onLayout}
+          onContentSizeChange={onContentSizeChange}
         >
           <Animated.View key={currentStep} entering={stepIn} exiting={stepOut}>
-            <Step answers={answers} onChange={changeAnswers} onFieldFocus={onFieldFocus} />
+            <Step answers={answers} onChange={changeAnswers} />
           </Animated.View>
         </ScrollView>
         {submitErrorKey ? <AlertStrip message={t(submitErrorKey)} style={styles.error} /> : null}
