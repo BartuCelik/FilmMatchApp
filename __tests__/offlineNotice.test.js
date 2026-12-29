@@ -24,7 +24,7 @@ const open = async (Screen, room) => {
     aiStatus: 'idle',
     ...room,
   });
-  await renderScreen(<Screen navigation={navigation} />);
+  await renderScreen(<Screen navigation={navigation} route={{}} />);
 };
 const pass = (ms) => act(async () => jest.advanceTimersByTime(ms));
 const setOffline = (value) => act(async () => fakeFirestore.setOffline(value));
@@ -122,7 +122,7 @@ it('says so when the own answers do not reach the server, though the room shows 
 
 it('says so when the room itself cannot be loaded', async () => {
   fakeFirestore.setOffline(true);
-  await renderScreen(<ModeSelectionScreen navigation={navigation} />);
+  await renderScreen(<ModeSelectionScreen navigation={navigation} route={{}} />);
   await pass(8000);
 
   expect(notice()).toBeTruthy();
