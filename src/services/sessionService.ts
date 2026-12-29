@@ -1,5 +1,4 @@
 import {
-  collection,
   addDoc,
   doc,
   onSnapshot,
@@ -13,11 +12,14 @@ import {
   runTransaction,
   Timestamp,
 } from 'firebase/firestore';
+import type { DocumentReference, FirestoreError, WithFieldValue } from 'firebase/firestore';
+import type { Session, SessionMode } from '../models/session';
 import { isAiGenerationStopped, toMillis } from './curationService';
 import { deviceRegion } from './deviceRegion';
-import { AppError } from './errors';
+import { AppError, isPermissionDenied } from './errors';
 import { db } from './firebaseConfig';
 import { rememberRoom } from './myDataService';
+import { sessionRef, sessionsRef } from './sessionRef';
 import { pageForRoom } from './tmdbService';
 
 /** Room lifetime: after this the code stops working and Firestore TTL deletes the room (#25). */
@@ -28,7 +30,7 @@ const AVATAR_ID = 'film';
 
 const randomCode = () => Math.floor(100000 + Math.random() * 900000).toString();
 
-const isExpired = (session) => {
+const isExpired = (session: Session) => {
   const expiresAt = toMillis(session.expiresAt);
   return expiresAt != null && expiresAt <= Date.now();
 };
@@ -37,9 +39,9 @@ const isExpired = (session) => {
  * Expired rooms stay visible until TTL deletes them, so they are skipped here.
  * Fails without a connection; the cache would answer that there is no such room.
  */
-const findWaitingSessions = async (code) => {
+const findWaitingSessions = async (code: string) => {
   const q = query(
-    collection(db, 'sessions'),
+    sessionsRef(),
     where('code', '==', code),
     where('sessionStatus', '==', 'waiting_for_partner'),
   );
@@ -55,7 +57,7 @@ const generateUniqueCode = async () => {
   throw new AppError('home_create_error');
 };
 
-const newRoom = (hostId, code) => ({
+const newRoom = (hostId: string, code: string): WithFieldValue<Session> => ({
   code,
   hostId,
   participants: [hostId],
@@ -68,15 +70,15 @@ const newRoom = (hostId, code) => ({
   region: deviceRegion(),
 });
 
-export const createMatchSession = async (hostId) => {
+export const createMatchSession = async (hostId: string) => {
   const sessionCode = await generateUniqueCode();
-  const docRef = await addDoc(collection(db, 'sessions'), newRoom(hostId, sessionCode));
+  const docRef = await addDoc(sessionsRef(), newRoom(hostId, sessionCode));
   await rememberRoom(docRef.id);
   return { sessionId: docRef.id, sessionCode };
 };
 
-const joinRoom = async (sessionId, userId) => {
-  await updateDoc(doc(db, 'sessions', sessionId), {
+const joinRoom = async (sessionId: string, userId: string) => {
+  await updateDoc(sessionRef(sessionId), {
     participants: arrayUnion(userId),
     sessionStatus: 'active',
     [`avatars.${userId}`]: AVATAR_ID,
@@ -84,7 +86,7 @@ const joinRoom = async (sessionId, userId) => {
   await rememberRoom(sessionId);
 };
 
-export const joinMatchSession = async (userId, inputCode) => {
+export const joinMatchSession = async (userId: string, inputCode: string) => {
   const [sessionDoc] = await findWaitingSessions(inputCode);
 
   if (sessionDoc) {
@@ -95,8 +97,8 @@ export const joinMatchSession = async (userId, inputCode) => {
 };
 
 /** The popular films and series a room gets depend on its id, so the next round gets an id with others. */
-const nextRoomRef = (sessionId) => {
-  const ref = doc(collection(db, 'sessions'));
+const nextRoomRef = (sessionId: string): DocumentReference<Session> => {
+  const ref = doc(sessionsRef());
   return pageForRoom(ref.id) === pageForRoom(sessionId) ? nextRoomRef(sessionId) : ref;
 };
 
@@ -105,14 +107,18 @@ const nextRoomRef = (sessionId) => {
  * the other one joins it. Returns what the next screen needs; only the creator gets a code. Returns
  * null without joining when `isStillHere` says that this person has gone home meanwhile.
  */
-export const startNextRound = async (sessionId, userId, isStillHere = () => true) => {
+export const startNextRound = async (
+  sessionId: string,
+  userId: string,
+  isStillHere = () => true,
+): Promise<{ sessionId: string; code?: string } | null> => {
   const code = await generateUniqueCode();
-  const ref = doc(db, 'sessions', sessionId);
+  const ref = sessionRef(sessionId);
   const ownRef = nextRoomRef(sessionId);
-  let closedId = null;
+  let closedId: string | null = null;
   for (;;) {
     const nextId = await runTransaction(db, async (tx) => {
-      const { nextSessionId } = (await tx.get(ref)).data() ?? {};
+      const nextSessionId = (await tx.get(ref)).data()?.nextSessionId;
       if (nextSessionId && nextSessionId !== closedId) return nextSessionId;
       tx.set(ownRef, newRoom(userId, code));
       tx.update(ref, { nextSessionId: ownRef.id });
@@ -128,7 +134,7 @@ export const startNextRound = async (sessionId, userId, isStillHere = () => true
       return { sessionId: nextId };
     } catch (error) {
       // The partner has already left the room they created, so this phone creates one instead.
-      if (error.code !== 'permission-denied') throw error;
+      if (!isPermissionDenied(error)) throw error;
       closedId = nextId;
     }
   }
@@ -138,9 +144,13 @@ export const startNextRound = async (sessionId, userId, isStillHere = () => true
  * Calls onData with the room, or null once the room no longer exists, and whether the server has
  * confirmed that.
  */
-export const subscribeToSession = (sessionId, onData, onError) =>
+export const subscribeToSession = (
+  sessionId: string,
+  onData: (session: Session | null, synced: boolean) => void,
+  onError: (error: FirestoreError) => void,
+) =>
   onSnapshot(
-    doc(db, 'sessions', sessionId),
+    sessionRef(sessionId),
     // Without this, "missing from the cache" turning into "deleted on the server" sends no event.
     { includeMetadataChanges: true },
     (docSnap) => {
@@ -151,8 +161,12 @@ export const subscribeToSession = (sessionId, onData, onError) =>
     onError,
   );
 
-const changeMode = (sessionId, selectedMode, isAllowed) => {
-  const ref = doc(db, 'sessions', sessionId);
+const changeMode = (
+  sessionId: string,
+  selectedMode: SessionMode,
+  isAllowed: (session: Session) => boolean,
+) => {
+  const ref = sessionRef(sessionId);
   return runTransaction(db, async (tx) => {
     const data = (await tx.get(ref)).data();
     if (!data) throw new Error('Session not found');
@@ -161,11 +175,11 @@ const changeMode = (sessionId, selectedMode, isAllowed) => {
 };
 
 /** The first choice wins, so both phones always end up in the same mode. */
-export const setSessionSelectedMode = (sessionId, mode) =>
+export const setSessionSelectedMode = (sessionId: string, mode: SessionMode) =>
   changeMode(sessionId, mode, (session) => !session.selectedMode);
 
 /** AI mode can be left before the films are generated (#37) or once that has stopped (#20). */
-export const leaveAiMode = (sessionId, mode) =>
+export const leaveAiMode = (sessionId: string, mode: SessionMode) =>
   changeMode(
     sessionId,
     mode,
@@ -178,8 +192,8 @@ export const leaveAiMode = (sessionId, mode) =>
  * Both people edit one shared choice of platforms (TMDB provider ids). Once a mode is chosen the
  * list must not change any more; a transaction also fails offline instead of arriving later.
  */
-export const setSessionPlatform = (sessionId, platformId, selected) => {
-  const ref = doc(db, 'sessions', sessionId);
+export const setSessionPlatform = (sessionId: string, platformId: number, selected: boolean) => {
+  const ref = sessionRef(sessionId);
   return runTransaction(db, async (tx) => {
     const data = (await tx.get(ref)).data();
     if (!data) throw new Error('Session not found');
@@ -189,8 +203,8 @@ export const setSessionPlatform = (sessionId, platformId, selected) => {
 };
 
 /** Ends the room for both phones. */
-export const disbandSession = async (sessionId) => {
-  await updateDoc(doc(db, 'sessions', sessionId), {
+export const disbandSession = async (sessionId: string) => {
+  await updateDoc(sessionRef(sessionId), {
     isDisbanded: true,
     sessionStatus: 'completed',
   });

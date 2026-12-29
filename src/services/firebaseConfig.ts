@@ -2,8 +2,14 @@ import 'react-native-get-random-values';
 import { initializeApp, getApps } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 import { initializeAuth, getReactNativePersistence, getAuth } from 'firebase/auth';
+import type { Auth, Persistence } from 'firebase/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
+
+// Only the React Native build of Firebase has this function, and its published types leave it out.
+declare module 'firebase/auth' {
+  export function getReactNativePersistence(storage: typeof AsyncStorage): Persistence;
+}
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -17,7 +23,7 @@ const firebaseConfig = {
 // Fast Refresh runs this file again; initializing the same app twice throws.
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 
-let auth;
+let auth: Auth;
 if (Platform.OS === 'web') {
   auth = getAuth(app);
 } else {

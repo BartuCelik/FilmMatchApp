@@ -1,14 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { deleteUser } from 'firebase/auth';
 import { deleteField, doc, runTransaction, waitForPendingWrites } from 'firebase/firestore';
+import type { DocumentReference, Transaction } from 'firebase/firestore';
+import type { Session } from '../models/session';
+import { isPermissionDenied } from './errors';
 import { auth, db } from './firebaseConfig';
+import { sessionRef } from './sessionRef';
 
 const STORAGE_ROOMS = '@filmmatch/rooms';
 
-const knownRooms = async () => JSON.parse((await AsyncStorage.getItem(STORAGE_ROOMS)) ?? '[]');
+const knownRooms = async (): Promise<string[]> =>
+  JSON.parse((await AsyncStorage.getItem(STORAGE_ROOMS)) ?? '[]');
 
 /** The Firestore rules do not let anyone list past rooms, so this phone remembers its own. */
-export const rememberRoom = async (sessionId) => {
+export const rememberRoom = async (sessionId: string) => {
   try {
     const rooms = await knownRooms();
     if (rooms.includes(sessionId)) return;
@@ -19,19 +24,19 @@ export const rememberRoom = async (sessionId) => {
 };
 
 /** Null for a room that is gone, or that belongs to an earlier user of this phone. */
-const readOwnRoom = async (tx, ref) => {
+const readOwnRoom = async (tx: Transaction, ref: DocumentReference<Session>) => {
   try {
     const snap = await tx.get(ref);
     return snap.exists() ? snap.data() : null;
   } catch (error) {
-    if (error.code === 'permission-denied') return null;
+    if (isPermissionDenied(error)) return null;
     throw error;
   }
 };
 
 /** A transaction, because it fails without a connection instead of being sent some time later. */
-const deleteFromRoom = (sessionId, userId) => {
-  const ref = doc(db, 'sessions', sessionId);
+const deleteFromRoom = (sessionId: string, userId: string) => {
+  const ref = sessionRef(sessionId);
   return runTransaction(db, async (tx) => {
     if (!(await readOwnRoom(tx, ref))) return;
     tx.update(ref, {
