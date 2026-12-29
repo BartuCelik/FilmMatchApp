@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ page.title | default: site.title }}</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 40px 20px 64px;
+        background: #faf7f2;
+        color: #15161c;
+        font:
+          17px/1.6 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        overflow-wrap: break-word;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.25;
+      }
+      h1 {
+        font-size: 1.8rem;
+      }
+      h2 {
+        margin-top: 2.5rem;
+      }
+      h3 {
+        margin-top: 2rem;
+      }
+      a {
+        color: #6b3a8a;
+      }
+      hr {
+        margin: 3rem 0;
+        border: 0;
+        border-top: 1px solid #d8d2c8;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.94rem;
+      }
+      th,
+      td {
+        padding: 10px 12px 10px 0;
+        border-bottom: 1px solid #d8d2c8;
+        text-align: left;
+        vertical-align: top;
+      }
+      /* Three columns are too narrow on a phone, so each row becomes a block. */
+      @media (max-width: 600px) {
+        thead {
+          display: none;
+        }
+        tr {
+          display: block;
+          padding: 12px 0;
+          border-bottom: 1px solid #d8d2c8;
+        }
+        td {
+          display: block;
+          padding: 2px 0;
+          border: 0;
+        }
+        td:first-child {
+          font-weight: 600;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>{{ content }}</main>
+  </body>
+</html>

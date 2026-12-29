@@ -1,0 +1,3 @@
+# GitHub Pages site: only the privacy policy, which both stores need at a public address.
+title: Privacy policy
+exclude: [architecture.md]
