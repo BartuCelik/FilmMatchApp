@@ -63,6 +63,16 @@ it.each([
   expect(screen.getByLabelText(label)).toBeTruthy();
 });
 
+it.each(['host', 'partner'])('shows only your own initial on the phone of the %s', async (uid) => {
+  signInAs(uid);
+  setSessionParams({ username: 'irem' });
+  await openRoom();
+
+  // Turkish has a dotted capital letter of its own.
+  expect(screen.getByText('İ')).toBeTruthy();
+  expect(screen.queryByText(t.person_partner[0])).toBeNull();
+});
+
 it.each([
   ['ai', t.mode_ai_title, 'AiCurationQuestions'],
   ['movie', t.mode_movie_title, 'Swipe'],
