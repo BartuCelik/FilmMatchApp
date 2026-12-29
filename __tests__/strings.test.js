@@ -13,6 +13,10 @@ describe.each(Object.entries(translations))('%s translation', (_locale, strings)
   });
 });
 
+it.each(Object.entries(STRINGS))('names the button of a new round as it is in %s', (_locale, t) => {
+  expect(t.round_wait_title).toContain(t.round_new);
+});
+
 it('tells the stores and the phone about every language', () => {
   const { supportedLocales } = Object.fromEntries(expo.plugins.filter(Array.isArray))[
     'expo-localization'

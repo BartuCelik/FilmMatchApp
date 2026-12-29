@@ -336,7 +336,7 @@ describe('another round', () => {
 
     const { nextSessionId } = fakeFirestore.read('sessions/room');
     expect(getSessionParams()).toMatchObject({ sessionId: nextSessionId });
-    expect(navigation.replace).toHaveBeenCalledWith('ModeSelection');
+    expect(navigation.replace).toHaveBeenCalledWith('ModeSelection', { nextRound: true });
     expect(navigation.dispatch).not.toHaveBeenCalled();
   });
 
@@ -580,6 +580,42 @@ describe('a partner who goes quiet', () => {
     await openRoom();
     await partnerGivesSign({ heat: 'like', alien: 'like' });
     await pass(120000);
+    expect(screen.queryByText(t.swipe_partner_away)).toBeNull();
+  });
+
+  it('is reported on the list when both have finished, until they are back', async () => {
+    const votes = { heat: 'like' };
+    await finishDeck(votes);
+    await pass(59000);
+    expect(screen.queryByText(t.swipe_partner_away)).toBeNull();
+    await pass(1000);
+    expect(screen.getByText(t.swipe_partner_away)).toBeTruthy();
+
+    await partnerGivesSign(votes);
+    expect(screen.queryByText(t.swipe_partner_away)).toBeNull();
+  });
+
+  it('is said to have left, or to have started a round, when that is why', async () => {
+    await finishDeck({ heat: 'like' });
+    await act(async () => startNextRound('room', 'partner'));
+    await pass(60000);
+    expect(screen.getByText(t.round_partner_started)).toBeTruthy();
+    await act(async () => voteService.saveLeft({ sessionId: 'room', userId: 'partner' }));
+    await pass(60000);
+
+    expect(screen.getByText(t.session_ended_title)).toBeTruthy();
+    expect(screen.queryByText(t.swipe_partner_away)).toBeNull();
+  });
+
+  it('is not reported while this person follows them into the next round', async () => {
+    await finishDeck({ heat: 'like' });
+    await act(async () => startNextRound('room', 'partner'));
+    await pass(60000);
+    navigation.replace.mockClear();
+    await press(t.round_new);
+
+    // The list stays on the screen until the next one has opened.
+    expect(navigation.replace).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(t.swipe_partner_away)).toBeNull();
   });
 
