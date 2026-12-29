@@ -15,7 +15,7 @@ const LOCAL_TITLES = 8;
 const DECK_PAGES = 5;
 const PAGE_SIZE = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const CINEMA_RUN_DAYS = 35;
+const CINEMA_RUN_DAYS = 28;
 // Short, to keep re-releases out. shortcut: misses films that open here later than this after their
 // first release; check each film's own release dates if that matters.
 const NEW_FILM_DAYS = 90;
