@@ -32,9 +32,9 @@ phone A ──┐                         ┌── phone B
 - **"In Cinemas" means opened in the last 28 days.** TMDB knows when a film opens in a country, not when its run ends, and we found no free source that does.
 - **The phone writes the film pool, not the Worker.** This keeps Firestore credentials out of the Worker. The cost is that a participant can write any pool into their own room.
 - **The model suggests, TMDB decides.** Every suggested film must be in the list of the chosen platforms or, without platforms, be found on TMDB. Films with too few votes for the chosen taste are only used when fewer than four others are left.
-- **Services throw translation keys.** `AppError.code` is a key in `src/i18n/strings.js`, so screens choose the language.
-- **Dark theme only.** All colours live in `src/constants/Colors.js`; `npm run check:theme` fails on a hex or rgb colour anywhere else.
-- **Motion runs on the UI thread.** The deck and the match use Reanimated shared values, so they stay smooth while React renders. Shared springs and transitions live in `src/constants/motion.js`.
+- **Services throw translation keys.** `AppError.code` is a key in `src/i18n/strings.ts`, so screens choose the language.
+- **Dark theme only.** All colours live in `src/constants/Colors.ts`; `npm run check:theme` fails on a hex or rgb colour anywhere else.
+- **Motion runs on the UI thread.** The deck and the match use Reanimated shared values, so they stay smooth while React renders. Shared springs and transitions live in `src/constants/motion.ts`.
 - **Each phone remembers its rooms.** The rules let nobody list past rooms, so "Delete my data" works through the room ids saved on the phone. The room document itself stays, because the partner's data is in it.
 - **Names stay on the phone.** The other phone only sees "Your partner" and the figure of a person, so the name is never sent to Firestore.
 

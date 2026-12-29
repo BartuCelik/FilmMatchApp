@@ -27,10 +27,11 @@ No AI key ever ships in the app. One of the two phones sends both people's answe
 ```
 src/
   components/   Shared UI (common/, room/, ticket/) and the parts of the home/, mode/, curation/ and swipe/ screens
-  constants/    Colours and fonts (single source: Colors.js), film palettes, motion, platforms
+  constants/    Colours and fonts (single source: Colors.ts), film palettes, motion, platforms
   context/      Language preference
   hooks/        Translations, live room data
   i18n/         Translations
+  models/       Types used by several files: film, room, answers, votes
   navigation/   Stack navigator
   screens/      Home, name, join-by-code, mode selection, curation questions, swipe, room ended
   services/     Firestore rooms, votes and AI generation; TMDB client
@@ -78,7 +79,7 @@ npx expo start
 | `npm run test:rules` | Firestore rules (needs Java 21+ and `npm install` in `firestore-tests/`) |
 | `npm run typecheck` | TypeScript types |
 | `npm run lint`, `npm run format:check` | Code style |
-| `npm run check:theme` | No hex or rgb colours outside `Colors.js` |
+| `npm run check:theme` | No hex or rgb colours outside `Colors.ts` |
 
 GitHub Actions runs all of them on every pull request.
 
