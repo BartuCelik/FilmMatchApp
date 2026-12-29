@@ -37,6 +37,8 @@ afterAll(() => {
 
 describe('fetchDeck', () => {
   const pageOf = (results) => ({ total_results: 1000, results });
+  const requests = () => axios.get.mock.calls.map(([, { params }]) => params);
+  const popularRequests = () => requests().filter((params) => !params.with_origin_country);
   const heat = {
     id: 1,
     title: 'Heat',
@@ -87,7 +89,7 @@ describe('fetchDeck', () => {
     ]) {
       await fetchDeck('movie', locale, room);
     }
-    const [first, partner, otherRoom] = axios.get.mock.calls.map(([, { params }]) => params.page);
+    const [first, partner, otherRoom] = popularRequests().map(({ page }) => page);
 
     expect(partner).toBe(first);
     expect(otherRoom).not.toBe(first);
@@ -98,7 +100,7 @@ describe('fetchDeck', () => {
     const { fetchDeck } = loadService();
     await fetchDeck('movie', 'en', 'room', { platforms: [8, 119], region: 'DE' });
     await fetchDeck('movie', 'en', 'room');
-    const [chosen, none] = axios.get.mock.calls.map(([, { params }]) => params);
+    const [chosen, none] = popularRequests();
 
     // Prime Video has two ids; which one counts depends on the country.
     expect(chosen).toMatchObject({ with_watch_providers: '8|119|9', watch_region: 'DE' });
@@ -137,12 +139,121 @@ describe('fetchDeck', () => {
     expect(params).not.toHaveProperty('with_watch_providers');
   });
 
+  describe('titles of the country of the room', () => {
+    const titles = (firstId, count) =>
+      Array.from({ length: count }, (_, i) => ({ id: firstId + i, title: 'x', overview: 'x' }));
+    const isLocal = ({ tmdbId }) => tmdbId >= 100;
+
+    /** Popular films have the ids 1 to 20; `local` answers the request for the country's films. */
+    const respondWithLocal = (local) =>
+      axios.get.mockImplementation(async (_url, { params }) => ({
+        data: params.with_origin_country ? local(params) : pageOf(titles(1, 20)),
+      }));
+
+    it('are 8 of 20, spread over the list', async () => {
+      respondWithLocal(() => pageOf(titles(100, 20)));
+      const deck = await loadService().fetchDeck('movie', 'en', 'room', {
+        platforms: [8],
+        region: 'DE',
+      });
+
+      expect(deck).toHaveLength(20);
+      for (const start of [0, 5, 10, 15]) {
+        expect(deck.slice(start, start + 5).filter(isLocal)).toHaveLength(2);
+      }
+      const { with_origin_country: country, ...local } = requests().find(
+        (params) => params.with_origin_country,
+      );
+      expect(country).toBe('DE');
+      expect(local).toMatchObject({ watch_region: 'DE', with_watch_providers: '8' });
+      expect(local['vote_count.gte']).toBeLessThan(popularRequests()[0]['vote_count.gte']);
+    });
+
+    it('are the same in every language, and others in another room', async () => {
+      // A country with a single page of titles.
+      respondWithLocal(() => ({ total_results: 20, results: titles(100, 20) }));
+      const { fetchDeck } = loadService();
+      const idsFor = async (locale, room) =>
+        (await fetchDeck('movie', locale, room)).map(({ id }) => id);
+      const first = await idsFor('tr', 'a');
+
+      expect(await idsFor('de', 'a')).toEqual(first);
+      expect(await idsFor('tr', 'b')).not.toEqual(first);
+    });
+
+    it('do not repeat a popular title', async () => {
+      respondWithLocal(() => pageOf(titles(1, 20)));
+      const deck = await loadService().fetchDeck('movie', 'en', 'room');
+
+      expect(new Set(deck.map(({ id }) => id)).size).toBe(20);
+    });
+
+    it.each([0, 3])('can be only %i', async (count) => {
+      respondWithLocal(() => ({ total_results: count, results: titles(100, count) }));
+      const deck = await loadService().fetchDeck('movie', 'en', 'room');
+
+      expect(deck).toHaveLength(20);
+      expect(deck.filter(isLocal)).toHaveLength(count);
+    });
+
+    it('are asked for again after a failure', async () => {
+      let failures = 1;
+      respondWithLocal(() => {
+        failures -= 1;
+        if (failures >= 0) throw new Error('timeout');
+        return pageOf(titles(100, 20));
+      });
+      const deck = await loadService().fetchDeck('movie', 'en', 'room');
+
+      expect(deck.filter(isLocal)).toHaveLength(8);
+    });
+
+    it('fail the whole list when they cannot be loaded, so that both phones have the same', async () => {
+      respondWithLocal(() => {
+        throw new Error('timeout');
+      });
+
+      await expect(loadService().fetchDeck('movie', 'en', 'room')).rejects.toMatchObject({
+        code: 'content_load_failed',
+      });
+    });
+
+    it.each([
+      [16, 5],
+      [20, 4],
+    ])('of %i in all, repeat at most %i in the next round', async (count, repeats) => {
+      respondWithLocal(() => ({ total_results: count, results: titles(100, count) }));
+      const { fetchDeck } = loadService();
+      const rounds = [];
+      // One room for each page of popular titles.
+      for (const room of ['a', 'b', 'c', 'd', 'e']) {
+        const deck = await fetchDeck('movie', 'en', room);
+        rounds.push(deck.filter(isLocal).map(({ id }) => id));
+      }
+      for (const [i, round] of rounds.entries()) {
+        for (const other of rounds.slice(i + 1)) {
+          expect(round.filter((id) => other.includes(id)).length).toBeLessThanOrEqual(repeats);
+        }
+      }
+    });
+
+    it('are not added to the cinema list', async () => {
+      respondWithLocal(() => pageOf(titles(100, 20)));
+      const deck = await loadService().fetchDeck('cinema', 'en', 'room');
+
+      expect(deck.filter(isLocal)).toEqual([]);
+      expect(requests()).toHaveLength(1);
+    });
+  });
+
   it('uses the English description when there is none in the chosen language', async () => {
     axios.get.mockImplementation(async (_url, { params }) => ({
-      data: pageOf([
-        { id: 1, name: 'Dark', overview: params.language === 'en-US' ? 'English' : '' },
-        { id: 2, name: 'Lost', overview: params.language },
-      ]),
+      data: params.with_origin_country
+        ? pageOf([])
+        : pageOf([
+            { id: 1, name: 'Dark', overview: params.language === 'en-US' ? 'English' : '' },
+            { id: 2, name: 'Lost', overview: params.language },
+          ]),
     }));
     const deck = await loadService().fetchDeck('tv', 'tr', 'room');
 
@@ -162,9 +273,10 @@ describe('fetchDeck', () => {
   });
 
   it('still returns the titles when the English descriptions cannot be loaded', async () => {
-    axios.get
-      .mockResolvedValueOnce({ data: pageOf([{ id: 1, name: 'Dark', overview: '' }]) })
-      .mockRejectedValueOnce(new Error('timeout'));
+    axios.get.mockImplementation(async (_url, { params }) => {
+      if (params.language === 'en-US') throw new Error('timeout');
+      return { data: pageOf([{ id: 1, name: 'Dark', overview: '' }]) };
+    });
     const [series] = await loadService().fetchDeck('tv', 'tr', 'room');
 
     expect(series.title).toBe('Dark');
