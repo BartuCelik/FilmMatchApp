@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { LayoutRectangle } from 'react-native';
 import type { Film, PersonSource } from '../../models/film';
 import { DeckCard } from './DeckCard';
-import type { useSwiping } from './useSwiping';
+import type { Swiping } from './useSwiping';
 
 const MAX_WIDTH = 420;
 const MAX_HEIGHT = 640;
@@ -12,8 +12,6 @@ const STACK_EDGE = 32;
 /** Two cards may still be flying off; the third one behind fades in during a drag. */
 const KEEP_BEFORE = 2;
 const DRAW_AFTER = 3;
-
-type Swiping = ReturnType<typeof useSwiping>;
 
 interface Props extends Pick<Swiping, 'currentIndex' | 'exits' | 'deck'> {
   movies: Film[];

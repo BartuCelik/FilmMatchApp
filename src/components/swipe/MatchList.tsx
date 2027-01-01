@@ -11,7 +11,7 @@ import { AppText } from '../common/AppText';
 import { TicketPaper } from '../ticket/TicketPaper';
 import { Poster } from './Poster';
 import { useFilmDetails } from './useFilmDetails';
-import type { useNextRound } from './useNextRound';
+import type { NextRound } from './useNextRound';
 
 function MatchRow({ movie }: { movie: Film }) {
   const [size, setSize] = useState<LayoutRectangle | null>(null);
@@ -44,7 +44,7 @@ interface Props {
   partnerDone: boolean;
   partnerAway: boolean;
   partnerLeft: boolean;
-  nextRound: ReturnType<typeof useNextRound>;
+  nextRound: NextRound;
   /** Left out once the deck is finished. */
   onContinue?: () => void;
   onLeave: () => void;

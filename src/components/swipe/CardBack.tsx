@@ -9,14 +9,14 @@ import type { Film, FilmSource, PersonSource } from '../../models/film';
 import { AppText } from '../common/AppText';
 import { TicketPaper } from '../ticket/TicketPaper';
 import { cardStyles, STUB_HEIGHT } from './cardStyles';
-import type { useFilmDetails } from './useFilmDetails';
+import type { ShownDetails } from './useFilmDetails';
 
 /** More would not fit in one row without cutting the names off. */
 const MAX_PROVIDERS = 2;
 
 interface Props {
   movie: Film;
-  details: ReturnType<typeof useFilmDetails>;
+  details: ShownDetails;
   paper: string;
   width: number;
   height: number;

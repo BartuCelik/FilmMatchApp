@@ -14,11 +14,12 @@ import { paletteOf } from '../../constants/filmPalette';
 import { Springs } from '../../constants/motion';
 import type { Film, PersonSource } from '../../models/film';
 import type { SwipeDirection } from '../../models/vote';
+import type { Size } from '../ticket/ticketPath';
 import { CardBack } from './CardBack';
 import { CardFront } from './CardFront';
 import { useCardFlip } from './useCardFlip';
 import { useFilmDetails } from './useFilmDetails';
-import type { useSwiping } from './useSwiping';
+import type { Swiping } from './useSwiping';
 
 /** How far a card has to travel, counting the speed it is let go with, to be a vote. */
 const VOTE_DISTANCE = 115;
@@ -36,15 +37,13 @@ const VISIBLE_DEPTH = 2.6;
 
 const tear = { duration: 420, easing: Easing.bezier(0.3, 0.1, 0.6, 1) };
 
-type Swiping = ReturnType<typeof useSwiping>;
-
 interface Props {
   movie: Film;
   position: number;
   isTop: boolean;
   /** Set once the film has been voted on. */
   exit: SwipeDirection | null;
-  size: { width: number; height: number };
+  size: Size;
   /**
    * The values all cards share: `top` is the position of the card on top, `depth` the same but
    * animated, and `drag` how far that card is from its place.

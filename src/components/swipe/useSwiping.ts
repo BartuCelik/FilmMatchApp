@@ -72,3 +72,5 @@ export function useSwiping({ session, sessionId, userId, movies, onProblem }: Op
 
   return { currentIndex, exits, deck: { top, depth, drag }, deckDone, deckLeft, swipe };
 }
+
+export type Swiping = ReturnType<typeof useSwiping>;

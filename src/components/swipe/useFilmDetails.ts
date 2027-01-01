@@ -52,3 +52,5 @@ export function useFilmDetails({ type = 'movie', tmdbId }: { type?: FilmType; tm
   const meta = [year, genre, length.filter(Boolean).join(' ')].filter(Boolean).join(' · ');
   return { ...details, meta };
 }
+
+export type ShownDetails = ReturnType<typeof useFilmDetails>;
