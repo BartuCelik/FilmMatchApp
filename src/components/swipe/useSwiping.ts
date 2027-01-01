@@ -1,16 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSharedValue, withSpring } from 'react-native-reanimated';
 import { Springs } from '../../constants/motion';
+import type { TranslationKey } from '../../i18n/strings';
+import type { Film } from '../../models/film';
+import type { Session } from '../../models/session';
 import { saveVote } from '../../services/voteService';
 
 /** The last card flies off before the list takes the place of the deck. */
 const LAST_CARD_MS = 420;
 
+type Direction = 'left' | 'right';
+
+interface Options {
+  session: Session | null;
+  sessionId: string | undefined;
+  userId: string | null;
+  movies: Film[];
+  onProblem: (key: TranslationKey) => void;
+}
+
 /** Moves through the deck and saves the votes. `onProblem` gets the translation key of a problem. */
-export function useSwiping({ session, sessionId, userId, movies, onProblem }) {
+export function useSwiping({ session, sessionId, userId, movies, onProblem }: Options) {
   const [currentIndex, setCurrentIndex] = useState(0);
   // Which way each card left, by its position in the deck.
-  const [exits, setExits] = useState({});
+  const [exits, setExits] = useState<Record<number, Direction | null>>({});
   const [deckLeft, setDeckLeft] = useState(false);
   // Changes at once, so a second swipe before the next film has been rendered is noticed.
   const topRef = useRef(0);
@@ -28,7 +41,7 @@ export function useSwiping({ session, sessionId, userId, movies, onProblem }) {
     };
   }, [deckDone]);
 
-  const goTo = (index, position, exit) => {
+  const goTo = (index: number, position: number, exit: Direction | null) => {
     topRef.current = index;
     top.set(index);
     depth.set(withSpring(index, Springs.next));
@@ -37,7 +50,7 @@ export function useSwiping({ session, sessionId, userId, movies, onProblem }) {
   };
 
   /** Votes on the film at `position`; false when the vote does not count. */
-  const swipe = (position, direction) => {
+  const swipe = (position: number, direction: Direction) => {
     if (position !== topRef.current || !movies[position]) return false;
     if (!sessionId || !userId || session?.sessionStatus !== 'active') {
       onProblem('swipe_vote_blocked');

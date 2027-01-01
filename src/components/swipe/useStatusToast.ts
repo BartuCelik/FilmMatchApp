@@ -5,9 +5,9 @@ const TOAST_MS = 1500;
 /** A short message that disappears by itself. */
 export function useStatusToast() {
   const [text, setText] = useState('');
-  const timerRef = useRef(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const showToast = useCallback((message) => {
+  const showToast = useCallback((message: string) => {
     setText(message);
     clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setText(''), TOAST_MS);
@@ -15,5 +15,5 @@ export function useStatusToast() {
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
-  return [text, showToast];
+  return [text, showToast] as const;
 }

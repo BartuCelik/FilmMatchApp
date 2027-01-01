@@ -15,6 +15,9 @@ export interface Film {
   /** Missing in pools made before the Worker sent genres. */
   genreIds?: number[];
   image: string | null;
+  /** Only in "Pick for Us", like `reason`. */
+  source?: FilmSource;
+  reason?: string;
 }
 
 /** A film of "Pick for Us", with what the Worker adds. */

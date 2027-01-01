@@ -3,6 +3,7 @@ import { expo } from '../../app.json';
 const APP_NAME = expo.name;
 
 export type Locale = keyof typeof STRINGS;
+export type TranslationKey = keyof typeof STRINGS.tr;
 
 export const STRINGS = {
   tr: {

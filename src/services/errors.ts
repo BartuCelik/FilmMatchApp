@@ -1,8 +1,10 @@
+import type { TranslationKey } from '../i18n/strings';
+
 /** `code` is a translation key, so screens decide the wording and the language. */
 export class AppError extends Error {
-  readonly code: string;
+  readonly code: TranslationKey;
 
-  constructor(code: string, cause?: unknown) {
+  constructor(code: TranslationKey, cause?: unknown) {
     super(code, { cause });
     this.name = 'AppError';
     this.code = code;
@@ -10,7 +12,7 @@ export class AppError extends Error {
 }
 
 /** Firebase errors also carry a `code`, so only an AppError's code is a translation key. */
-export const errorKey = (error: unknown, fallbackKey: string) =>
+export const errorKey = (error: unknown, fallbackKey: TranslationKey) =>
   error instanceof AppError ? error.code : fallbackKey;
 
 /** Whether the Firestore rules refused a read or a write. */

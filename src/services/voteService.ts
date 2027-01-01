@@ -21,7 +21,7 @@ interface Voter {
   expiresAt?: Timestamp;
 }
 
-type VotesListener = (
+export type VotesListener = (
   votesByUser: VotesByUser,
   synced: boolean,
   seenAtByUser: Record<string, number | null>,

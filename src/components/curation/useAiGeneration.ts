@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Locale } from '../../i18n/strings';
+import type { Session } from '../../models/session';
 import {
   aiGenerationStaleAt,
   generateAiPool,
@@ -6,14 +8,24 @@ import {
   isAiGenerationStopped,
 } from '../../services/curationService';
 
-function allParticipantsHaveResponses(participants, responses) {
+function allParticipantsHaveResponses(
+  participants: Session['participants'] | undefined,
+  responses: Session['curationResponses'],
+) {
   if (!Array.isArray(participants) || participants.length < 2) return false;
   // submittedAt stays null until the server has confirmed the write.
   return participants.every((uid) => responses?.[uid]?.submittedAt != null);
 }
 
+interface Options {
+  session: Session | null;
+  sessionId: string | undefined;
+  userId: string | null;
+  locale: Locale;
+}
+
 /** Starts the film pool generation once both people have answered, and reports how it is going. */
-export function useAiGeneration({ session, sessionId, userId, locale }) {
+export function useAiGeneration({ session, sessionId, userId, locale }: Options) {
   const startedRef = useRef(false);
   const [startFailed, setStartFailed] = useState(false);
   const [, setStaleTick] = useState(0);

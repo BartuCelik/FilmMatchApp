@@ -1,5 +1,6 @@
 import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
+import type { StackCardStyleInterpolator, StackNavigationOptions } from '@react-navigation/stack';
 import { Easing } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Colors } from '../constants/Colors';
@@ -10,10 +11,11 @@ import SwipeScreen from '../screens/SwipeScreen';
 import AiCurationQuestionsScreen from '../screens/AiCurationQuestionsScreen';
 import NameScreen from '../screens/NameScreen';
 import RoomEndedScreen from '../screens/RoomEndedScreen';
+import type { RootStackParamList } from './types';
 
-const Stack = createStackNavigator();
+const Stack = createStackNavigator<RootStackParamList>();
 
-const transitionSpec = {
+const transitionSpec: StackNavigationOptions['transitionSpec'] = {
   open: {
     animation: 'timing',
     config: { duration: 650, easing: Easing.bezier(0.2, 0.8, 0.2, 1) },
@@ -22,7 +24,7 @@ const transitionSpec = {
 };
 
 /** The old screen fades out growing slightly, then the new one rises into its place. */
-const riseTransition = ({ current, next }) => ({
+const riseTransition: StackCardStyleInterpolator = ({ current, next }) => ({
   cardStyle: {
     opacity: next
       ? next.progress.interpolate({

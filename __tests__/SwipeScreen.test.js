@@ -499,7 +499,7 @@ it('loads the list once for the platforms of the room, in any order', async () =
   await act(async () => fakeFirestore.update('sessions/room', { platforms: [337, 8] }));
 
   expect(fetchDeck.mock.calls).toEqual([
-    ['movie', 'tr', 'room', { platforms: ['337', '8'], region: 'DE' }],
+    ['movie', 'tr', 'room', { platforms: [337, 8], region: 'DE' }],
   ]);
 });
 
