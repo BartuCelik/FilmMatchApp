@@ -13,7 +13,7 @@ interface Props {
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
-  /** White or glass. */
+  /** Primary is white, secondary is glass. */
   variant?: 'primary' | 'secondary';
   /** Drawn between the button and its title. */
   fill?: ReactNode;

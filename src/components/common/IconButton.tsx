@@ -1,12 +1,12 @@
 import React from 'react';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import type { PressableProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants/Colors';
 
-interface Props extends Pick<PressableProps, 'onPress'> {
+interface Props {
   icon: ComponentProps<typeof Ionicons>['name'];
+  onPress: () => void;
   label: string;
 }
 
