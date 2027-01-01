@@ -17,7 +17,7 @@ export function useDeck({ ready, sessionId, mode, locale, platforms, region, mov
       if (!cancelled) setResult({ requestKey, ...outcome });
     };
     fetchDeck(mode, locale, sessionId, {
-      platforms: platformKey ? platformKey.split(',') : [],
+      platforms: platformKey ? platformKey.split(',').map(Number) : [],
       region,
     }).then(
       (items) => finish({ items }),
