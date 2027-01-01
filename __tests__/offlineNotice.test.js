@@ -20,6 +20,7 @@ const open = async (Screen, room) => {
   fakeFirestore.write('sessions/room', {
     hostId: 'host',
     participants: ['host', 'partner'],
+    code: '123456',
     sessionStatus: 'active',
     aiStatus: 'idle',
     ...room,

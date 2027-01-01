@@ -10,17 +10,19 @@ import { stepIn, stepOut } from '../constants/motion';
 import { useBackButton } from '../hooks/useBackButton';
 import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
+import type { SessionMode } from '../models/session';
+import type { ScreenProps } from '../navigation/types';
 import { getCurrentUserId } from '../services/authService';
 import { errorKey } from '../services/errors';
 import { setSessionPlatform, setSessionSelectedMode } from '../services/sessionService';
 import { useSessionParams } from '../store/sessionStore';
 
-export default function ModeSelectionScreen({ navigation, route }) {
+export default function ModeSelectionScreen({ navigation, route }: ScreenProps<'ModeSelection'>) {
   const { t } = useI18n();
-  const { sessionId, code } = useSessionParams();
+  const { sessionId } = useSessionParams();
   const { session, offline, leave } = useLiveSession(navigation, sessionId);
   useBackButton(leave);
-  const [pressedMode, setPressedMode] = useState(null);
+  const [pressedMode, setPressedMode] = useState<SessionMode | null>(null);
   const [error, setError] = useState('');
 
   const isPartnerReady = session?.participants?.length === 2;
@@ -33,7 +35,8 @@ export default function ModeSelectionScreen({ navigation, route }) {
     navigation.replace(selectedMode === 'ai' ? 'AiCurationQuestions' : 'Swipe');
   }, [selectedMode, navigation]);
 
-  const selectMode = async (mode) => {
+  const selectMode = async (mode: SessionMode) => {
+    if (!sessionId) return;
     setPressedMode(mode);
     setError('');
     try {
@@ -44,7 +47,8 @@ export default function ModeSelectionScreen({ navigation, route }) {
     }
   };
 
-  const togglePlatform = async (id) => {
+  const togglePlatform = async (id: number) => {
+    if (!sessionId) return;
     setError('');
     try {
       await setSessionPlatform(sessionId, id, !platforms.includes(id));
@@ -71,7 +75,7 @@ export default function ModeSelectionScreen({ navigation, route }) {
               onTogglePlatform={togglePlatform}
             />
           ) : (
-            <WaitingForPartner code={code} nextRound={route.params?.nextRound} />
+            <WaitingForPartner code={session.code} nextRound={route.params?.nextRound} />
           )}
         </Animated.View>
       ) : null}

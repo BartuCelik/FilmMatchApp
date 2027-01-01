@@ -11,8 +11,9 @@ import { HomeScene } from '../components/home/HomeScene';
 import { SceneColors } from '../constants/Colors';
 import { SCREEN_MARGIN } from '../constants/layout';
 import { useI18n } from '../hooks/useI18n';
+import type { ScreenProps } from '../navigation/types';
 
-export default function HomeScreen({ navigation }) {
+export default function HomeScreen({ navigation }: ScreenProps<'Home'>) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();

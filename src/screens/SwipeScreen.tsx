@@ -23,11 +23,12 @@ import { stepIn } from '../constants/motion';
 import { useBackButton } from '../hooks/useBackButton';
 import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
+import type { ScreenProps } from '../navigation/types';
 import { getCurrentUserId } from '../services/authService';
 import { saveLeft } from '../services/voteService';
 import { getSessionParams } from '../store/sessionStore';
 
-export default function SwipeScreen({ navigation }) {
+export default function SwipeScreen({ navigation }: ScreenProps<'Swipe'>) {
   // The next round changes the room of the app while this screen is still closing.
   const [{ sessionId }] = useState(getSessionParams);
   const userId = getCurrentUserId();
@@ -87,7 +88,9 @@ export default function SwipeScreen({ navigation }) {
   // Once both have finished, the partner may still be reading the list.
   const goHome = () => {
     const endRoom = !(deckDone && partnerDone);
-    if (!endRoom) saveLeft({ sessionId, userId, expiresAt: session?.expiresAt }).catch(() => {});
+    if (!endRoom && sessionId && userId) {
+      saveLeft({ sessionId, userId, expiresAt: session?.expiresAt }).catch(() => {});
+    }
     leave({ endRoom });
   };
   useBackButton(goHome);

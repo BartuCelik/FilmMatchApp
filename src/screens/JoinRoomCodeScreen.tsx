@@ -14,6 +14,7 @@ import { RoomHeader } from '../components/room/RoomHeader';
 import { Colors, FilmPalettes } from '../constants/Colors';
 import { SCREEN_MARGIN } from '../constants/layout';
 import { useI18n } from '../hooks/useI18n';
+import type { ScreenProps } from '../navigation/types';
 import { ensureAnonymousUser } from '../services/authService';
 import { errorKey } from '../services/errors';
 import { joinMatchSession } from '../services/sessionService';
@@ -21,7 +22,7 @@ import { setSessionParams } from '../store/sessionStore';
 
 const CODE_LENGTH = 6;
 
-export default function JoinRoomCodeScreen({ navigation }) {
+export default function JoinRoomCodeScreen({ navigation }: ScreenProps<'JoinRoomCode'>) {
   const { t } = useI18n();
   const [code, setCode] = useState('');
   const [pending, setPending] = useState(false);

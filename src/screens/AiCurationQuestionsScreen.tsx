@@ -23,6 +23,9 @@ import { stepIn, stepOut } from '../constants/motion';
 import { useBackButton } from '../hooks/useBackButton';
 import { useI18n } from '../hooks/useI18n';
 import { useLiveSession } from '../hooks/useLiveSession';
+import type { TranslationKey } from '../i18n/strings';
+import type { Session, SessionMode } from '../models/session';
+import type { ScreenProps } from '../navigation/types';
 import { getCurrentUserId } from '../services/authService';
 import { errorKey } from '../services/errors';
 import { leaveAiMode } from '../services/sessionService';
@@ -31,16 +34,18 @@ import { useSessionParams } from '../store/sessionStore';
 const STEPS = [VibeStep, TasteStep, FavoriteFilmStep, RedLinesStep];
 
 /** Two quick presses can arrive before the next render, so this stops at the first question. */
-const previousStep = (step) => Math.max(0, step - 1);
+const previousStep = (step: number) => Math.max(0, step - 1);
 
 /** Where the room goes next: another mode once AI mode was left, 'ai' once its pool is ready. */
-function swipeModeOf(session) {
+function swipeModeOf(session: Session | null) {
   if (!session || session.sessionStatus === 'completed') return null;
   if (session.selectedMode && session.selectedMode !== 'ai') return session.selectedMode;
   return session.aiStatus === 'ready' ? 'ai' : null;
 }
 
-export default function AiCurationQuestionsScreen({ navigation }) {
+export default function AiCurationQuestionsScreen({
+  navigation,
+}: ScreenProps<'AiCurationQuestions'>) {
   const { t, locale } = useI18n();
   const { sessionId } = useSessionParams();
   const userId = getCurrentUserId();
@@ -53,7 +58,7 @@ export default function AiCurationQuestionsScreen({ navigation }) {
   const { answers, changeAnswers, submit, submitting, submitted, submitErrorKey } =
     useCurationAnswers({ sessionId, userId });
   const [switchingMode, setSwitchingMode] = useState(false);
-  const [switchErrorKey, setSwitchErrorKey] = useState(null);
+  const [switchErrorKey, setSwitchErrorKey] = useState<TranslationKey | null>(null);
 
   // When AI mode fails (#20) or one person declines it (#37), both phones move on together.
   const swipeMode = swipeModeOf(session);
@@ -62,8 +67,8 @@ export default function AiCurationQuestionsScreen({ navigation }) {
     navigation.replace('Swipe');
   }, [swipeMode, navigation]);
 
-  const switchToMode = async (mode) => {
-    if (switchingMode) return;
+  const switchToMode = async (mode: SessionMode) => {
+    if (!sessionId || switchingMode) return;
     setSwitchingMode(true);
     setSwitchErrorKey(null);
     try {
