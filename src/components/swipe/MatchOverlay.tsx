@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -13,6 +14,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import type { SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Colors } from '../../constants/Colors';
 import { paletteOf } from '../../constants/filmPalette';
@@ -20,6 +22,7 @@ import { SCREEN_MARGIN } from '../../constants/layout';
 import { riseIn, Springs, stepOut } from '../../constants/motion';
 import { useBackButton } from '../../hooks/useBackButton';
 import { useI18n } from '../../hooks/useI18n';
+import type { Film } from '../../models/film';
 import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
 import { usePeople } from '../room/People';
@@ -39,8 +42,16 @@ const WORDS_HEIGHT = 330;
 
 const tapTogether = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
-/** One half on its way to the other: `direction` is -1 for the one from the left, 1 for the right. */
-function ArrivingHalf({ direction, flood, together, children }) {
+interface ArrivingHalfProps {
+  /** -1 comes from the left, 1 from the right. */
+  direction: -1 | 1;
+  flood: SharedValue<number>;
+  together: SharedValue<number>;
+  children: ReactNode;
+}
+
+/** One half on its way to the other. */
+function ArrivingHalf({ direction, flood, together, children }: ArrivingHalfProps) {
   const style = useAnimatedStyle(() => {
     const apart = direction * (1 - together.get());
     return {
@@ -55,10 +66,17 @@ function ArrivingHalf({ direction, flood, together, children }) {
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
+interface Props {
+  movie: Film;
+  isHost: boolean;
+  onContinue: () => void;
+  onWatch: () => void;
+}
+
 /**
  * Two halves of one ticket meet. A plain view, not a Modal, so it can cover the deck at any time.
  */
-export function MatchOverlay({ movie, isHost, onContinue, onWatch }) {
+export function MatchOverlay({ movie, isHost, onContinue, onWatch }: Props) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();

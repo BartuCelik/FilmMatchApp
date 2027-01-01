@@ -1,7 +1,10 @@
 export type FilmType = 'movie' | 'tv';
 
+/** One of the two people of a room; A is the host. */
+export type PersonSource = 'userA' | 'userB';
+
 /** Whose taste a film of "Pick for Us" follows. */
-export type FilmSource = 'userA' | 'userB' | 'common';
+export type FilmSource = PersonSource | 'common';
 
 /** A film or series to swipe. */
 export interface Film {

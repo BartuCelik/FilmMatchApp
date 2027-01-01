@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { LayoutRectangle } from 'react-native';
+import type { Film, PersonSource } from '../../models/film';
 import { DeckCard } from './DeckCard';
+import type { Swiping } from './useSwiping';
 
 const MAX_WIDTH = 420;
 const MAX_HEIGHT = 640;
@@ -10,8 +13,14 @@ const STACK_EDGE = 32;
 const KEEP_BEFORE = 2;
 const DRAW_AFTER = 3;
 
-export function Deck({ movies, currentIndex, exits, deck, ownSource, onSwipe }) {
-  const [area, setArea] = useState(null);
+interface Props extends Pick<Swiping, 'currentIndex' | 'exits' | 'deck'> {
+  movies: Film[];
+  ownSource: PersonSource;
+  onSwipe: Swiping['swipe'];
+}
+
+export function Deck({ movies, currentIndex, exits, deck, ownSource, onSwipe }: Props) {
+  const [area, setArea] = useState<LayoutRectangle | null>(null);
   const size = area && {
     width: Math.min(area.width, MAX_WIDTH),
     height: Math.min(area.height - STACK_EDGE, MAX_HEIGHT),

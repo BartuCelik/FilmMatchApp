@@ -4,12 +4,11 @@ import { Springs } from '../../constants/motion';
 import type { TranslationKey } from '../../i18n/strings';
 import type { Film } from '../../models/film';
 import type { Session } from '../../models/session';
+import type { SwipeDirection } from '../../models/vote';
 import { saveVote } from '../../services/voteService';
 
 /** The last card flies off before the list takes the place of the deck. */
 const LAST_CARD_MS = 420;
-
-type Direction = 'left' | 'right';
 
 interface Options {
   session: Session | null;
@@ -23,7 +22,7 @@ interface Options {
 export function useSwiping({ session, sessionId, userId, movies, onProblem }: Options) {
   const [currentIndex, setCurrentIndex] = useState(0);
   // Which way each card left, by its position in the deck.
-  const [exits, setExits] = useState<Record<number, Direction | null>>({});
+  const [exits, setExits] = useState<Record<number, SwipeDirection | null>>({});
   const [deckLeft, setDeckLeft] = useState(false);
   // Changes at once, so a second swipe before the next film has been rendered is noticed.
   const topRef = useRef(0);
@@ -41,7 +40,7 @@ export function useSwiping({ session, sessionId, userId, movies, onProblem }: Op
     };
   }, [deckDone]);
 
-  const goTo = (index: number, position: number, exit: Direction | null) => {
+  const goTo = (index: number, position: number, exit: SwipeDirection | null) => {
     topRef.current = index;
     top.set(index);
     depth.set(withSpring(index, Springs.next));
@@ -50,7 +49,7 @@ export function useSwiping({ session, sessionId, userId, movies, onProblem }: Op
   };
 
   /** Votes on the film at `position`; false when the vote does not count. */
-  const swipe = (position: number, direction: Direction) => {
+  const swipe = (position: number, direction: SwipeDirection) => {
     if (position !== topRef.current || !movies[position]) return false;
     if (!sessionId || !userId || session?.sessionStatus !== 'active') {
       onProblem('swipe_vote_blocked');
@@ -73,3 +72,5 @@ export function useSwiping({ session, sessionId, userId, movies, onProblem }: Op
 
   return { currentIndex, exits, deck: { top, depth, drag }, deckDone, deckLeft, swipe };
 }
+
+export type Swiping = ReturnType<typeof useSwiping>;

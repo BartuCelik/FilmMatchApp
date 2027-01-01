@@ -41,3 +41,5 @@ export function useNextRound({ session, sessionId, userId, navigation }: Options
 
   return { start, starting, error, partnerStarted: Boolean(session?.nextSessionId) && !starting };
 }
+
+export type NextRound = ReturnType<typeof useNextRound>;

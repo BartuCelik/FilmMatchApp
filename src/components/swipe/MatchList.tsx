@@ -1,17 +1,20 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import type { LayoutRectangle } from 'react-native';
 import { Colors } from '../../constants/Colors';
 import { paletteOf } from '../../constants/filmPalette';
 import { useI18n } from '../../hooks/useI18n';
+import type { Film } from '../../models/film';
 import { AlertStrip } from '../common/AlertStrip';
 import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
 import { TicketPaper } from '../ticket/TicketPaper';
 import { Poster } from './Poster';
 import { useFilmDetails } from './useFilmDetails';
+import type { NextRound } from './useNextRound';
 
-function MatchRow({ movie }) {
-  const [size, setSize] = useState(null);
+function MatchRow({ movie }: { movie: Film }) {
+  const [size, setSize] = useState<LayoutRectangle | null>(null);
   const { meta } = useFilmDetails(movie);
   return (
     <View style={styles.row} onLayout={(e) => setSize(e.nativeEvent.layout)}>
@@ -36,10 +39,18 @@ function MatchRow({ movie }) {
   );
 }
 
-/**
- * The films both people want to watch. `onContinue` is left out once the deck is finished; another
- * round can start when both have finished.
- */
+interface Props {
+  movies: Film[];
+  partnerDone: boolean;
+  partnerAway: boolean;
+  partnerLeft: boolean;
+  nextRound: NextRound;
+  /** Left out once the deck is finished. */
+  onContinue?: () => void;
+  onLeave: () => void;
+}
+
+/** The films both people want to watch. Another round can start when both have finished. */
 export function MatchList({
   movies,
   partnerDone,
@@ -48,7 +59,7 @@ export function MatchList({
   nextRound,
   onContinue,
   onLeave,
-}) {
+}: Props) {
   const { t } = useI18n();
   const partnerNews = () => {
     // A round they had started is closed or empty by now.
