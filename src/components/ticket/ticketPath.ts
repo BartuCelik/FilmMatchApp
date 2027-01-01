@@ -2,7 +2,7 @@ const NOTCH = 12;
 const HOLE = 5;
 const HOLE_STEP = 16;
 
-interface Size {
+export interface Size {
   width: number;
   height: number;
 }
