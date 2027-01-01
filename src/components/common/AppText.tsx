@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
+import type { TextProps } from 'react-native';
 import { Colors, Fonts } from '../../constants/Colors';
 
 // Every weight is a font file of its own, so no style may set fontWeight: Android would fake it.
@@ -14,8 +15,11 @@ const VARIANTS = StyleSheet.create({
   ticket: { fontFamily: Fonts.ticket, fontSize: 40, lineHeight: 42 },
 });
 
-/** @param {'display'|'title'|'question'|'body'|'strong'|'button'|'caption'|'ticket'} variant */
-export function AppText({ variant = 'body', style, children, ...rest }) {
+interface Props extends TextProps {
+  variant?: keyof typeof VARIANTS;
+}
+
+export function AppText({ variant = 'body', style, children, ...rest }: Props) {
   return (
     // Tickets have a fixed height, so their lettering grows only a little with the system setting.
     <Text

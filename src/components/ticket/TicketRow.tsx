@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import type { LayoutRectangle, StyleProp, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg from 'react-native-svg';
 import Animated from 'react-native-reanimated';
@@ -11,7 +12,19 @@ import { TicketPaper } from './TicketPaper';
 
 const ARROW_STUB = 64;
 
-/** A choice drawn as a ticket. `role` is 'button', 'radio' or 'checkbox'. */
+interface Props {
+  title: string;
+  hint?: string;
+  role?: 'button' | 'radio' | 'checkbox';
+  selected?: boolean;
+  onPress: () => void;
+  minHeight?: number;
+  titleSize?: number;
+  withArrow?: boolean;
+  style?: StyleProp<ViewStyle>;
+}
+
+/** A choice drawn as a ticket. */
 export function TicketRow({
   title,
   hint,
@@ -22,8 +35,8 @@ export function TicketRow({
   titleSize = 22,
   withArrow = false,
   style,
-}) {
-  const [size, setSize] = useState(null);
+}: Props) {
+  const [size, setSize] = useState<LayoutRectangle | null>(null);
   const { bounceStyle, bounce } = usePressBounce();
   const color = selected ? Colors.ink : Colors.text;
 

@@ -33,6 +33,8 @@ export const FilmPalettes = {
   romance: { g1: '#6B3A8A', g2: '#F2934A', paper: '#F4DCF3', sat: '#54246B' },
 };
 
+export type FilmPalette = (typeof FilmPalettes)[keyof typeof FilmPalettes];
+
 /** The drawing on the home screen: two people on a sofa in front of a film. */
 export const SceneColors = {
   wall: ['#8A3D63', '#3B2048', '#0D0E14'],

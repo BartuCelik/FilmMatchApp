@@ -1,9 +1,16 @@
 import React from 'react';
+import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants/Colors';
 
-export function IconButton({ icon, onPress, label }) {
+interface Props {
+  icon: ComponentProps<typeof Ionicons>['name'];
+  onPress: () => void;
+  label: string;
+}
+
+export function IconButton({ icon, onPress, label }: Props) {
   return (
     <Pressable
       onPress={onPress}
