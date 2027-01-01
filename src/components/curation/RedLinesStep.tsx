@@ -5,20 +5,20 @@ import { TicketRow } from '../ticket/TicketRow';
 import { useI18n } from '../../hooks/useI18n';
 import { curationStyles } from './curationStyles';
 import { NoteField } from './NoteField';
+import type { SignalOption, StepProps } from './types';
 
-// `signal` is what the AI receives: the wording of the Worker prompt, whatever the app language.
-const RED_LINES = [
+const RED_LINES: SignalOption[] = [
   { signal: 'horror', labelKey: 'curation_red_horror' },
   { signal: 'violence', labelKey: 'curation_red_violence' },
   { signal: 'old films', labelKey: 'curation_red_old' },
   { signal: 'long films', labelKey: 'curation_red_long' },
 ];
 
-export function RedLinesStep({ answers, onChange }) {
+export function RedLinesStep({ answers, onChange }: StepProps) {
   const { t } = useI18n();
   const { redLines, redLinesText } = answers;
 
-  const toggle = (signal) =>
+  const toggle = (signal: string) =>
     onChange({
       redLines: redLines.includes(signal)
         ? redLines.filter((v) => v !== signal)

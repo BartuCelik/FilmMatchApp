@@ -4,13 +4,24 @@ import { Colors } from '../../constants/Colors';
 import { SCREEN_MARGIN } from '../../constants/layout';
 import { PLATFORMS } from '../../constants/platforms';
 import { useI18n } from '../../hooks/useI18n';
+import type { SessionMode } from '../../models/session';
 import { DEFAULT_REGION } from '../../services/deviceRegion';
 import { AlertStrip } from '../common/AlertStrip';
 import { AppText } from '../common/AppText';
 import { TicketRow } from '../ticket/TicketRow';
 import { FeaturedTicket } from './FeaturedTicket';
 
-const OTHER_MODES = ['movie', 'tv', 'cinema'];
+const OTHER_MODES = ['movie', 'tv', 'cinema'] as const;
+
+interface Props {
+  region?: string;
+  platforms: number[];
+  /** Shown as chosen until the room has it. */
+  pressedMode: SessionMode | null;
+  error: string;
+  onSelectMode: (mode: SessionMode) => void;
+  onTogglePlatform: (id: number) => void;
+}
 
 export function ModeChoice({
   region = DEFAULT_REGION,
@@ -19,7 +30,7 @@ export function ModeChoice({
   error,
   onSelectMode,
   onTogglePlatform,
-}) {
+}: Props) {
   const { t } = useI18n();
   return (
     <ScrollView contentContainerStyle={styles.content}>
