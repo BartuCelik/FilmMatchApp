@@ -1,18 +1,28 @@
 import React, { useId } from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 import Svg, { ClipPath, Defs, G, Image, Path } from 'react-native-svg';
 import { Colors } from '../../constants/Colors';
 import { AppText } from '../common/AppText';
 import { halfTicketPath } from './ticketPath';
+import type { HalfTicketShape } from './ticketPath';
 
 const POSTER_INSET = 12;
 const POSTER_BOTTOM = 72;
+
+interface Props extends Pick<HalfTicketShape, 'side' | 'width' | 'height'> {
+  color?: string;
+  label: string;
+  poster?: string | null;
+  fontSize: number;
+  style?: StyleProp<ViewStyle>;
+}
 
 /**
  * One person's half of a ticket. With a `poster` the two halves show one picture between them;
  * without a `color` only the dotted outline of a missing half is drawn.
  */
-export function TicketHalf({ side, width, height, color, label, poster, fontSize, style }) {
+export function TicketHalf({ side, width, height, color, label, poster, fontSize, style }: Props) {
   const clipId = `half-${useId()}`;
   const path = halfTicketPath({ width, height, side, radius: 14, holes: Boolean(color) });
   return (

@@ -2,11 +2,36 @@ const NOTCH = 12;
 const HOLE = 5;
 const HOLE_STEP = 16;
 
+interface Size {
+  width: number;
+  height: number;
+}
+
+export interface TicketShape extends Size {
+  radius?: number;
+  notchY?: number;
+  tornTop?: boolean;
+  tornBottom?: boolean;
+}
+
+export interface HalfTicketShape extends Size {
+  side: 'left' | 'right';
+  radius: number;
+  holes: boolean;
+}
+
 /**
  * SVG path of a ticket. `notchY` cuts a half circle into both sides. A torn top or bottom edge has
  * a quarter of that notch in each corner instead of a round corner.
  */
-export function ticketPath({ width: w, height: h, radius = 16, notchY, tornTop, tornBottom }) {
+export function ticketPath({
+  width: w,
+  height: h,
+  radius = 16,
+  notchY,
+  tornTop,
+  tornBottom,
+}: TicketShape) {
   const t = tornTop ? NOTCH : radius;
   const b = tornBottom ? NOTCH : radius;
   // Sweep 1 rounds a corner outwards, 0 bites it out.
@@ -25,13 +50,13 @@ export function ticketPath({ width: w, height: h, radius = 16, notchY, tornTop, 
 }
 
 /** Length of the outline of a ticket with round corners and a notch in both sides. */
-export const ticketLength = ({ width, height, radius }) =>
+export const ticketLength = ({ width, height, radius }: Size & { radius: number }) =>
   2 * (width + height) - 8 * radius + 2 * Math.PI * radius + 2 * (Math.PI - 2) * NOTCH;
 
 /** Half of a ticket torn down the middle: round outer corners, half holes along the torn edge. */
-export function halfTicketPath({ width: w, height: h, side, radius: r, holes }) {
+export function halfTicketPath({ width: w, height: h, side, radius: r, holes }: HalfTicketShape) {
   const left = side === 'left';
-  const x = (value) => (left ? value : w - value);
+  const x = (value: number) => (left ? value : w - value);
   const outwards = left ? 1 : 0;
   let tornEdge = '';
   for (let y = HOLE_STEP / 2; holes && y + HOLE <= h; y += HOLE_STEP) {

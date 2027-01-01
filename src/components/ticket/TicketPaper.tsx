@@ -4,11 +4,17 @@ import Svg, { Path } from 'react-native-svg';
 import { Colors } from '../../constants/Colors';
 import { Perforation } from './Perforation';
 import { ticketPath } from './ticketPath';
+import type { TicketShape } from './ticketPath';
 
 const PERFORATION_INSET = 21;
 
+interface Props extends TicketShape {
+  color: string;
+  tearY?: number;
+}
+
 /** The paper behind the content of a ticket. `tearY` draws the perforation at that height. */
-export function TicketPaper({ width, height, color, tearY, ...shape }) {
+export function TicketPaper({ width, height, color, tearY, ...shape }: Props) {
   return (
     <Svg width={width} height={height} style={styles.paper}>
       <Path d={ticketPath({ width, height, ...shape })} fill={color} />
