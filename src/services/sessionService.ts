@@ -104,14 +104,14 @@ const nextRoomRef = (sessionId: string): DocumentReference<Session> => {
 
 /**
  * Another round is a new room, so votes and answers start empty. Whoever asks first creates it and
- * the other one joins it. Returns what the next screen needs; only the creator gets a code. Returns
- * null without joining when `isStillHere` says that this person has gone home meanwhile.
+ * the other one joins it. Returns the id of the new room, or null without joining when
+ * `isStillHere` says that this person has gone home meanwhile.
  */
 export const startNextRound = async (
   sessionId: string,
   userId: string,
   isStillHere = () => true,
-): Promise<{ sessionId: string; code?: string } | null> => {
+) => {
   const code = await generateUniqueCode();
   const ref = sessionRef(sessionId);
   const ownRef = nextRoomRef(sessionId);
@@ -126,12 +126,12 @@ export const startNextRound = async (
     });
     if (nextId === ownRef.id) {
       await rememberRoom(nextId);
-      return { sessionId: nextId, code };
+      return nextId;
     }
     if (!isStillHere()) return null;
     try {
       await joinRoom(nextId, userId);
-      return { sessionId: nextId };
+      return nextId;
     } catch (error) {
       // The partner has already left the room they created, so this phone creates one instead.
       if (!isPermissionDenied(error)) throw error;

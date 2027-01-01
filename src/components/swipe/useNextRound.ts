@@ -24,14 +24,14 @@ export function useNextRound({ session, sessionId, userId, navigation }: Options
     setError(false);
     setStarting(true);
     try {
-      const next = await startNextRound(sessionId, userId, () => navigation.isFocused());
-      if (!next) return;
+      const nextId = await startNextRound(sessionId, userId, () => navigation.isFocused());
+      if (!nextId) return;
       if (!navigation.isFocused()) {
         // The person went home meanwhile, so the partner must not wait for them there.
-        disbandSession(next.sessionId).catch(() => {});
+        disbandSession(nextId).catch(() => {});
         return;
       }
-      setSessionParams(next);
+      setSessionParams({ sessionId: nextId });
       navigation.replace('ModeSelection', { nextRound: true });
     } catch {
       setError(true);

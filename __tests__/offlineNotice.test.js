@@ -37,7 +37,7 @@ beforeEach(async () => {
   setConnected(true);
   await AsyncStorage.clear();
   signInAs('host');
-  setSessionParams({ sessionId: 'room', code: '123456' });
+  setSessionParams({ sessionId: 'room' });
 });
 
 const ai = { selectedMode: 'ai' };

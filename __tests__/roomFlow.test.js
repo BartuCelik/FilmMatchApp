@@ -51,7 +51,7 @@ it('creates a room and keeps the name on this phone', async () => {
   const [room] = fakeFirestore.list('sessions');
   expect(room).toMatchObject({ participants: ['me'], sessionStatus: 'waiting_for_partner' });
   expect(JSON.stringify(room)).not.toContain('Ada');
-  expect(getSessionParams()).toEqual({ username: 'Ada', sessionId: room.id, code: room.code });
+  expect(getSessionParams()).toEqual({ username: 'Ada', sessionId: room.id });
   expect(navigation.replace.mock.calls).toEqual([['ModeSelection']]);
 });
 
@@ -87,7 +87,7 @@ it('joins the room with its code and moves to the mode selection', async () => {
     participants: ['host', 'partner'],
     sessionStatus: 'active',
   });
-  expect(getSessionParams()).toMatchObject({ sessionId, code: sessionCode });
+  expect(getSessionParams()).toMatchObject({ sessionId });
   expect(navigation.reset.mock.calls).toEqual([
     [{ index: 1, routes: [{ name: 'Home' }, { name: 'ModeSelection' }] }],
   ]);

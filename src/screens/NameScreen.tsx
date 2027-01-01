@@ -52,8 +52,8 @@ export default function NameScreen({ navigation, route }: ScreenProps<'Name'>) {
     setCreating(true);
     try {
       const user = await ensureAnonymousUser();
-      const { sessionId, sessionCode } = await createMatchSession(user.uid);
-      setSessionParams({ sessionId, code: sessionCode });
+      const { sessionId } = await createMatchSession(user.uid);
+      setSessionParams({ sessionId });
       navigation.replace('ModeSelection');
     } catch (e) {
       setError(t(errorKey(e, 'home_create_error')));

@@ -36,7 +36,7 @@ export default function JoinRoomCodeScreen({ navigation }: ScreenProps<'JoinRoom
     try {
       const user = await ensureAnonymousUser();
       const sessionId = await joinMatchSession(user.uid, code);
-      setSessionParams({ sessionId, code });
+      setSessionParams({ sessionId });
       // The code cannot be used twice, so going back must not lead to this screen.
       navigation.reset({ index: 1, routes: [{ name: 'Home' }, { name: 'ModeSelection' }] });
     } catch (e) {

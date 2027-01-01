@@ -4,7 +4,6 @@ import { useSyncExternalStore } from 'react';
 interface SessionParams {
   username?: string;
   sessionId?: string;
-  code?: string;
 }
 
 // Replaced, never mutated: useSyncExternalStore compares snapshots by identity.
