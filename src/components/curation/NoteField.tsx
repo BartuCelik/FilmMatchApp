@@ -1,12 +1,17 @@
 import React from 'react';
 import { StyleSheet, TextInput } from 'react-native';
+import type { TextInputProps } from 'react-native';
 import { Colors } from '../../constants/Colors';
 import { useI18n } from '../../hooks/useI18n';
 import { AppText } from '../common/AppText';
 import { curationStyles } from './curationStyles';
 
+interface Props extends Pick<TextInputProps, 'placeholder' | 'value' | 'onChangeText'> {
+  label: string;
+}
+
 /** An optional answer in the person's own words, below the tickets of a question. */
-export function NoteField({ label, placeholder, value, onChangeText }) {
+export function NoteField({ label, placeholder, value, onChangeText }: Props) {
   const { t } = useI18n();
   return (
     <>

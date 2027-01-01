@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { Colors } from '../../constants/Colors';
 
 /** `value` runs from 0 to 1. */
-export function ProgressBar({ value }) {
+export function ProgressBar({ value }: { value: number }) {
   const progress = useSharedValue(value);
   useEffect(() => {
     progress.set(withTiming(value, { duration: 420 }));

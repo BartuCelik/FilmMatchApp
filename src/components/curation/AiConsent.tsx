@@ -6,9 +6,14 @@ import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
 import { PrivacyLink } from '../common/PrivacyLink';
 import { OtherModes } from './OtherModes';
+import type { SwitchModeProps } from './types';
+
+interface Props extends SwitchModeProps {
+  onAccept: () => void;
+}
 
 /** Asked once per phone before the first question; the app stores require it (#37). */
-export function AiConsent({ onAccept, switchingMode, onSwitchMode }) {
+export function AiConsent({ onAccept, switchingMode, onSwitchMode }: Props) {
   const { t } = useI18n();
   return (
     <ScrollView contentContainerStyle={styles.content}>

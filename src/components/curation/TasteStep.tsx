@@ -3,11 +3,13 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '../common/AppText';
 import { TicketRow } from '../ticket/TicketRow';
 import { useI18n } from '../../hooks/useI18n';
+import type { Taste } from '../../models/curation';
 import { curationStyles } from './curationStyles';
+import type { StepProps } from './types';
 
-const TASTES = ['popular', 'mixed', 'arthouse'];
+const TASTES: Taste[] = ['popular', 'mixed', 'arthouse'];
 
-export function TasteStep({ answers, onChange }) {
+export function TasteStep({ answers, onChange }: StepProps) {
   const { t } = useI18n();
   return (
     <View>
