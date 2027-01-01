@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated';
+import type { SharedValue } from 'react-native-reanimated';
 import { Colors } from '../../constants/Colors';
 
 const DOT_COLORS = [Colors.personA, Colors.personB, Colors.text];
@@ -15,7 +16,12 @@ const DOTS = Array.from({ length: 16 }, (_, n) => {
   };
 });
 
-function Dot({ dot, burst }) {
+interface DotProps {
+  dot: (typeof DOTS)[number];
+  burst: SharedValue<number>;
+}
+
+function Dot({ dot, burst }: DotProps) {
   const style = useAnimatedStyle(() => {
     const p = Math.min(1, burst.get() / dot.end);
     return {
@@ -31,7 +37,7 @@ function Dot({ dot, burst }) {
 }
 
 /** Dots that fly out of the ticket and fall while the shared value `burst` runs from 0 to 1. */
-export function MatchBurst({ burst }) {
+export function MatchBurst({ burst }: Pick<DotProps, 'burst'>) {
   return DOTS.map((dot, n) => <Dot key={n} dot={dot} burst={burst} />);
 }
 

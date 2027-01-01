@@ -1,18 +1,32 @@
 import React from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants/Colors';
 import { useI18n } from '../../hooks/useI18n';
+import type { Film, FilmSource, PersonSource } from '../../models/film';
 import { AppText } from '../common/AppText';
 import { TicketPaper } from '../ticket/TicketPaper';
 import { cardStyles, STUB_HEIGHT } from './cardStyles';
+import type { useFilmDetails } from './useFilmDetails';
 
 /** More would not fit in one row without cutting the names off. */
 const MAX_PROVIDERS = 2;
 
+interface Props {
+  movie: Film;
+  details: ReturnType<typeof useFilmDetails>;
+  paper: string;
+  width: number;
+  height: number;
+  /** Which of the two people this phone belongs to. */
+  ownSource: PersonSource;
+  onPress: () => void;
+}
+
 /** Why this film is in the pool of "choose for us"; films of the other modes have no source. */
-function sourceKey(source, ownSource) {
+function sourceKey(source: FilmSource | undefined, ownSource: PersonSource) {
   if (source === 'common') return 'swipe_tag_common';
   if (source === 'userA' || source === 'userB') {
     return source === ownSource ? 'swipe_tag_mine' : 'swipe_tag_partner';
@@ -20,7 +34,7 @@ function sourceKey(source, ownSource) {
   return null;
 }
 
-function Section({ title, children }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
       <AppText variant="ticket" style={styles.heading}>
@@ -32,12 +46,15 @@ function Section({ title, children }) {
 }
 
 /** The other side of the ticket: story and cast, and where to watch on the stub. */
-export function CardBack({ movie, details, paper, width, height, ownSource, onPress }) {
+export function CardBack({ movie, details, paper, width, height, ownSource, onPress }: Props) {
   const { t } = useI18n();
   const tearY = height - STUB_HEIGHT;
   const { meta, cast, providers } = details;
   const tag = sourceKey(movie.source, ownSource);
-  const line = [meta, movie.score > 0 && `★ ${movie.score.toFixed(1)}`].filter(Boolean);
+  const line = [
+    meta,
+    movie.score != null && movie.score > 0 && `★ ${movie.score.toFixed(1)}`,
+  ].filter(Boolean);
   const more = providers.length - MAX_PROVIDERS;
 
   return (

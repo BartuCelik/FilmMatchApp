@@ -12,10 +12,13 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { paletteOf } from '../../constants/filmPalette';
 import { Springs } from '../../constants/motion';
+import type { Film, PersonSource } from '../../models/film';
+import type { SwipeDirection } from '../../models/vote';
 import { CardBack } from './CardBack';
 import { CardFront } from './CardFront';
 import { useCardFlip } from './useCardFlip';
 import { useFilmDetails } from './useFilmDetails';
+import type { useSwiping } from './useSwiping';
 
 /** How far a card has to travel, counting the speed it is let go with, to be a vote. */
 const VOTE_DISTANCE = 115;
@@ -33,12 +36,26 @@ const VISIBLE_DEPTH = 2.6;
 
 const tear = { duration: 420, easing: Easing.bezier(0.3, 0.1, 0.6, 1) };
 
-/**
- * One film ticket of the deck. `deck` holds the values all cards share: `top` is the position of
- * the card on top, `depth` the same but animated, and `drag` how far that card is from its place.
- * `exit` ('left' or 'right') is set once the film has been voted on.
- */
-export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, onSwipe }) {
+type Swiping = ReturnType<typeof useSwiping>;
+
+interface Props {
+  movie: Film;
+  position: number;
+  isTop: boolean;
+  /** Set once the film has been voted on. */
+  exit: SwipeDirection | null;
+  size: { width: number; height: number };
+  /**
+   * The values all cards share: `top` is the position of the card on top, `depth` the same but
+   * animated, and `drag` how far that card is from its place.
+   */
+  deck: Swiping['deck'];
+  ownSource: PersonSource;
+  onSwipe: Swiping['swipe'];
+}
+
+/** One film ticket of the deck. */
+export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, onSwipe }: Props) {
   const { top, depth, drag } = deck;
   const { width, height } = size;
   const { width: windowWidth } = useWindowDimensions();
@@ -60,7 +77,7 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
   const leaving = useSharedValue(Boolean(exit));
   const torn = useSharedValue(0);
 
-  const leave = (direction, speed) => {
+  const leave = (direction: SwipeDirection, speed: number) => {
     'worklet';
     if (leaving.get()) return;
     const sign = direction === 'right' ? 1 : -1;
@@ -73,7 +90,7 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
     drag.set(withTiming(0));
   };
 
-  const settle = (velocity) => {
+  const settle = (velocity: number) => {
     'worklet';
     leaving.set(false);
     torn.set(0);
@@ -83,7 +100,7 @@ export function DeckCard({ movie, position, isTop, exit, size, deck, ownSource, 
     depth.set(withSpring(top.get(), Springs.back));
   };
 
-  const reportSwipe = (direction) => {
+  const reportSwipe = (direction: SwipeDirection) => {
     if (!onSwipe(position, direction)) settle(0);
   };
 

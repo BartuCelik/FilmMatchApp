@@ -1,9 +1,12 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated from 'react-native-reanimated';
+import type { AnimatedStyle } from 'react-native-reanimated';
 import { Colors } from '../../constants/Colors';
 import { useI18n } from '../../hooks/useI18n';
+import type { Film } from '../../models/film';
 import { AppText } from '../common/AppText';
 import { TicketPaper } from '../ticket/TicketPaper';
 import { cardStyles, STUB_HEIGHT } from './cardStyles';
@@ -11,8 +14,18 @@ import { Poster } from './Poster';
 
 const INSET = 12;
 
+interface Props {
+  movie: Film;
+  meta: string;
+  paper: string;
+  width: number;
+  height: number;
+  stubStyle: StyleProp<AnimatedStyle<ViewStyle>>;
+  onPress: () => void;
+}
+
 /** Poster above the perforation, title on the stub; `stubStyle` tears the stub off. */
-export function CardFront({ movie, meta, paper, width, height, stubStyle, onPress }) {
+export function CardFront({ movie, meta, paper, width, height, stubStyle, onPress }: Props) {
   const { t } = useI18n();
   const posterPart = height - STUB_HEIGHT;
   return (
