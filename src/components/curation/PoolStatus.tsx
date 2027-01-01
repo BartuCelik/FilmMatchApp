@@ -8,6 +8,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import type { SharedValue } from 'react-native-reanimated';
 import { Colors, FilmPalettes } from '../../constants/Colors';
 import { SCREEN_MARGIN } from '../../constants/layout';
 import { useI18n } from '../../hooks/useI18n';
@@ -16,18 +17,22 @@ import { AppText } from '../common/AppText';
 import { TornTicket } from '../room/TornTicket';
 import { FilmTicket } from '../ticket/FilmTicket';
 import { OtherModes } from './OtherModes';
+import type { SwitchModeProps } from './types';
+import type { useAiGeneration } from './useAiGeneration';
 
 const POOL_SIZE = 8;
 const BAR_MS = 320;
 const SMALL_TICKET = { width: 180, height: 243 };
 
-function stoppedMessageKey({ aiStatus, stale }) {
+type Generation = ReturnType<typeof useAiGeneration>;
+
+function stoppedMessageKey({ aiStatus, stale }: Generation) {
   if (aiStatus === 'limit') return 'curation_quota_reached';
   if (stale) return 'curation_stalled';
   return aiStatus === 'failed' ? 'curation_failed_final' : 'curation_failed';
 }
 
-function Bar({ index, time }) {
+function Bar({ index, time }: { index: number; time: SharedValue<number> }) {
   const style = useAnimatedStyle(() => ({ opacity: time.get() > index ? 1 : 0.25 }));
   return <Animated.View style={[styles.bar, style]} />;
 }
@@ -60,8 +65,13 @@ function TicketFan() {
   );
 }
 
+interface Props extends SwitchModeProps {
+  generation: Generation;
+  isHost: boolean;
+}
+
 /** What happens after this person has answered: waiting, preparing the films, or what went wrong. */
-export function PoolStatus({ generation, isHost, switchingMode, onSwitchMode }) {
+export function PoolStatus({ generation, isHost, switchingMode, onSwitchMode }: Props) {
   const { t } = useI18n();
 
   if (!generation.bothAnswered) {

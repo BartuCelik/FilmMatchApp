@@ -5,8 +5,13 @@ import { deleteMyData } from '../../services/myDataService';
 import { AppText } from '../common/AppText';
 import { showAlert } from '../common/showAlert';
 
+interface Props {
+  deleting: boolean;
+  setDeleting: (deleting: boolean) => void;
+}
+
 /** The screen holds `deleting`, because no room may be started meanwhile. */
-export function DeleteDataLink({ deleting, setDeleting }) {
+export function DeleteDataLink({ deleting, setDeleting }: Props) {
   const { t } = useI18n();
 
   const deleteData = async () => {

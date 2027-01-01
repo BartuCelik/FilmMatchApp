@@ -7,10 +7,10 @@ import { useI18n } from '../../hooks/useI18n';
 import { useSessionParams } from '../../store/sessionStore';
 import { curationStyles } from './curationStyles';
 import { NoteField } from './NoteField';
+import type { SignalOption, StepProps } from './types';
 
 const MAX_VIBES = 2;
-// `signal` is what the AI receives: the wording of the Worker prompt, whatever the app language.
-const VIBES = [
+const VIBES: SignalOption[] = [
   { signal: 'laughter', labelKey: 'curation_vibe_laughter' },
   { signal: 'heartwarming', labelKey: 'curation_vibe_heartwarming' },
   { signal: 'thrill', labelKey: 'curation_vibe_thrill' },
@@ -20,13 +20,13 @@ const VIBES = [
   { signal: 'switching off', labelKey: 'curation_vibe_switch_off' },
 ];
 
-export function VibeStep({ answers, onChange }) {
+export function VibeStep({ answers, onChange }: StepProps) {
   const { t } = useI18n();
   const { username } = useSessionParams();
   const { vibes, moodText } = answers;
 
   // Tapping a third vibe drops the oldest pick so the limit never blocks the user.
-  const toggle = (signal) =>
+  const toggle = (signal: string) =>
     onChange({
       vibes: vibes.includes(signal)
         ? vibes.filter((v) => v !== signal)

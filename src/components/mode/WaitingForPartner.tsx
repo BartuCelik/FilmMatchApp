@@ -6,8 +6,13 @@ import { AppButton } from '../common/AppButton';
 import { AppText } from '../common/AppText';
 import { TornTicket } from '../room/TornTicket';
 
+interface Props {
+  code: string;
+  nextRound?: boolean;
+}
+
 /** In a next round the partner has a button for it, so the code is only for one who went home. */
-export function WaitingForPartner({ code, nextRound = false }) {
+export function WaitingForPartner({ code, nextRound = false }: Props) {
   const { t } = useI18n();
   const shareCode = () => Share.share({ message: `${t('wait_message')} ${code}` }).catch(() => {});
 

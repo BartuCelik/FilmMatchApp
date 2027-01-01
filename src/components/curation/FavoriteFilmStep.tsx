@@ -5,22 +5,24 @@ import { AppText } from '../common/AppText';
 import { Poster } from '../swipe/Poster';
 import { Colors, Fonts } from '../../constants/Colors';
 import { useI18n } from '../../hooks/useI18n';
+import type { FilmSuggestion } from '../../models/film';
 import { curationStyles } from './curationStyles';
+import type { StepProps } from './types';
 import { useFilmSearch } from './useFilmSearch';
 
 /** The AI knows some films only by their original title, so both are kept. */
-const answerFor = ({ title, originalTitle, year }) => {
+const answerFor = ({ title, originalTitle, year }: FilmSuggestion) => {
   const details = [originalTitle === title ? null : originalTitle, year].filter(Boolean);
   return details.length > 0 ? `${title} (${details.join(', ')})` : title;
 };
 
-export function FavoriteFilmStep({ answers, onChange }) {
+export function FavoriteFilmStep({ answers, onChange }: StepProps) {
   const { t, locale } = useI18n();
   // Only typing searches, not picking a film or coming back to this step.
   const [typedText, setTypedText] = useState('');
   const films = useFilmSearch(typedText, locale);
 
-  const pick = (film) => {
+  const pick = (film: FilmSuggestion) => {
     setTypedText('');
     onChange({ favoriteFilm: answerFor(film) });
   };

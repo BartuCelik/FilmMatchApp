@@ -16,7 +16,7 @@ import { useI18n } from '../../hooks/useI18n';
 const SCREEN_BOTTOM = 'V250 Q322 254 318 254 H72 Q68 254 68 250Z';
 
 /** Two people on a sofa, lit by the film they are watching. */
-export function HomeScene({ width, height }) {
+export function HomeScene({ width, height }: { width: number; height: number }) {
   const { t } = useI18n();
   const [wallNear, wallFar, wallEdge] = SceneColors.wall;
   const [filmTop, filmMiddle, filmBottom] = SceneColors.film;
