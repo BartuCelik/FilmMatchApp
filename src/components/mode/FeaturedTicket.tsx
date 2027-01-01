@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import type { LayoutRectangle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   Easing,
@@ -27,7 +28,7 @@ const SPARK = 70;
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 /** The paper in the colours of both people, a glow that breathes and a light that runs around it. */
-function GlowingPaper({ width, height }) {
+function GlowingPaper({ width, height }: Pick<LayoutRectangle, 'width' | 'height'>) {
   const reduceMotion = useReducedMotion();
   const pulse = useSharedValue(reduceMotion ? 1 : 0);
   const lap = useSharedValue(0);
@@ -91,9 +92,16 @@ function GlowingPaper({ width, height }) {
   );
 }
 
+interface Props {
+  title: string;
+  hint: string;
+  selected: boolean;
+  onPress: () => void;
+}
+
 /** The main choice of a screen, as a large ticket that glows. */
-export function FeaturedTicket({ title, hint, selected, onPress }) {
-  const [size, setSize] = useState(null);
+export function FeaturedTicket({ title, hint, selected, onPress }: Props) {
+  const [size, setSize] = useState<LayoutRectangle | null>(null);
   const { bounceStyle, bounce } = usePressBounce();
 
   return (
