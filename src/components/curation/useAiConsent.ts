@@ -5,7 +5,7 @@ const STORAGE_CONSENT = '@filmmatch/aiConsent';
 
 /** Whether this person lets the AI service read the answers; null until that is known. */
 export function useAiConsent() {
-  const [consent, setConsent] = useState(null);
+  const [consent, setConsent] = useState<boolean | null>(null);
 
   useEffect(() => {
     let cancelled = false;

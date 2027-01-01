@@ -360,7 +360,7 @@ it('does not move on to the films of a room that has ended', async () => {
 
 describe('the text field above the keyboard', () => {
   const t = STRINGS.tr;
-  const { scrollTo } = ScrollView.prototype;
+  const { scrollTo, getInnerViewRef } = ScrollView.prototype;
   const keyboard = (event) => act(async () => DeviceEventEmitter.emit(event, {}));
   const focus = (field) =>
     jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue(field);
@@ -376,6 +376,7 @@ describe('the text field above the keyboard', () => {
   beforeEach(async () => {
     await openAs('host');
     scrollTo.mockClear();
+    getInnerViewRef.mockReturnValue({});
   });
 
   afterEach(async () => {
