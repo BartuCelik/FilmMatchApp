@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { CommonActions } from '@react-navigation/native';
 import { showAlert } from '../components/common/showAlert';
+import type { Session } from '../models/session';
+import type { RootNavigation, RootStackParamList } from '../navigation/types';
 import { getCurrentUserId } from '../services/authService';
 import { disbandSession, subscribeToSession } from '../services/sessionService';
 import { clearSessionParams } from '../store/sessionStore';
@@ -11,16 +13,22 @@ import { useOffline } from './useOffline';
 // screens: the question of `leave` can stay open while the room moves on to the next screen.
 let left = false;
 
+interface Snapshot {
+  sessionId: string;
+  session: Session | null;
+  synced: boolean;
+}
+
 /**
  * Live room data, and the way out. When the room ends or disappears, moves once to the screen that
  * says so. `leave` ends the room for both people, after asking if the partner may be in it;
  * `leave({ endRoom: false })` only goes home.
  */
-export function useLiveSession(navigation, sessionId) {
+export function useLiveSession(navigation: RootNavigation, sessionId: string | undefined) {
   const { t } = useI18n();
-  const [snapshot, setSnapshot] = useState(null);
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
 
-  const showRoomEnded = useEffectEvent((params) => {
+  const showRoomEnded = useEffectEvent((params: RootStackParamList['RoomEnded']) => {
     clearSessionParams();
     navigation.dispatch(
       CommonActions.reset({
@@ -33,8 +41,8 @@ export function useLiveSession(navigation, sessionId) {
   useEffect(() => {
     if (!sessionId) return undefined;
     left = false;
-    let hostId;
-    const end = (reason) => {
+    let hostId: string | undefined;
+    const end = (reason: RootStackParamList['RoomEnded']['reason']) => {
       if (left) return;
       left = true;
       showRoomEnded({ reason, isHost: hostId === getCurrentUserId() });
@@ -62,7 +70,7 @@ export function useLiveSession(navigation, sessionId) {
   const loading = Boolean(sessionId) && !current;
   const offline = useOffline(current ? current.synced : !loading);
 
-  const leave = ({ endRoom = true } = {}) => {
+  const leave = ({ endRoom = true }: { endRoom?: boolean } = {}) => {
     const goHome = () => {
       // The room may have ended while the question was open.
       if (left) return;
