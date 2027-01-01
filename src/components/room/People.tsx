@@ -7,7 +7,7 @@ import { useSessionParams } from '../../store/sessionStore';
 import { AppText } from '../common/AppText';
 
 /** Who is who: the host is always yellow and on the left, the one who joined pink. */
-export function usePeople(isHost) {
+export function usePeople(isHost: boolean) {
   const { t } = useI18n();
   const you = t('person_you');
   const partner = t('person_partner');
@@ -15,7 +15,7 @@ export function usePeople(isHost) {
 }
 
 /** Your own initial. The partner is a figure, because their name never leaves their phone. */
-function Face({ isYou }) {
+function Face({ isYou }: { isYou: boolean }) {
   const { t, locale } = useI18n();
   const { username } = useSessionParams();
   if (!isYou) return <Ionicons name="person" size={18} color={Colors.ink} />;
@@ -28,7 +28,7 @@ function Face({ isYou }) {
   );
 }
 
-export function People({ isHost }) {
+export function People({ isHost }: { isHost: boolean }) {
   const { host, guest } = usePeople(isHost);
   return (
     <View style={styles.row} accessible accessibilityLabel={`${host}, ${guest}`}>

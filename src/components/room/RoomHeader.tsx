@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SCREEN_MARGIN } from '../../constants/layout';
 import { useI18n } from '../../hooks/useI18n';
@@ -6,11 +7,24 @@ import { AlertStrip } from '../common/AlertStrip';
 import { AppText } from '../common/AppText';
 import { IconButton } from '../common/IconButton';
 
-/**
- * Top bar of a screen, with `children` on the right. `leavesRoom` turns the arrow into a cross;
- * `offline` shows below the bar that the connection is lost.
- */
-export function RoomHeader({ leavesRoom = false, offline = false, onBack, title, children }) {
+interface Props {
+  /** Turns the arrow into a cross. */
+  leavesRoom?: boolean;
+  /** Shows below the bar that the connection is lost. */
+  offline?: boolean;
+  onBack: () => void;
+  title?: string;
+  children?: ReactNode;
+}
+
+/** Top bar of a screen, with `children` on the right. */
+export function RoomHeader({
+  leavesRoom = false,
+  offline = false,
+  onBack,
+  title,
+  children,
+}: Props) {
   const { t } = useI18n();
   return (
     <>

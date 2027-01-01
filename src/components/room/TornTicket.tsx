@@ -1,13 +1,21 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 import { Colors } from '../../constants/Colors';
 import { TicketHalf } from '../ticket/TicketHalf';
 import { usePeople } from './People';
 
 const HALF = { width: 120, height: 190, fontSize: 30 };
 
-/** The two halves of the room's ticket. `missing` is the half that is not there: 'host'|'guest'. */
-export function TornTicket({ isHost, missing, style }) {
+interface Props {
+  isHost: boolean;
+  /** The half that is not there. */
+  missing?: 'host' | 'guest';
+  style?: StyleProp<ViewStyle>;
+}
+
+/** The two halves of the room's ticket. */
+export function TornTicket({ isHost, missing, style }: Props) {
   const people = usePeople(isHost);
   return (
     <View style={[styles.row, style]} aria-hidden>
