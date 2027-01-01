@@ -18,13 +18,11 @@ import { TornTicket } from '../room/TornTicket';
 import { FilmTicket } from '../ticket/FilmTicket';
 import { OtherModes } from './OtherModes';
 import type { SwitchModeProps } from './types';
-import type { useAiGeneration } from './useAiGeneration';
+import type { Generation } from './useAiGeneration';
 
 const POOL_SIZE = 8;
 const BAR_MS = 320;
 const SMALL_TICKET = { width: 180, height: 243 };
-
-type Generation = ReturnType<typeof useAiGeneration>;
 
 function stoppedMessageKey({ aiStatus, stale }: Generation) {
   if (aiStatus === 'limit') return 'curation_quota_reached';

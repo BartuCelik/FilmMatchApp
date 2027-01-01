@@ -16,6 +16,7 @@ import { Colors } from '../../constants/Colors';
 import { AppText } from '../common/AppText';
 import { usePressBounce } from '../common/usePressBounce';
 import { ticketLength, ticketPath } from '../ticket/ticketPath';
+import type { Size } from '../ticket/ticketPath';
 
 const RADIUS = 18;
 /** How far the glow reaches; less than the margin of the screen, which would cut it off. */
@@ -28,7 +29,7 @@ const SPARK = 70;
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 /** The paper in the colours of both people, a glow that breathes and a light that runs around it. */
-function GlowingPaper({ width, height }: Pick<LayoutRectangle, 'width' | 'height'>) {
+function GlowingPaper({ width, height }: Size) {
   const reduceMotion = useReducedMotion();
   const pulse = useSharedValue(reduceMotion ? 1 : 0);
   const lap = useSharedValue(0);
