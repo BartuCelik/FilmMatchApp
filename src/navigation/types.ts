@@ -1,4 +1,4 @@
-import type { StackNavigationProp } from '@react-navigation/stack';
+import type { StackNavigationProp, StackScreenProps } from '@react-navigation/stack';
 
 /** The screens and what each one is opened with. */
 export type RootStackParamList = {
@@ -13,3 +13,8 @@ export type RootStackParamList = {
 };
 
 export type RootNavigation = StackNavigationProp<RootStackParamList>;
+
+export type ScreenProps<Name extends keyof RootStackParamList> = StackScreenProps<
+  RootStackParamList,
+  Name
+>;

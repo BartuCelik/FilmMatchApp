@@ -346,7 +346,7 @@ describe('another round', () => {
     await finishDeck({ heat: 'like' });
     let sessionId;
     await act(async () => {
-      ({ sessionId } = await startNextRound('room', 'partner'));
+      sessionId = await startNextRound('room', 'partner');
     });
     expect(screen.getByText(t.round_partner_started)).toBeTruthy();
     await press(t.round_new);
@@ -369,7 +369,7 @@ describe('another round', () => {
     await finishDeck({ heat: 'like' });
     let sessionId;
     await act(async () => {
-      ({ sessionId } = await startNextRound('room', 'partner'));
+      sessionId = await startNextRound('room', 'partner');
     });
     navigation.isFocused.mockReturnValueOnce(false);
     await press(t.round_new);

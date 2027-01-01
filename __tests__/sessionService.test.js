@@ -205,20 +205,20 @@ describe('another round', () => {
       startNextRound('room', 'host'),
     ]);
 
-    expect(first.sessionId).toBe(second.sessionId);
+    expect(first).toBe(second);
     expect(rooms()).toHaveLength(1);
     expect(rooms()[0]).toMatchObject({
       participants: ['partner', 'host'],
       sessionStatus: 'active',
     });
     expect(rooms()[0]).not.toHaveProperty('selectedMode');
-    expect(first.code).toBe(rooms()[0].code);
+    expect(rooms()[0].code).toMatch(/^\d{6}$/);
   });
 
   it('gets other popular films than the round before', async () => {
     for (let i = 0; i < 10; i += 1) {
       fakeFirestore.update('sessions/room', { nextSessionId: null });
-      const { sessionId } = await startNextRound('room', 'host');
+      const sessionId = await startNextRound('room', 'host');
       expect(pageForRoom(sessionId)).not.toBe(pageForRoom('room'));
     }
   });
@@ -226,10 +226,10 @@ describe('another round', () => {
   it('creates a room when the partner has already left theirs', async () => {
     await startNextRound('room', 'partner');
     fakeFirestore.failNext('updateDoc', Object.assign(new Error(), { code: 'permission-denied' }));
-    const { sessionId, code } = await startNextRound('room', 'host');
+    const sessionId = await startNextRound('room', 'host');
 
     expect(session('room').nextSessionId).toBe(sessionId);
-    expect(session(sessionId)).toMatchObject({ code, participants: ['host'] });
+    expect(session(sessionId)).toMatchObject({ participants: ['host'] });
   });
 
   it('fails without a connection instead of waiting', async () => {

@@ -20,6 +20,7 @@ const open = async (Screen, room) => {
   fakeFirestore.write('sessions/room', {
     hostId: 'host',
     participants: ['host', 'partner'],
+    code: '123456',
     sessionStatus: 'active',
     aiStatus: 'idle',
     ...room,
@@ -36,7 +37,7 @@ beforeEach(async () => {
   setConnected(true);
   await AsyncStorage.clear();
   signInAs('host');
-  setSessionParams({ sessionId: 'room', code: '123456' });
+  setSessionParams({ sessionId: 'room' });
 });
 
 const ai = { selectedMode: 'ai' };

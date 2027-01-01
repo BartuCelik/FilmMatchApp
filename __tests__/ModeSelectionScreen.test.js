@@ -17,6 +17,7 @@ const openRoom = async (room, params) => {
   fakeFirestore.write('sessions/room', {
     hostId: 'host',
     participants: ['host', 'partner'],
+    code: '123456',
     sessionStatus: 'active',
     aiStatus: 'idle',
     ...room,
@@ -31,7 +32,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   signInAs('host');
   clearSessionParams();
-  setSessionParams({ sessionId: 'room', code: '123456' });
+  setSessionParams({ sessionId: 'room' });
 });
 
 afterEach(() => {
@@ -60,6 +61,7 @@ it('says in a next round that the partner has to press the button too', async ()
   );
 
   expect(screen.getByRole('header', { name: t.round_wait_title })).toBeTruthy();
+  expect(screen.getByText('123 456')).toBeTruthy();
   expect(screen.getByText(t.round_wait_hint)).toBeTruthy();
   expect(screen.queryByText(t.wait_title)).toBeNull();
   expect(screen.queryByText(t.wait_hint)).toBeNull();

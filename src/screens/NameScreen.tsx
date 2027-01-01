@@ -16,6 +16,7 @@ import { TicketPaper } from '../components/ticket/TicketPaper';
 import { Colors, FilmPalettes, Fonts } from '../constants/Colors';
 import { SCREEN_MARGIN } from '../constants/layout';
 import { useI18n } from '../hooks/useI18n';
+import type { ScreenProps } from '../navigation/types';
 import { ensureAnonymousUser } from '../services/authService';
 import { errorKey } from '../services/errors';
 import { createMatchSession } from '../services/sessionService';
@@ -27,8 +28,8 @@ const MAX_NAME_LENGTH = 20;
 const NAME_SIZE = 84;
 const NAME_LINE_HEIGHT = 96;
 
-/** Asks for the name, then creates a room or goes on to the code: `route.params.next`. */
-export default function NameScreen({ navigation, route }) {
+/** Asks for the name, then creates a room or goes on to the code. */
+export default function NameScreen({ navigation, route }: ScreenProps<'Name'>) {
   const { t } = useI18n();
   const { width } = useWindowDimensions();
   const [name, setName] = useState('');
@@ -51,8 +52,8 @@ export default function NameScreen({ navigation, route }) {
     setCreating(true);
     try {
       const user = await ensureAnonymousUser();
-      const { sessionId, sessionCode } = await createMatchSession(user.uid);
-      setSessionParams({ sessionId, code: sessionCode });
+      const { sessionId } = await createMatchSession(user.uid);
+      setSessionParams({ sessionId });
       navigation.replace('ModeSelection');
     } catch (e) {
       setError(t(errorKey(e, 'home_create_error')));

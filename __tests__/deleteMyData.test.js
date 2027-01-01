@@ -61,7 +61,7 @@ afterEach(() => {
 it('deletes the answers and votes in every room, the user and what is on the phone', async () => {
   await AsyncStorage.setItem('@filmmatch/aiConsent', 'yes');
   const first = await playRoom();
-  const { sessionId: second } = await startNextRound(first, 'me');
+  const second = await startNextRound(first, 'me');
 
   await deleteData();
 
