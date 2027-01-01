@@ -4,7 +4,10 @@ import type { Locale } from '../../i18n/strings';
 import type { FilmDetails, FilmType } from '../../models/film';
 import { fetchFilmDetails } from '../../services/tmdbService';
 
-const NONE: Partial<FilmDetails> & Pick<FilmDetails, 'cast' | 'providers'> = {
+const NONE: FilmDetails = {
+  year: null,
+  genre: null,
+  minutes: null,
   cast: [],
   providers: [],
 };
