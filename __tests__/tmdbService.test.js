@@ -38,7 +38,8 @@ afterAll(() => {
 describe('fetchDeck', () => {
   const pageOf = (results) => ({ total_results: 1000, results });
   const requests = () => axios.get.mock.calls.map(([, { params }]) => params);
-  const popularRequests = () => requests().filter((params) => !params.with_origin_country);
+  const popularRequests = () =>
+    requests().filter((params) => !params.with_origin_country && params.language === 'en-US');
   const heat = {
     id: 1,
     title: 'Heat',
@@ -272,14 +273,154 @@ describe('fetchDeck', () => {
     expect(deck.map(({ title }) => title)).toEqual(['King', 'Şrek']);
   });
 
-  it('still returns the titles when the English descriptions cannot be loaded', async () => {
-    axios.get.mockImplementation(async (_url, { params }) => {
-      if (params.language === 'en-US') throw new Error('timeout');
-      return { data: pageOf([{ id: 1, name: 'Dark', overview: '' }]) };
-    });
-    const [series] = await loadService().fetchDeck('tv', 'tr', 'room');
+  describe('in another language than English', () => {
+    const film = (id, language) => ({ id, title: `Film ${id}`, overview: language });
+    const textsOf = (deck) => deck.map(({ tmdbId, overview }) => [tmdbId, overview]);
 
-    expect(series.title).toBe('Dark');
+    const translateOne = (url, { language }) => film(Number(url.split('/').at(-1)), language);
+    const singleRequests = () =>
+      axios.get.mock.calls.map(([url]) => url.split('/3/')[1]).filter((path) => /\d$/.test(path));
+
+    /**
+     * Pages as TMDB caches them: each language has its own films in its own order. A language
+     * without a page fails.
+     */
+    const respondWithPages = (pages, fetchTitle = translateOne, localPages = { 'en-US': [] }) =>
+      axios.get.mockImplementation(async (url, { params }) => {
+        if (!url.includes('/discover/')) return { data: fetchTitle(url, params) };
+        const ids = (params.with_origin_country ? localPages : pages)[params.language];
+        if (!ids) throw new Error('timeout');
+        const results = ids.map((id) => film(id, params.language));
+        return { data: { total_results: 20, results } };
+      });
+
+    it.each(['movie', 'cinema'])(
+      'the %s list has the same films in the same order',
+      async (mode) => {
+        const pages = { 'en-US': [1, 2, 3, 4], 'tr-TR': [9, 3, 1], 'de-DE': [4, 2, 8] };
+        respondWithPages(pages);
+        const { fetchDeck } = loadService();
+
+        expect(textsOf(await fetchDeck(mode, 'tr', 'room'))).toEqual(
+          [1, 2, 3, 4].map((id) => [id, 'tr-TR']),
+        );
+        expect(singleRequests()).toEqual(['movie/2', 'movie/4']);
+        expect(textsOf(await fetchDeck(mode, 'de', 'room'))).toEqual(
+          [1, 2, 3, 4].map((id) => [id, 'de-DE']),
+        );
+      },
+    );
+
+    it('the titles of the country are the same too', async () => {
+      const local = { 'en-US': [101, 102, 103], 'tr-TR': [103, 104, 101] };
+      respondWithPages({ 'en-US': [1, 2], 'tr-TR': [2, 1] }, translateOne, local);
+      const { fetchDeck } = loadService();
+      const english = textsOf(await fetchDeck('movie', 'en', 'room'));
+
+      expect(english).toHaveLength(5);
+      expect(textsOf(await fetchDeck('movie', 'tr', 'room'))).toEqual(
+        english.map(([id]) => [id, 'tr-TR']),
+      );
+    });
+
+    it('a series missing from the page keeps its genres and gets its own poster', async () => {
+      const series = (id, language, poster) => ({
+        id,
+        name: `${language} ${id}`,
+        overview: language,
+        poster_path: poster,
+        ...(poster === '/single.jpg' ? { genres: [{ id: 18 }] } : { genre_ids: [18] }),
+      });
+      const pages = {
+        'en-US': [1, 2, 3].map((id) => series(id, 'en', '/english.jpg')),
+        'tr-TR': [series(1, 'tr', '/turkish.jpg'), series(2, 'tr', null)],
+      };
+      axios.get.mockImplementation(async (url, { params }) => {
+        if (url.endsWith('/tv/3')) return { data: series(3, 'tr', '/single.jpg') };
+        const results = params.with_origin_country ? [] : pages[params.language];
+        return { data: { total_results: 20, results } };
+      });
+      const deck = await loadService().fetchDeck('tv', 'tr', 'room');
+
+      expect(deck.map(({ title }) => title)).toEqual(['tr 1', 'tr 2', 'tr 3']);
+      expect(deck.map(({ genreIds }) => genreIds)).toEqual([[18], [18], [18]]);
+      expect(deck.map(({ image }) => image.split('/').at(-1))).toEqual([
+        'turkish.jpg',
+        'english.jpg',
+        'single.jpg',
+      ]);
+    });
+
+    it('waits less for the translations than for the list', async () => {
+      respondWithPages({ 'en-US': [1, 2], 'tr-TR': [2] });
+      await loadService().fetchDeck('movie', 'tr', 'room');
+      const timeouts = (language) =>
+        axios.get.mock.calls
+          .filter(([, { params }]) => params.language === language)
+          .map(([, { timeout }]) => timeout);
+
+      expect(timeouts('tr-TR')).toHaveLength(3);
+      expect(Math.max(...timeouts('tr-TR'))).toBeLessThan(Math.min(...timeouts('en-US')));
+    });
+
+    it('takes the number of pages from the English list', async () => {
+      axios.get.mockImplementation(async (_url, { params }) => ({
+        data: {
+          total_results: params.language === 'en-US' ? 20 : 100,
+          results: params.with_origin_country ? [] : [film(params.page, params.language)],
+        },
+      }));
+      const deck = await loadService().fetchDeck('movie', 'tr', 'b');
+
+      expect(textsOf(deck)).toEqual([[1, 'tr-TR']]);
+    });
+
+    it('a film that cannot be translated stays English', async () => {
+      respondWithPages({ 'en-US': [1, 2], 'tr-TR': [2] }, () => {
+        throw new Error('timeout');
+      });
+      const deck = await loadService().fetchDeck('movie', 'tr', 'room');
+
+      expect(textsOf(deck)).toEqual([
+        [1, 'en-US'],
+        [2, 'tr-TR'],
+      ]);
+    });
+
+    it('still uses one page when the other cannot be loaded', async () => {
+      const local = { 'en-US': [101, 102], 'tr-TR': [101, 102] };
+      respondWithPages({ 'en-US': [1] }, translateOne, local);
+      const deck = await loadService().fetchDeck('movie', 'tr', 'room');
+
+      expect(deck.map(({ overview }) => overview)).toEqual(['tr-TR', 'tr-TR', 'tr-TR']);
+      expect(singleRequests()).toEqual(['movie/1']);
+    });
+
+    it('the whole list stays English when no page can be loaded', async () => {
+      respondWithPages({ 'en-US': [1, 2] });
+      const deck = await loadService().fetchDeck('movie', 'tr', 'room');
+
+      expect(textsOf(deck)).toEqual([
+        [1, 'en-US'],
+        [2, 'en-US'],
+      ]);
+      expect(singleRequests()).toEqual([]);
+    });
+
+    it('fails without the English list, as the partner could have another one', async () => {
+      respondWithPages({ 'tr-TR': [1, 2] });
+
+      await expect(loadService().fetchDeck('movie', 'tr', 'room')).rejects.toMatchObject({
+        code: 'content_load_failed',
+      });
+    });
+  });
+
+  it('needs no translations in English', async () => {
+    respondWith({ '/discover/movie': pageOf([heat]) });
+    await loadService().fetchDeck('movie', 'en', 'room');
+
+    expect(requests()).toHaveLength(2);
   });
 
   it('has no image for a title without a poster', async () => {
@@ -297,7 +438,7 @@ describe('fetchDeck', () => {
     respondWith({ '/discover/movie': pageOf([]) });
     await loadService().fetchDeck('movie', locale, 'room');
 
-    expect(axios.get.mock.calls[0][1].params).toMatchObject({ language });
+    expect(requests().at(-1)).toMatchObject({ language });
   });
 
   it.each([

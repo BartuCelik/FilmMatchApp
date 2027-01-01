@@ -11,6 +11,8 @@ const BASE_URL = 'https://api.themoviedb.org/3';
 const IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
 const SMALL_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w92';
 const REQUEST_TIMEOUT_MS = 10000;
+/** The list can be shown in English, so nobody waits long for its translation. */
+const TRANSLATION_TIMEOUT_MS = 4000;
 const MIN_VOTES = 200;
 // Few people on TMDB rate films of smaller countries; below this, hardly anyone knows them.
 const MIN_LOCAL_VOTES = 50;
@@ -83,10 +85,10 @@ type Params = Record<string, string | number | boolean>;
 
 const languageOf = (locale: Locale) => TMDB_LANGUAGES[locale] ?? TMDB_LANGUAGES.tr;
 
-const request = async <T>(path: string, params: Params) => {
+const request = async <T>(path: string, params: Params, timeout = REQUEST_TIMEOUT_MS) => {
   const { data } = await axios.get<T>(`${BASE_URL}${path}`, {
     params: { api_key: API_KEY, ...params },
-    timeout: REQUEST_TIMEOUT_MS,
+    timeout,
   });
   return data;
 };
@@ -113,22 +115,32 @@ export const pageForRoom = (sessionId: string) =>
 const hasReadableTitle = (item: TmdbItem) => /[a-z]/i.test(item.title ?? item.name ?? '');
 
 /**
- * Where TMDB has no translation, the description is empty (#49) and the title is the original one,
- * which may be in another script, such as Hindi.
+ * Puts a list in the language of `translated`, which may lack some of its films; those are asked
+ * for one by one. The list itself stays as it is, and whatever cannot be loaded stays English.
  */
-const fillFromEnglish = async (results: TmdbItem[], fetchEnglish: () => Promise<TmdbPage>) => {
-  if (results.every((item) => item.overview && hasReadableTitle(item))) return results;
-  try {
-    const english = new Map((await fetchEnglish()).results.map((item) => [item.id, item]));
-    return results.map((item) => {
-      const translation = english.get(item.id);
-      if (!translation) return item;
-      const { title, name } = hasReadableTitle(item) ? item : translation;
-      return { ...item, title, name, overview: item.overview || translation.overview };
-    });
-  } catch {
-    return results;
-  }
+const translate = (
+  titles: TmdbItem[],
+  translated: TmdbItem[],
+  fetchTitle: (id: number) => Promise<TmdbItem>,
+) => {
+  // For English phones, and where no page could be loaded: single films would fail as well.
+  if (translated.length === 0) return titles;
+  const found = new Map(translated.map((item) => [item.id, item]));
+  return Promise.all(
+    titles.map(async (english) => {
+      const own = found.get(english.id) ?? (await fetchTitle(english.id).catch(() => english));
+      // Without a translation the description is empty (#49) and the title is the original one,
+      // which may be in another script, such as Hindi.
+      const { title, name } = hasReadableTitle(own) ? own : english;
+      return {
+        ...english,
+        title,
+        name,
+        overview: own.overview || english.overview,
+        poster_path: own.poster_path ?? english.poster_path,
+      };
+    }),
+  );
 };
 
 const isoDate = (daysAgo = 0) => new Date(Date.now() - daysAgo * DAY_MS).toISOString().slice(0, 10);
@@ -187,15 +199,22 @@ export const fetchDeck = async (
     const type: FilmType = mode === 'tv' ? 'tv' : 'movie';
     const filters =
       mode === 'cinema' ? cinemaFilters(region) : homeFilters(type, region, platforms);
-    const fetchTitles = async (extraFilters?: Params) => {
-      const fetchPage = (page: number, language = languageOf(locale)) =>
-        request<TmdbPage>(`/discover/${type}`, {
-          language,
-          page,
-          sort_by: 'popularity.desc',
-          ...filters,
-          ...extraFilters,
-        });
+    const language = languageOf(locale);
+    const fetchList = async (extraFilters?: Params) => {
+      // TMDB caches the pages of each language on their own while the popularity changes, so one
+      // language decides for both phones which titles there are and in which order.
+      const fetchPage = (page: number, pageLanguage = TMDB_LANGUAGES.en, timeout?: number) =>
+        request<TmdbPage>(
+          `/discover/${type}`,
+          {
+            language: pageLanguage,
+            page,
+            sort_by: 'popularity.desc',
+            ...filters,
+            ...extraFilters,
+          },
+          timeout,
+        );
 
       let page = mode === 'cinema' ? 1 : pageForRoom(sessionId);
       let response = await fetchPage(page);
@@ -205,17 +224,29 @@ export const fetchDeck = async (
         page = ((page - 1) % fullPages) + 1;
         response = await fetchPage(page);
       }
-      return fillFromEnglish(response.results, () => fetchPage(page, TMDB_LANGUAGES.en));
+      const translated =
+        language === TMDB_LANGUAGES.en
+          ? []
+          : fetchPage(page, language, TRANSLATION_TIMEOUT_MS).then(
+              ({ results }) => results,
+              () => [],
+            );
+      return { titles: response.results, translated };
     };
     const fetchLocal = () =>
-      fetchTitles({ with_origin_country: region, 'vote_count.gte': MIN_LOCAL_VOTES });
+      fetchList({ with_origin_country: region, 'vote_count.gte': MIN_LOCAL_VOTES });
 
-    const [popular, local] = await Promise.all([
-      fetchTitles(),
+    const lists = await Promise.all([
+      fetchList(),
       // Without them this phone would have another list than its partner, so a second failure counts.
-      mode === 'cinema' ? [] : fetchLocal().catch(fetchLocal),
+      ...(mode === 'cinema' ? [] : [fetchLocal().catch(fetchLocal)]),
     ]);
-    const items = mixIn(pickForRoom(local, sessionId, LOCAL_TITLES), popular);
+    const [popular, local] = lists;
+    const titles = mixIn(pickForRoom(local?.titles ?? [], sessionId, LOCAL_TITLES), popular.titles);
+    const translated = await Promise.all(lists.map((list) => list.translated));
+    const items = await translate(titles, translated.flat(), (id) =>
+      request<TmdbItem>(`/${type}/${id}`, { language }, TRANSLATION_TIMEOUT_MS),
+    );
     return items.map((item) => toItem(item, type));
   } catch (error) {
     throw new AppError('content_load_failed', error);
