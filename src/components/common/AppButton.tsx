@@ -1,12 +1,25 @@
 import React from 'react';
+import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Animated from 'react-native-reanimated';
 import { Colors } from '../../constants/Colors';
 import { AppText } from './AppText';
 import { usePressBounce } from './usePressBounce';
 
-/** `variant` is 'primary' (white) or 'secondary' (glass). `fill` is drawn between both. */
+interface Props {
+  title: string;
+  onPress: () => void;
+  loading?: boolean;
+  disabled?: boolean;
+  /** White or glass. */
+  variant?: 'primary' | 'secondary';
+  /** Drawn between the button and its title. */
+  fill?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}
+
 export function AppButton({
   title,
   onPress,
@@ -15,7 +28,7 @@ export function AppButton({
   variant = 'primary',
   fill = null,
   style,
-}) {
+}: Props) {
   const { bounceStyle, bounce } = usePressBounce();
   const blocked = loading || disabled;
   const textColor = variant === 'primary' ? Colors.ink : Colors.text;
