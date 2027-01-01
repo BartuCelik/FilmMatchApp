@@ -92,3 +92,5 @@ export function useAiGeneration({ session, sessionId, userId, locale }: Options)
     retry,
   };
 }
+
+export type Generation = ReturnType<typeof useAiGeneration>;

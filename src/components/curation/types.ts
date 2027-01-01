@@ -18,5 +18,5 @@ export interface SignalOption {
 /** For the screens that offer the modes without the AI. */
 export interface SwitchModeProps {
   switchingMode: boolean;
-  onSwitchMode: (mode: SessionMode) => void;
+  onSwitchMode: (mode: Exclude<SessionMode, 'ai'>) => void;
 }
